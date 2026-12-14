@@ -13,6 +13,11 @@ REQUIRED_WEB = (
     "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.webp", "moon-full.jpg",
 )
 FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", "scripts/")
+ALLOWED_PERMISSIONS = {"android.permission.INTERNET"}
+FORBIDDEN_PERMISSIONS = (
+    "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO",
+    "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "POST_NOTIFICATIONS",
+)
 DEFAULT_MAX_BYTES = 1_572_864
 
 
@@ -44,9 +49,10 @@ def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,
                 errors.append("Missing AndroidManifest.xml")
             else:
                 manifest = zf.read("AndroidManifest.xml")
-                perm = "android.permission.INTERNET"
-                if perm.encode("utf-8") in manifest or perm.encode("utf-16le") in manifest:
-                    errors.append("Forbidden INTERNET permission found in AndroidManifest.xml")
+                for short in FORBIDDEN_PERMISSIONS:
+                    perm = f"android.permission.{short}"
+                    if perm.encode("utf-8") in manifest or perm.encode("utf-16le") in manifest:
+                        errors.append(f"Forbidden permission found in AndroidManifest.xml: {perm}")
 
             has_v1 = any(
                 f.startswith("META-INF/") and f.endswith(".SF") and "/" not in f[9:]
@@ -64,8 +70,17 @@ def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,
                              capture_output=True, text=True, check=False)
         if res.returncode != 0:
             errors.append(f"aapt2 dump permissions failed: {res.stderr.strip()}")
-        elif "android.permission.INTERNET" in res.stdout:
-            errors.append("aapt2 reported android.permission.INTERNET")
+        else:
+            for line in res.stdout.splitlines():
+                line = line.strip()
+                if line.startswith("uses-permission:"):
+                    marker = "name='"
+                    if marker in line:
+                        name = line.split(marker, 1)[1].split("'", 1)[0]
+                    else:
+                        name = line.split(":", 1)[1].strip()
+                    if name not in ALLOWED_PERMISSIONS:
+                        errors.append(f"Disallowed permission reported by aapt2: {name}")
 
     apksigner = shutil.which("apksigner") if use_tools else None
     if apksigner:
@@ -93,9 +108,9 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         d = pathlib.Path(tmp)
         good = d / "good.apk"
-        _write_synthetic(good)
+        _write_synthetic(good, manifest="android.permission.INTERNET".encode("utf-16le"))
         errs = verify_apk(good, use_tools=False)
-        assert not errs, f"Expected valid APK to pass, got: {errs}"
+        assert not errs, f"Expected valid APK (with INTERNET) to pass, got: {errs}"
 
         bad_missing = d / "missing.apk"
         _write_synthetic(bad_missing, omit="mobile.js")
@@ -106,8 +121,8 @@ def self_test() -> int:
         assert verify_apk(bad_leak, use_tools=False), "Expected leaked _plan/ APK to fail"
 
         bad_perm = d / "perm.apk"
-        _write_synthetic(bad_perm, manifest="android.permission.INTERNET".encode("utf-16le"))
-        assert verify_apk(bad_perm, use_tools=False), "Expected INTERNET permission APK to fail"
+        _write_synthetic(bad_perm, manifest="android.permission.CAMERA".encode("utf-16le"))
+        assert verify_apk(bad_perm, use_tools=False), "Expected CAMERA permission APK to fail"
     print("SELF_TEST_OK")
     return 0
 

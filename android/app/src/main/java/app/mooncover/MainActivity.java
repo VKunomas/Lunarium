@@ -1,6 +1,8 @@
 package app.mooncover;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
@@ -11,6 +13,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -28,6 +31,8 @@ public class MainActivity extends Activity {
     private static final String APP_HOST = "moon.local";
     private static final String START_URL = "https://moon.local/index.html";
     private WebView webView;
+    private UpdateChecker updateChecker;
+    private boolean initialUpdateChecked = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,9 +54,11 @@ public class MainActivity extends Activity {
         });
 
         webView = new WebView(this);
+        updateChecker = new UpdateChecker(this);
         webView.setBackgroundColor(BG_COLOR);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         configureWebSettings(webView.getSettings());
+        webView.addJavascriptInterface(new AppBridge(), "MoonNative");
         webView.setWebViewClient(new LocalAssetWebViewClient());
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -116,6 +123,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (webView != null) {
+            webView.removeJavascriptInterface("MoonNative");
             ViewGroup parent = (ViewGroup) webView.getParent();
             if (parent != null) parent.removeView(webView);
             webView.stopLoading();
@@ -130,6 +138,60 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) { webView.goBack(); return; }
         super.onBackPressed();
+    }
+
+    private final class AppBridge {
+        @JavascriptInterface
+        public void share(String title, String text) {
+            if (text == null || text.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Intent intent = new Intent(Intent.ACTION_SEND);
+                intent.setType("text/plain");
+                if (title != null && !title.trim().isEmpty()) {
+                    intent.putExtra(Intent.EXTRA_SUBJECT, title);
+                }
+                intent.putExtra(Intent.EXTRA_TEXT, text);
+                Intent chooser = Intent.createChooser(intent,
+                        title != null && !title.trim().isEmpty() ? title : null);
+                try {
+                    startActivity(chooser);
+                } catch (ActivityNotFoundException ignored) {}
+            });
+        }
+
+        @JavascriptInterface
+        public String getUpdateConfig() {
+            return updateChecker != null ? updateChecker.getConfigJson() : "{}";
+        }
+
+        @JavascriptInterface
+        public void setAutoUpdateCheck(boolean enabled) {
+            if (updateChecker != null) updateChecker.setAutoCheckEnabled(enabled);
+        }
+
+        @JavascriptInterface
+        public void checkUpdatesNow() {
+            if (updateChecker != null) updateChecker.checkAsync(true, MainActivity.this::pushUpdateState);
+        }
+
+        @JavascriptInterface
+        public void openReleases() {
+            runOnUiThread(() -> UpdateChecker.openReleases(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void openRepo() {
+            runOnUiThread(() -> UpdateChecker.openRepo(MainActivity.this));
+        }
+    }
+
+    private void pushUpdateState(String stateJson) {
+        runOnUiThread(() -> {
+            if (webView != null && !isFinishing() && !isDestroyed()) {
+                webView.evaluateJavascript("window.MoonUpdates&&window.MoonUpdates.onState(" + stateJson + ")", null);
+            }
+        });
     }
 
     private final class LocalAssetWebViewClient extends WebViewClient {
@@ -157,6 +219,15 @@ public class MainActivity extends Activity {
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
             Uri uri = request.getUrl();
             return uri == null || !"https".equals(uri.getScheme()) || !APP_HOST.equals(uri.getHost());
+        }
+
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            if (!initialUpdateChecked && updateChecker != null) {
+                initialUpdateChecked = true;
+                updateChecker.checkAsync(false, MainActivity.this::pushUpdateState);
+            }
         }
     }
 

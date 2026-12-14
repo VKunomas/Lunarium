@@ -3,53 +3,78 @@
   "use strict";
   function $(id) { return document.getElementById(id); }
 
-  var hint = $("swipeHint");
-  var today = $("today");
-  var moon = $("photoMoon");
-  var hasDragged = false;
-
-  function isRu() {
-    return (document.documentElement.lang || "ru").toLowerCase().indexOf("ru") === 0;
+  var hint = $("swipeHint"), today = $("today"), moon = $("photoMoon");
+  var hasDragged = false, shimmerTimer = null, shimmerOff = [], shimmerKey = "";
+  var reduceMQ = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function isRu() { return (document.documentElement.lang || "ru").toLowerCase().indexOf("ru") === 0; }
+  function isReducedMotion() {
+    return !!(window.MoonSky && typeof window.MoonSky.reduced === "function" && window.MoonSky.reduced()) ||
+      !!(reduceMQ && reduceMQ.matches);
   }
-
-  function updateHint() {
-    if (!hint) return;
-    var ru = isRu();
-    var dragging = !!(moon && moon.classList.contains("dragging"));
-    var scrubbing = !!(today && today.classList.contains("scrubbing"));
-    if (dragging || scrubbing) hasDragged = true;
-    hint.classList.toggle("used", hasDragged);
-    if (dragging) {
-      hint.textContent = ru
-        ? "Отпустите для возврата к сегодня"
-        : "Release to return to today";
-    } else if (scrubbing) {
-      hint.textContent = ru
-        ? "Возврат к сегодняшнему дню…"
-        : "Returning to today…";
-    } else {
-      hint.textContent = ru
-        ? "← Потяните Луну влево или вправо →"
-        : "← Swipe the Moon left or right →";
+  function clearShimmer() {
+    if (shimmerTimer) { clearTimeout(shimmerTimer); shimmerTimer = null; }
+    while (shimmerOff.length) clearTimeout(shimmerOff.pop());
+    if (hint) hint.querySelectorAll(".sh-ch.lit").forEach(function (el) { el.classList.remove("lit"); });
+  }
+  function scheduleShimmer() {
+    if (shimmerTimer || !hint || document.hidden || isReducedMotion()) return;
+    if ((moon && moon.classList.contains("dragging")) || (today && today.classList.contains("scrubbing"))) return;
+    shimmerTimer = setTimeout(function () {
+      shimmerTimer = null;
+      var spans = hint ? Array.prototype.slice.call(hint.querySelectorAll(".sh-ch:not(.lit)")) : [];
+      if (spans.length && !document.hidden && !isReducedMotion()) {
+        var count = Math.min(spans.length, 1 + Math.floor(Math.random() * 5));
+        for (var i = 0; i < count; i++) {
+          var sp = spans.splice(Math.floor(Math.random() * spans.length), 1)[0];
+          sp.classList.add("lit");
+          (function (n) { shimmerOff.push(setTimeout(function () { n.classList.remove("lit"); }, 1100 + Math.random() * 700)); })(sp);
+        }
+      }
+      scheduleShimmer();
+    }, 900 + Math.random() * 600);
+  }
+  function buildHintChars(text) {
+    hint.setAttribute("aria-label", text);
+    hint.textContent = "";
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (/[A-Za-zА-Яа-яЁё]/.test(ch)) {
+        var s = document.createElement("span");
+        s.className = "sh-ch"; s.setAttribute("aria-hidden", "true"); s.textContent = ch;
+        hint.appendChild(s);
+      } else hint.appendChild(document.createTextNode(ch));
     }
   }
-
+  function updateHint() {
+    if (!hint) return;
+    var ru = isRu(), dragging = !!(moon && moon.classList.contains("dragging")), scrubbing = !!(today && today.classList.contains("scrubbing"));
+    if (dragging || scrubbing) hasDragged = true;
+    hint.classList.toggle("used", hasDragged);
+    if (dragging || scrubbing) {
+      clearShimmer(); shimmerKey = ""; hint.removeAttribute("aria-label");
+      hint.textContent = dragging ? (ru ? "Отпустите для возврата к сегодня" : "Release to return to today")
+        : (ru ? "Возврат к сегодняшнему дню…" : "Returning to today…");
+      return;
+    }
+    var idle = ru ? "← Потяните Луну влево или вправо →" : "← Swipe the Moon left or right →";
+    if (shimmerKey !== idle) { clearShimmer(); shimmerKey = idle; buildHintChars(idle); }
+    scheduleShimmer();
+  }
   if (typeof MutationObserver === "function") {
-    var langObs = new MutationObserver(updateHint);
-    langObs.observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-
+    new MutationObserver(function () { updateHint(); syncSettingsLang(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
     var dragObs = new MutationObserver(updateHint);
     if (today) dragObs.observe(today, { attributes: true, attributeFilter: ["class"] });
     if (moon) dragObs.observe(moon, { attributes: true, attributeFilter: ["class"] });
   }
-  updateHint();
-
+  if (reduceMQ && reduceMQ.addEventListener) {
+    reduceMQ.addEventListener("change", function () { if (isReducedMotion()) clearShimmer(); else scheduleShimmer(); });
+  }
   function syncPaused(force) {
     if (!document.body) return;
     var paused = typeof force === "boolean" ? force : !!document.hidden;
     document.body.classList.toggle("paused", paused);
+    if (paused) clearShimmer(); else scheduleShimmer();
   }
-
   document.addEventListener("visibilitychange", function () { syncPaused(); });
   window.addEventListener("pagehide", function () { syncPaused(true); });
   window.addEventListener("pageshow", function () { syncPaused(false); });
@@ -114,4 +139,161 @@
       bday.value = isRu() ? m[3] + "-" + m[2] + "-" + m[1] : picker.value;
     });
   }
+
+  var aboutToggle = $("aboutToggle"), aboutBody = $("aboutBody");
+  if (aboutToggle && aboutBody) {
+    aboutToggle.addEventListener("click", function () {
+      var open = aboutBody.hidden;
+      aboutBody.hidden = !open;
+      aboutToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
+  var SHARE_URL = "https://github.com/VKunomas/moon-cover/releases/latest";
+  var shareBtn = $("shareBtn"), shareStatus = $("shareStatus"), shareTimer = null;
+  function shareStr(key, ruText, enText) {
+    if (window.MoonApp && typeof window.MoonApp.t === "function") {
+      var val = window.MoonApp.t(key);
+      if (val) return val;
+    }
+    return isRu() ? ruText : enText;
+  }
+  function showShareStatus(msg) {
+    if (!shareStatus) return;
+    shareStatus.textContent = msg; shareStatus.hidden = false;
+    if (shareTimer) clearTimeout(shareTimer);
+    shareTimer = setTimeout(function () { shareStatus.hidden = true; shareStatus.textContent = ""; shareTimer = null; }, 2500);
+  }
+  function legacyCopy(value) {
+    var ta = document.createElement("textarea");
+    ta.value = value; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;opacity:0;pointer-events:none";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (err) {}
+    document.body.removeChild(ta);
+  }
+  function copyShareText(fullText, copiedMsg) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      navigator.clipboard.writeText(fullText).then(function () { showShareStatus(copiedMsg); },
+        function () { legacyCopy(fullText); showShareStatus(copiedMsg); });
+      return;
+    }
+    legacyCopy(fullText); showShareStatus(copiedMsg);
+  }
+  if (shareBtn) {
+    shareBtn.addEventListener("click", function () {
+      var title = shareStr("brand", "Лунный календарь", "Moon Calendar");
+      var text = shareStr("shareText",
+        "Лунный календарь — фазы Луны, календарь на месяц и Луна в день рождения. Работает без интернета.",
+        "Moon Calendar — lunar phases, monthly calendar, and the Moon on your birthday. Works offline.");
+      var copiedMsg = shareStr("shareCopied", "Ссылка скопирована", "Link copied");
+      var fullText = text + "\n" + SHARE_URL;
+      if (window.MoonNative && typeof window.MoonNative.share === "function") { window.MoonNative.share(title, fullText); return; }
+      if (typeof navigator.share === "function") {
+        navigator.share({ title: title, text: text, url: SHARE_URL }).catch(function (err) {
+          if (!err || err.name !== "AbortError") copyShareText(fullText, copiedMsg);
+        });
+        return;
+      }
+      copyShareText(fullText, copiedMsg);
+    });
+  }
+
+  var settingsBtn = $("settingsBtn"), settingsPanel = $("settingsPanel");
+  var autoToggle = $("autoUpdateToggle"), checkBtn = $("checkUpdateBtn");
+  var appVerEl = $("appVersion"), updateStatus = $("updateStatus"), updateDot = $("updateDot");
+  var updateDlBtn = $("updateDownloadBtn"), updateBanner = $("updateBanner");
+  var updateBannerText = $("updateBannerText"), updateBannerBtn = $("updateBannerBtn"), updateBannerClose = $("updateBannerClose");
+  var lastUpState = {}, bannerDismissed = false;
+
+  function setSettingsOpen(open) {
+    if (!settingsBtn || !settingsPanel) return;
+    settingsPanel.hidden = !open;
+    settingsBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function syncSettingsLang() {
+    var lbl = shareStr("settings", "Настройки", "Settings");
+    if (settingsBtn) settingsBtn.setAttribute("aria-label", lbl);
+    if (settingsPanel) settingsPanel.setAttribute("aria-label", lbl);
+    if (lastUpState && lastUpState.status) applyUpdateState(lastUpState);
+  }
+  var STATUS_MSG = {
+    checking: ["checking", "Проверяю…", "Checking…"],
+    up_to_date: ["upToDate", "У вас актуальная версия", "You are up to date"],
+    offline: ["updateOffline", "Нет связи для проверки", "Offline — cannot check"],
+    web: ["webVersionNote", "Свежие релизы на GitHub", "Latest releases on GitHub"]
+  };
+  function applyUpdateState(st) {
+    lastUpState = st || {};
+    var avail = !!(lastUpState.available || lastUpState.status === "available");
+    var verTag = lastUpState.latestVersion ? " v" + lastUpState.latestVersion : "";
+    if (appVerEl && lastUpState.version) appVerEl.textContent = "v" + lastUpState.version;
+    if (autoToggle && typeof lastUpState.autoCheck === "boolean") autoToggle.checked = lastUpState.autoCheck;
+    if (updateDot) updateDot.hidden = !avail;
+    if (updateDlBtn) updateDlBtn.hidden = !avail;
+    if (updateStatus) {
+      updateStatus.classList.toggle("avail", avail);
+      var m = STATUS_MSG[lastUpState.status];
+      updateStatus.textContent = avail
+        ? shareStr("updateAvailable", "Доступно обновление", "Update available") + verTag
+        : (m ? shareStr(m[0], m[1], m[2]) : "");
+    }
+    if (updateBanner) {
+      if (avail && !bannerDismissed) {
+        if (updateBannerText) updateBannerText.textContent = shareStr("updateAvailable", "Доступно обновление", "Update available") + verTag;
+        updateBanner.hidden = false;
+      } else if (!avail) updateBanner.hidden = true;
+    }
+  }
+  window.MoonUpdates = { onState: applyUpdateState };
+
+  if (settingsBtn && settingsPanel) {
+    settingsBtn.addEventListener("click", function (e) { e.stopPropagation(); setSettingsOpen(settingsPanel.hidden); });
+    document.addEventListener("click", function (e) {
+      if (!settingsPanel.hidden && !settingsPanel.contains(e.target) && !settingsBtn.contains(e.target)) setSettingsOpen(false);
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !settingsPanel.hidden) setSettingsOpen(false); });
+  }
+  if (autoToggle) {
+    if (window.MoonNative && typeof window.MoonNative.getUpdateConfig === "function") {
+      try { applyUpdateState(JSON.parse(window.MoonNative.getUpdateConfig())); } catch (err) {}
+    } else {
+      try { autoToggle.checked = localStorage.getItem("moonAutoUpdate") !== "0"; } catch (err) {}
+    }
+    autoToggle.addEventListener("change", function () {
+      var on = !!autoToggle.checked;
+      try { localStorage.setItem("moonAutoUpdate", on ? "1" : "0"); } catch (err) {}
+      if (window.MoonNative && typeof window.MoonNative.setAutoUpdateCheck === "function") window.MoonNative.setAutoUpdateCheck(on);
+    });
+  }
+  function openReleasePage() {
+    if (window.MoonNative && typeof window.MoonNative.openReleases === "function") window.MoonNative.openReleases();
+    else window.open(SHARE_URL, "_blank", "noopener");
+  }
+  if (checkBtn) {
+    checkBtn.addEventListener("click", function () {
+      if (window.MoonNative && typeof window.MoonNative.checkUpdatesNow === "function") {
+        applyUpdateState({ version: lastUpState.version, autoCheck: lastUpState.autoCheck, status: "checking" });
+        window.MoonNative.checkUpdatesNow();
+      } else {
+        openReleasePage();
+        applyUpdateState({ status: "web" });
+      }
+    });
+  }
+  if (updateDlBtn) updateDlBtn.addEventListener("click", openReleasePage);
+  if (updateBannerBtn) updateBannerBtn.addEventListener("click", openReleasePage);
+  if (updateBannerClose && updateBanner) {
+    updateBannerClose.addEventListener("click", function () { bannerDismissed = true; updateBanner.hidden = true; });
+  }
+  var repoLink = $("repoLink");
+  if (repoLink) {
+    repoLink.addEventListener("click", function (e) {
+      if (window.MoonNative && typeof window.MoonNative.openRepo === "function") {
+        e.preventDefault();
+        window.MoonNative.openRepo();
+      }
+    });
+  }
+  updateHint();
+  syncSettingsLang();
 })();

@@ -356,8 +356,29 @@
   function scheduleSatellite(first) {
     if (satTimer) clearTimeout(satTimer);
     if (reduced()) return;
-    var wait = first ? 10000 + Math.random() * 10000 : 40000 + Math.random() * 50000;
+    var wait = first ? 4000 + Math.random() * 3000 : 18000 + Math.random() * 10000;
     satTimer = setTimeout(startSatellite, wait);
+  }
+  function pickSatY(W, H) {
+    var lanes = [], total = 0, i, j, y, x, el, score, w;
+    for (i = 0; i < 7; i++) {
+      y = H * (0.10 + (0.75 * i) / 6);
+      score = 0;
+      for (j = 0; j < 5; j++) {
+        x = W * (0.15 + j * 0.175);
+        el = document.elementFromPoint(x, y);
+        if (!el || !el.closest(".card, .top, footer")) score++;
+      }
+      w = (score + 0.5) * (score + 0.5);
+      lanes.push({ y: y, w: w });
+      total += w;
+    }
+    var r = Math.random() * total;
+    for (i = 0; i < lanes.length; i++) {
+      r -= lanes[i].w;
+      if (r <= 0) return lanes[i].y;
+    }
+    return H * 0.25;
   }
   function startSatellite() {
     satTimer = null;
@@ -372,15 +393,20 @@
     }
     var W = window.innerWidth, H = window.innerHeight;
     var scale = (window.innerWidth < 600 ? 0.8 : 1) * (0.85 + Math.random() * 0.25); // sphere ~20-26 px
-    var y0 = H * (0.08 + Math.random() * 0.45);
+    var y0 = pickSatY(W, H);
+    var dir = Math.random() < 0.5 ? 1 : -1;
     var bend = (Math.random() < 0.5 ? -1 : 1) * H * (0.04 + Math.random() * 0.08);
     setupSatCanvas(scale);
-    satState = { t0: null, dur: (15 + Math.random() * 10) * 1000, W: W, y0: y0, bend: bend,
-      slope: (Math.random() - 0.5) * 0.12, scale: scale, roll: (6000 + Math.random() * 4000), rollPhase: Math.random() * Math.PI * 2 };
+    satState = { t0: null, dur: (15 + Math.random() * 10) * 1000, W: W, y0: y0, dir: dir, bend: bend,
+      slope: (Math.random() - 0.5) * 0.12, scale: scale, scroll0: window.scrollY || 0,
+      roll: (6000 + Math.random() * 4000), rollPhase: Math.random() * Math.PI * 2 };
     satRAF = requestAnimationFrame(stepSatellite);
   }
   function satPos(k) {
-    var x = -110 * satState.scale + k * (satState.W + 260 * satState.scale);
+    var span = satState.W + 260 * satState.scale;
+    var x = satState.dir === 1
+      ? (-110 * satState.scale + k * span)
+      : (satState.W + 110 * satState.scale - k * span);
     var y = satState.y0 + satState.slope * (x - satState.W / 2) + satState.bend * Math.sin(Math.PI * k);
     return [x, y];
   }
@@ -398,13 +424,14 @@
     }
     var p = satPos(k), q = satPos(Math.min(1, k + 0.002));
     var x = p[0], y = p[1];
+    var dyScroll = (satState.scroll0 - (window.scrollY || 0)) * 0.35;
     // orient so the antennas trail opposite to the direction of motion
     var ang = Math.atan2(q[1] - y, q[0] - x) * 180 / Math.PI;
     var fade = Math.min(1, k / 0.05, (1 - k) / 0.05);
     // sphere centre in the padded canvas is at (SPK_CX + pad, SPK_CY + pad) * scale
     var sc = satState.scale;
     var ox = (SPK_CX + satPad) * sc, oy = (SPK_CY + satPad) * sc;
-    satEl.style.transform = "translate3d(" + (x - ox) + "px," + (y - oy) + "px,0)";
+    satEl.style.transform = "translate3d(" + (x - ox) + "px," + (y + dyScroll - oy) + "px,0)";
     var op = (fade * 0.95).toFixed(3);
     if (satEl.style.opacity !== op) satEl.style.opacity = op;
 
