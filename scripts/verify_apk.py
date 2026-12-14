@@ -16,7 +16,8 @@ FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", "scripts/")
 DEFAULT_MAX_BYTES = 1_572_864
 
 
-def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES) -> list[str]:
+def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,
+               use_tools: bool = True) -> list[str]:
     errors: list[str] = []
     if not apk_path.is_file():
         return [f"APK not found: {apk_path}"]
@@ -57,7 +58,7 @@ def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES) -> li
     except zipfile.BadZipFile as exc:
         return [f"Invalid APK zip: {exc}"]
 
-    aapt2 = shutil.which("aapt2")
+    aapt2 = shutil.which("aapt2") if use_tools else None
     if aapt2:
         res = subprocess.run([aapt2, "dump", "permissions", str(apk_path)],
                              capture_output=True, text=True, check=False)
@@ -66,7 +67,7 @@ def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES) -> li
         elif "android.permission.INTERNET" in res.stdout:
             errors.append("aapt2 reported android.permission.INTERNET")
 
-    apksigner = shutil.which("apksigner")
+    apksigner = shutil.which("apksigner") if use_tools else None
     if apksigner:
         res = subprocess.run([apksigner, "verify", str(apk_path)],
                              capture_output=True, text=True, check=False)
@@ -93,20 +94,20 @@ def self_test() -> int:
         d = pathlib.Path(tmp)
         good = d / "good.apk"
         _write_synthetic(good)
-        errs = verify_apk(good)
+        errs = verify_apk(good, use_tools=False)
         assert not errs, f"Expected valid APK to pass, got: {errs}"
 
         bad_missing = d / "missing.apk"
         _write_synthetic(bad_missing, omit="mobile.js")
-        assert verify_apk(bad_missing), "Expected missing asset APK to fail"
+        assert verify_apk(bad_missing, use_tools=False), "Expected missing asset APK to fail"
 
         bad_leak = d / "leak.apk"
         _write_synthetic(bad_leak, extra=("_plan/secret.txt", b"leak"))
-        assert verify_apk(bad_leak), "Expected leaked _plan/ APK to fail"
+        assert verify_apk(bad_leak, use_tools=False), "Expected leaked _plan/ APK to fail"
 
         bad_perm = d / "perm.apk"
         _write_synthetic(bad_perm, manifest="android.permission.INTERNET".encode("utf-16le"))
-        assert verify_apk(bad_perm), "Expected INTERNET permission APK to fail"
+        assert verify_apk(bad_perm, use_tools=False), "Expected INTERNET permission APK to fail"
     print("SELF_TEST_OK")
     return 0
 
