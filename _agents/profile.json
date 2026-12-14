@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "project_id": "moon-cover",
+  "profile_type": "product",
+  "architect_default_model": "gemini-4-neon-high",
+  "roles": {
+    "architect": "gemini-4-neon-high",
+    "scout": "gemini-4-hydrogen-high",
+    "executor": "gemini-4-hydrogen-high",
+    "auditor": "gemini-4-hydrogen-high",
+    "researcher": "gemini-4-hydrogen-high"
+  },
+  "escalation": {
+    "autonomous_ceiling": "gemini-4-hydrogen-high",
+    "require_trace_reason": true,
+    "top_tier_model": "gemini-4-carbon-high",
+    "top_tier_owner_keys": [
+      "! аудит",
+      "! audit",
+      "! рисёрч",
+      "! research"
+    ],
+    "top_tier_mode": "read_only_clean_window",
+    "top_tier_max_parallel": 2,
+    "forbid_inherit_and_self": true
+  },
+  "protected_dirs": [],
+  "context_thresholds_kb": {
+    "yellow": 250,
+    "red": 400
+  },
+  "closing_check": ""
+}

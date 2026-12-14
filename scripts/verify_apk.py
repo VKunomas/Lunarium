@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Verify Moon Cover APK assets, zero-permission manifest, size, and signature."""
+import argparse
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+REQUIRED_WEB = (
+    "index.html", "style.css", "mobile.css", "app.js", "calendar.js",
+    "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.webp", "moon-full.jpg",
+)
+FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", "scripts/")
+DEFAULT_MAX_BYTES = 1_572_864
+
+
+def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES) -> list[str]:
+    errors: list[str] = []
+    if not apk_path.is_file():
+        return [f"APK not found: {apk_path}"]
+    size = apk_path.stat().st_size
+    if size > max_bytes:
+        errors.append(f"APK size {size} exceeds limit {max_bytes}")
+
+    raw = apk_path.read_bytes()
+    try:
+        with zipfile.ZipFile(apk_path, "r") as zf:
+            infos = {info.filename: info for info in zf.infolist()}
+            for name in REQUIRED_WEB:
+                target = f"assets/www/{name}"
+                if target not in infos:
+                    errors.append(f"Missing required asset: {target}")
+                elif infos[target].file_size <= 0:
+                    errors.append(f"Empty required asset: {target}")
+
+            for fname in infos:
+                if any(fname.startswith(p) or f"/{p}" in fname for p in FORBIDDEN_PREFIXES):
+                    errors.append(f"Forbidden entry in APK: {fname}")
+
+            if "AndroidManifest.xml" not in infos:
+                errors.append("Missing AndroidManifest.xml")
+            else:
+                manifest = zf.read("AndroidManifest.xml")
+                perm = "android.permission.INTERNET"
+                if perm.encode("utf-8") in manifest or perm.encode("utf-16le") in manifest:
+                    errors.append("Forbidden INTERNET permission found in AndroidManifest.xml")
+
+            has_v1 = any(
+                f.startswith("META-INF/") and f.endswith(".SF") and "/" not in f[9:]
+                for f in infos
+            )
+            has_v2 = b"APK Sig Block 42" in raw
+            if not (has_v1 or has_v2):
+                errors.append("No APK signature found (META-INF/*.SF or APK Sig Block 42)")
+    except zipfile.BadZipFile as exc:
+        return [f"Invalid APK zip: {exc}"]
+
+    aapt2 = shutil.which("aapt2")
+    if aapt2:
+        res = subprocess.run([aapt2, "dump", "permissions", str(apk_path)],
+                             capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            errors.append(f"aapt2 dump permissions failed: {res.stderr.strip()}")
+        elif "android.permission.INTERNET" in res.stdout:
+            errors.append("aapt2 reported android.permission.INTERNET")
+
+    apksigner = shutil.which("apksigner")
+    if apksigner:
+        res = subprocess.run([apksigner, "verify", str(apk_path)],
+                             capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            errors.append(f"apksigner verify failed: {res.stderr.strip()}")
+    return errors
+
+
+def _write_synthetic(path: pathlib.Path, omit: str | None = None,
+                     extra: tuple[str, bytes] | None = None,
+                     manifest: bytes = b"<manifest/>") -> None:
+    with zipfile.ZipFile(path, "w") as zf:
+        zf.writestr("AndroidManifest.xml", manifest)
+        zf.writestr("META-INF/CERT.SF", "Signature-Version: 1.0\n")
+        for name in REQUIRED_WEB:
+            if name != omit:
+                zf.writestr(f"assets/www/{name}", b"ok")
+        if extra:
+            zf.writestr(extra[0], extra[1])
+
+
+def self_test() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        d = pathlib.Path(tmp)
+        good = d / "good.apk"
+        _write_synthetic(good)
+        errs = verify_apk(good)
+        assert not errs, f"Expected valid APK to pass, got: {errs}"
+
+        bad_missing = d / "missing.apk"
+        _write_synthetic(bad_missing, omit="mobile.js")
+        assert verify_apk(bad_missing), "Expected missing asset APK to fail"
+
+        bad_leak = d / "leak.apk"
+        _write_synthetic(bad_leak, extra=("_plan/secret.txt", b"leak"))
+        assert verify_apk(bad_leak), "Expected leaked _plan/ APK to fail"
+
+        bad_perm = d / "perm.apk"
+        _write_synthetic(bad_perm, manifest="android.permission.INTERNET".encode("utf-16le"))
+        assert verify_apk(bad_perm), "Expected INTERNET permission APK to fail"
+    print("SELF_TEST_OK")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Verify Moon Cover APK")
+    parser.add_argument("apk_path", nargs="?", help="Path to APK file")
+    parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        return self_test()
+    if not args.apk_path:
+        parser.error("apk_path is required unless --self-test is set")
+    errs = verify_apk(pathlib.Path(args.apk_path), args.max_bytes)
+    if errs:
+        for e in errs:
+            print(f"FAIL: {e}", file=sys.stderr)
+        return 1
+    print(f"APK_OK {args.apk_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

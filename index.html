@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070a14">
+<title>Лунный календарь — фазы Луны</title>
+<meta name="description" content="Лунный календарь: фаза Луны сегодня, календарь фаз на месяц, Луна в день рождения и факты о Луне.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e9e3cf'/%3E%3Cpath d='M16 2a14 14 0 0 0 0 28 10 14 0 0 1 0-28z' fill='%23202638'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=6e">
+<link rel="stylesheet" href="mobile.css?v=6e">
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<header class="top">
+  <div class="brand"><span class="brand-moon" aria-hidden="true"></span><span data-i18n="brand">Лунный календарь</span></div>
+  <nav class="lang" aria-label="Language">
+    <button type="button" data-lang="ru" class="active">RU</button><button type="button" data-lang="en">EN</button>
+  </nav>
+</header>
+
+<main>
+  <section class="card today" id="today">
+    <div class="moon-wrap">
+      <div class="photo-moon" id="photoMoon">
+        <div class="halo" aria-hidden="true"></div>
+        <div class="photo-body">
+          <picture>
+            <source srcset="moon-full.webp" type="image/webp">
+            <img id="moonPhoto" src="moon-full.jpg" width="720" height="720" alt="" decoding="async">
+          </picture>
+          <canvas id="todayMoon" class="phase-shadow" role="img" aria-label="Moon"></canvas>
+        </div>
+      </div>
+      <p class="swipe-hint" id="swipeHint" aria-live="polite"></p>
+    </div>
+    <div class="today-info">
+      <p class="eyebrow" id="todayDate"></p>
+      <h1 id="todayPhase"></h1>
+      <dl class="stats">
+        <div><dt data-i18n="illum">Освещённость</dt><dd id="todayIllum"></dd></div>
+        <div><dt data-i18n="age">Возраст Луны</dt><dd id="todayAge"></dd></div>
+        <div><dt data-i18n="nextNew">Следующее новолуние</dt><dd id="todayNextNew"></dd></div>
+        <div><dt data-i18n="nextFull">Следующее полнолуние</dt><dd id="todayNextFull"></dd></div>
+      </dl>
+      <div class="countdown" id="countdown"></div>
+    </div>
+  </section>
+
+  <section class="card calendar">
+    <div class="cal-head">
+      <h2 data-i18n="calendar">Календарь фаз</h2>
+      <div class="cal-nav">
+        <button type="button" id="prevMonth" aria-label="Previous month">‹</button>
+        <span id="monthTitle"></span>
+        <button type="button" id="nextMonth" aria-label="Next month">›</button>
+        <button type="button" id="curMonth" class="small" data-i18n="thisMonth">Текущий</button>
+      </div>
+      <p class="swipe-hint" id="swipeHint" aria-live="polite"></p>
+    </div>
+    <div class="grid weekdays" id="weekdays"></div>
+    <div class="grid days" id="days"></div>
+    <div class="day-detail" id="dayDetail" aria-live="polite" hidden></div>
+    <ul class="legend">
+      <li><i class="mk mk-0"></i><span data-i18n="p0">Новолуние</span></li>
+      <li><i class="mk mk-1"></i><span data-i18n="p2">Первая четверть</span></li>
+      <li><i class="mk mk-2"></i><span data-i18n="p4">Полнолуние</span></li>
+      <li><i class="mk mk-3"></i><span data-i18n="p6">Последняя четверть</span></li>
+    </ul>
+  </section>
+
+  <div class="two">
+    <section class="card birthday">
+      <h2 data-i18n="birthday">Луна в день рождения</h2>
+      <p class="muted" data-i18n="birthdayHint">Введите дату и узнайте, какой была Луна в этот день.</p>
+      <form id="bdayForm" class="bday-form">
+        <div class="bday-input-wrap">
+          <input type="text" id="bday" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="дд-мм-гггг" required>
+          <button type="button" id="bdayPickBtn" class="bday-pick-btn" aria-label="Выбрать дату"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
+          <input type="date" id="bdayPicker" min="1900-01-01" max="2100-12-31" tabindex="-1" aria-hidden="true" class="bday-native-picker">
+        </div>
+        <button type="submit" data-i18n="show">Показать</button>
+      </form>
+      <div id="bdayResult" class="bday-result" hidden>
+        <div class="photo-moon small" id="bdayPhotoMoon">
+          <div class="photo-body">
+            <picture>
+              <source srcset="moon-full.webp" type="image/webp">
+              <img class="moonPhoto" src="moon-full.jpg" width="720" height="720" alt="" decoding="async">
+            </picture>
+            <canvas id="bdayMoon" class="phase-shadow" role="img" aria-label="Moon"></canvas>
+          </div>
+        </div>
+        <div>
+          <p class="bday-date" id="bdayDate"></p>
+          <p class="bday-phase" id="bdayPhase"></p>
+          <p class="muted" id="bdayIllum"></p>
+          <p class="playful" id="bdayLine"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card facts">
+      <h2 data-i18n="factTitle">Факт о Луне</h2>
+      <p class="fact" id="factText"></p>
+      <div class="fact-nav">
+        <button type="button" id="factPrev" aria-label="Previous fact">‹</button>
+        <span id="factCount" class="muted"></span>
+        <button type="button" id="factNext" aria-label="Next fact">›</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <details class="about-spoiler">
+    <summary data-i18n="about">О приложении</summary>
+    <div class="about-body">
+      <p data-i18n="footer">Автономное приложение о Луне и её фазах. Расчёты выполняются локально на устройстве без интернета по астрономическим формулам; возможна погрешность в несколько минут.</p>
+      <p class="credit" data-i18n="credit">Фото Луны: NASA/JPL/USGS (Galileo, 1992)</p>
+      <p class="copy">© <span id="year"></span> <span data-i18n="brand">Лунный календарь</span></p>
+    </div>
+  </details>
+</footer>
+
+<script src="mooncalc.js?v=6e"></script>
+<script src="moon.js?v=6e"></script>
+<script src="sky.js?v=6e"></script>
+<script src="calendar.js?v=6e"></script>
+<script src="app.js?v=6e"></script>
+<script src="mobile.js?v=6e"></script>
+</body>
+</html>

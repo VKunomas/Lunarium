@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+
+def webRoot = rootProject.projectDir.parentFile
+def webAssets = [
+    'index.html', 'style.css', 'mobile.css',
+    'app.js', 'calendar.js', 'moon.js', 'mooncalc.js', 'sky.js', 'mobile.js',
+    'moon-full.webp', 'moon-full.jpg'
+]
+
+tasks.register('syncWebAssets', Sync) {
+    from(webRoot) {
+        include webAssets
+    }
+    into file('src/main/assets/www')
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(syncWebAssets) }
+
+def ksPath = System.getenv('MOON_KEYSTORE_PATH')
+def ksPass = System.getenv('MOON_KEYSTORE_PASSWORD')
+def ksAlias = System.getenv('MOON_KEY_ALIAS')
+def ksKeyPass = System.getenv('MOON_KEY_PASSWORD')
+def hasReleaseSigning = ksPath && ksPass && ksAlias && ksKeyPass && file(ksPath).exists()
+
+android {
+    namespace "app.mooncover"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "app.mooncover"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile file(ksPath)
+                storePassword ksPass
+                keyAlias ksAlias
+                keyPassword ksKeyPass
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
