@@ -56,7 +56,7 @@ private class MeteorItem(
 private class SkyEngine {
     val twinkles = Array(5) { i -> TwinkleSlot(i * 7, -i * 1.1f, 4.2f + (i % 3) * 0.8f) }
     val meteors = mutableListOf<MeteorItem>()
-    var nextBurstSec = 3.2f
+    var nextBurstSec = 1.8f
     val pendingBurst = mutableListOf<Pair<Float, Float>>()
 
     var satActive = false
@@ -79,14 +79,14 @@ private class SkyEngine {
             }
         }
         if (nowSec >= nextBurstSec) {
-            val n = if (Random.nextFloat() < 0.5f) 2 else 3
-            val bands = if (n == 2) listOf(0.5f to 0.95f, 1.55f to 2.5f) else listOf(0.5f to 0.8f, 1.05f to 1.45f, 1.8f to 2.5f)
+            val n = 3 + Random.nextInt(3)
+            val bands = listOf(0.45f to 0.85f, 0.85f to 1.25f, 1.25f to 1.7f, 1.7f to 2.25f, 2.2f to 2.7f)
             var delay = 0f
-            for (b in bands.shuffled()) {
+            for (b in bands.shuffled().take(n)) {
                 pendingBurst.add((nowSec + delay) to (b.first + Random.nextFloat() * (b.second - b.first)))
-                delay += 0.1f + Random.nextFloat() * 0.4f
+                delay += 0.08f + Random.nextFloat() * 0.22f
             }
-            nextBurstSec = nowSec + 5f + Random.nextFloat() * 5f
+            nextBurstSec = nowSec + 3.0f + Random.nextFloat() * 3.2f
         }
         val spIt = pendingBurst.iterator()
         while (spIt.hasNext()) {

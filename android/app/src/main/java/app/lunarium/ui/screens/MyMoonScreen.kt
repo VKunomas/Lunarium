@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.BirthDateEvaluation
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.components.MyMoonInsightsCard
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
@@ -195,11 +196,7 @@ fun MyMoonScreen(
             }
         }
 
-        GlassCard {
-            Text(strings.myMoonPreviewTitle, color = LunariumColors.AccentBlue, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(4.dp))
-            Text(strings.myMoonPreviewBody, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 19.sp)
-        }
+        MyMoonInsightsCard(evaluation = evaluation, strings = strings)
     }
 }
 

@@ -7,6 +7,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 object LunariumIcons {
     val MoonTab: ImageVector by lazy {
@@ -105,33 +108,32 @@ object LunariumIcons {
         vectorIcon("SettingsGear") {
             path(
                 stroke = SolidColor(Color.White),
-                strokeLineWidth = 1.8f,
+                strokeLineWidth = 1.7f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
             ) {
-                moveTo(12f, 15f)
-                arcTo(3f, 3f, 0f, true, false, 12f, 9f)
-                arcTo(3f, 3f, 0f, true, false, 12f, 15f)
+                val cx = 12f
+                val cy = 12f
+                val rootR = 7.2f
+                val tipR = 9.6f
+                val degToRad = (PI / 180.0).toFloat()
+                for (i in 0 until 8) {
+                    val base = i * 45f
+                    val a0 = (base - 13f) * degToRad
+                    val a1 = (base - 7f) * degToRad
+                    val a2 = (base + 7f) * degToRad
+                    val a3 = (base + 13f) * degToRad
+                    val x0 = cx + rootR * cos(a0)
+                    val y0 = cy + rootR * sin(a0)
+                    if (i == 0) moveTo(x0, y0) else lineTo(x0, y0)
+                    lineTo(cx + tipR * cos(a1), cy + tipR * sin(a1))
+                    lineTo(cx + tipR * cos(a2), cy + tipR * sin(a2))
+                    lineTo(cx + rootR * cos(a3), cy + rootR * sin(a3))
+                }
                 close()
-                moveTo(12f, 2.5f)
-                verticalLineTo(5f)
-                moveTo(12f, 19f)
-                verticalLineTo(21.5f)
-                moveTo(4.9f, 4.9f)
-                lineTo(6.7f, 6.7f)
-                moveTo(17.3f, 17.3f)
-                lineTo(19.1f, 19.1f)
-                moveTo(2.5f, 12f)
-                horizontalLineTo(5f)
-                moveTo(19f, 12f)
-                horizontalLineTo(21.5f)
-                moveTo(4.9f, 19.1f)
-                lineTo(6.7f, 17.3f)
-                moveTo(17.3f, 6.7f)
-                lineTo(19.1f, 4.9f)
-                moveTo(12f, 19f)
-                arcTo(7f, 7f, 0f, true, false, 12f, 5f)
-                arcTo(7f, 7f, 0f, true, false, 12f, 19f)
+                moveTo(15.2f, 12f)
+                arcTo(3.2f, 3.2f, 0f, isMoreThanHalf = true, isPositiveArc = false, 8.8f, 12f)
+                arcTo(3.2f, 3.2f, 0f, isMoreThanHalf = true, isPositiveArc = false, 15.2f, 12f)
                 close()
             }
         }

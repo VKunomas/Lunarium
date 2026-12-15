@@ -1,5 +1,6 @@
 .cache/
 .toolchain/
+__pycache__/
 node_modules/
 android/.gradle/
 android/build/

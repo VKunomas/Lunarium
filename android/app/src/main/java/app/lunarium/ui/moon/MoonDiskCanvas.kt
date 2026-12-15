@@ -76,6 +76,7 @@ fun MoonDiskCanvas(
     onDragStart: () -> Unit = {},
     onDragDeltaDays: (Double) -> Unit = {},
     onDragEnd: () -> Unit = {},
+    onScrubActiveChange: (Boolean) -> Unit = {},
     interactive: Boolean = true,
     animateIdle: Boolean = true,
     modifier: Modifier = Modifier,
@@ -139,9 +140,9 @@ fun MoonDiskCanvas(
     val dragModifier = if (interactive) {
         Modifier.pointerInput(pxPerDay) {
             detectHorizontalDragGestures(
-                onDragStart = { activeDrag = true; onDragStart() },
-                onDragEnd = { if (activeDrag) { activeDrag = false; onDragEnd() } },
-                onDragCancel = { if (activeDrag) { activeDrag = false; onDragEnd() } },
+                onDragStart = { activeDrag = true; onScrubActiveChange(true); onDragStart() },
+                onDragEnd = { if (activeDrag) { activeDrag = false; onScrubActiveChange(false); onDragEnd() } },
+                onDragCancel = { if (activeDrag) { activeDrag = false; onScrubActiveChange(false); onDragEnd() } },
                 onHorizontalDrag = { change, dragAmount ->
                     change.consume()
                     onDragDeltaDays(MoonLighting.dragDeltaToDays(dragAmount, pxPerDay))

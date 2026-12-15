@@ -11,6 +11,7 @@
 3. Enforce APK diet (`<= 8 MB` release APK with R8 shrinking) and Variant B opt-in network policy (`INTERNET` declared solely for explicit user-triggered update checks) in `scripts/verify_apk.py`.
 4. Official v2.0 app brand is **Lunarium / Лунариум** with clean package ID `app.lunarium` (D-05); v1.0 web baseline preserved in branch `archive/v1-web`.
 5. Primary build & test loop runs **locally** via `scripts/gradle_local.sh` against the workspace-scoped portable `.toolchain/` (OpenJDK 17 + Gradle 8.10.2 + Android SDK 35, `--offline` inside sandbox after cache warmup; D-06). Laptop has 16 CPU cores + `NVIDIA RTX A2000 (4 GB VRAM)` GPU available for heavy procedural asset/ephemeris tasks.
+6. Release versioning: Phase 2 ships as `1.0.1` (`versionCode 2`); completion of all 4 phases targets `1.1.0`.
 
 ---
 
@@ -29,8 +30,8 @@
 - `✓` **K-03** — [Native Calendar & Birthday Moon parity, clean v1.0 web files from `main` & CI APK check (`<= 8 MB`)](tasks/K-03-calendar-birthday-parity-and-ci-check.md)
 
 ## Phase 2 — Homescreen Widgets & Offline Notification Hub
-- `■` **K-04** — [Glance homescreen widgets: Today's Phase, Week Ahead & Full Moon Countdown](tasks/K-04-glance-homescreen-widgets.md)
-- `■` **K-05** — [Offline `AlarmManager` notification hub (Full/New Moon) & opt-in update check (Variant B)](tasks/K-05-offline-notifications-and-optin-updates.md)
+- `✓` **K-04** — [Glance homescreen widgets: Today's Phase, Week Ahead & Full Moon Countdown](tasks/K-04-glance-homescreen-widgets.md)
+- `✓` **K-05** — [Offline `AlarmManager` notification hub (Full/New Moon) & opt-in update check (Variant B)](tasks/K-05-offline-notifications-and-optin-updates.md)
 
 ## Phase 3 — Astronomy+, Visuals & Night Stargazing
 - `■` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)

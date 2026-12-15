@@ -1,0 +1,120 @@
+package app.lunarium.ui.i18n
+
+import app.lunarium.domain.astronomy.LunarReminderCategory
+
+data class LunariumNotificationCopy(
+    val sectionTitle: String,
+    val masterLabel: String,
+    val masterSubtitle: String,
+    val fullMoonLabel: String,
+    val newMoonLabel: String,
+    val eclipseLabel: String,
+    val leadLabel: String,
+    val leadChips: List<Pair<Int, String>>,
+    val customChipLabel: String,
+    val customHoursUnit: String,
+    val customDaysUnit: String,
+    val customApplyLabel: String,
+    val nextPrefix: String,
+    val remindersOff: String,
+    val permissionHint: String,
+    val channelName: String,
+    val channelDesc: String,
+    val fullMoonNotifTitle: String,
+    val newMoonNotifTitle: String,
+    val eclipseNotifTitle: String,
+    val peakAtPrefix: String,
+    val peakNowSuffix: String,
+) {
+    fun categoryLabel(category: LunarReminderCategory): String = when (category) {
+        LunarReminderCategory.FULL_MOON -> fullMoonLabel
+        LunarReminderCategory.NEW_MOON -> newMoonLabel
+        LunarReminderCategory.LUNAR_ECLIPSE -> eclipseLabel
+    }
+
+    fun notificationTitle(category: LunarReminderCategory): String = when (category) {
+        LunarReminderCategory.FULL_MOON -> fullMoonNotifTitle
+        LunarReminderCategory.NEW_MOON -> newMoonNotifTitle
+        LunarReminderCategory.LUNAR_ECLIPSE -> eclipseNotifTitle
+    }
+
+    fun formatLead(leadHours: Int, lang: AppLanguage): String = when {
+        leadHours <= 0 -> peakNowSuffix
+        leadHours % 24 == 0 -> {
+            val days = leadHours / 24
+            if (lang == AppLanguage.RU) "за $days дн." else "${days}d before"
+        }
+        leadHours > 24 -> {
+            val days = leadHours / 24
+            val rem = leadHours % 24
+            if (lang == AppLanguage.RU) "за $days дн. $rem ч" else "${days}d ${rem}h before"
+        }
+        else -> if (lang == AppLanguage.RU) "за $leadHours ч" else "${leadHours}h before"
+    }
+
+    fun notificationBody(
+        category: LunarReminderCategory,
+        eventEpochMillis: Long,
+        leadHours: Int,
+        lang: AppLanguage,
+    ): String {
+        val whenText = formatDateTime(eventEpochMillis, lang)
+        val leadText = formatLead(leadHours, lang)
+        return "${categoryLabel(category)} · $leadText ($peakAtPrefix $whenText)"
+    }
+}
+
+private val RU_NOTIFICATION_COPY = LunariumNotificationCopy(
+    sectionTitle = "УВЕДОМЛЕНИЯ (ОФЛАЙН)",
+    masterLabel = "Лунные события",
+    masterSubtitle = "Полнолуния, новолуния и затмения",
+    fullMoonLabel = "Полнолуние",
+    newMoonLabel = "Новолуние",
+    eclipseLabel = "Лунное затмение",
+    leadLabel = "Когда напоминать",
+    leadChips = listOf(0 to "В момент события", 12 to "За 12 часов", 24 to "За сутки"),
+    customChipLabel = "Задать",
+    customHoursUnit = "ч",
+    customDaysUnit = "дн.",
+    customApplyLabel = "OK",
+    nextPrefix = "Следующее:",
+    remindersOff = "Напоминания выключены",
+    permissionHint = "Разрешите уведомления в системе, чтобы включить напоминания.",
+    channelName = "Лунные события",
+    channelDesc = "Офлайн-напоминания о полнолунии, новолунии и лунных затмениях",
+    fullMoonNotifTitle = "Полнолуние",
+    newMoonNotifTitle = "Новолуние",
+    eclipseNotifTitle = "Лунное затмение",
+    peakAtPrefix = "пик",
+    peakNowSuffix = "в момент события",
+)
+
+private val EN_NOTIFICATION_COPY = LunariumNotificationCopy(
+    sectionTitle = "OFFLINE NOTIFICATIONS",
+    masterLabel = "Lunar events",
+    masterSubtitle = "Full Moons, New Moons & eclipses",
+    fullMoonLabel = "Full Moon",
+    newMoonLabel = "New Moon",
+    eclipseLabel = "Lunar Eclipse",
+    leadLabel = "When to remind",
+    leadChips = listOf(0 to "At the moment", 12 to "12 hours before", 24 to "1 day before"),
+    customChipLabel = "Custom",
+    customHoursUnit = "h",
+    customDaysUnit = "d",
+    customApplyLabel = "OK",
+    nextPrefix = "Next:",
+    remindersOff = "Reminders are off",
+    permissionHint = "Allow notification permission in system settings to enable alerts.",
+    channelName = "Lunar events",
+    channelDesc = "Offline reminders for Full Moon, New Moon, and lunar eclipses",
+    fullMoonNotifTitle = "Full Moon",
+    newMoonNotifTitle = "New Moon",
+    eclipseNotifTitle = "Lunar Eclipse",
+    peakAtPrefix = "peak",
+    peakNowSuffix = "at the moment",
+)
+
+fun notificationCopyFor(lang: AppLanguage): LunariumNotificationCopy = when (lang) {
+    AppLanguage.RU -> RU_NOTIFICATION_COPY
+    AppLanguage.EN -> EN_NOTIFICATION_COPY
+}

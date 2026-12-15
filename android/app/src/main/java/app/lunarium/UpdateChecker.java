@@ -48,7 +48,7 @@ public final class UpdateChecker {
     }
 
     public boolean isAutoCheckEnabled() {
-        return prefs.getBoolean(KEY_AUTO, true);
+        return prefs.getBoolean(KEY_AUTO, false);
     }
 
     public void setAutoCheckEnabled(boolean enabled) {
@@ -67,9 +67,13 @@ public final class UpdateChecker {
     }
 
     public void checkAsync(boolean manual, Callback callback) {
+        if (!manual && !isAutoCheckEnabled()) {
+            if (callback != null) callback.onResult(getConfigJson());
+            return;
+        }
         long lastCheck = prefs.getLong(KEY_LAST_MS, 0L);
         String cachedLatest = prefs.getString(KEY_LATEST, "");
-        if (!manual && (!isAutoCheckEnabled() || System.currentTimeMillis() - lastCheck < WEEK_MS)) {
+        if (!manual && System.currentTimeMillis() - lastCheck < WEEK_MS) {
             boolean cachedAvail = !cachedLatest.isEmpty() && compareVersions(cachedLatest, installedVersion) > 0;
             String cachedStatus = cachedAvail ? "available" : (lastCheck > 0L ? "up_to_date" : "");
             if (callback != null) callback.onResult(buildStateJson(cachedStatus, cachedLatest, cachedAvail));

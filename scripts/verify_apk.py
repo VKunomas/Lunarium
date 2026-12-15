@@ -12,12 +12,20 @@ REQUIRED_NATIVE_EXACT = ("AndroidManifest.xml", "resources.arsc")
 FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", ".toolchain/", "scripts/", "assets/www/")
 ALLOWED_PERMISSIONS = {
     "android.permission.INTERNET",
+    # Runtime opt-in only (API 33+) when user enables offline lunar reminders in Settings.
+    "android.permission.POST_NOTIFICATIONS",
+    # Non-sensitive system permissions for offline boot alarm reschedule & Glance/WorkManager runtime.
+    "android.permission.WAKE_LOCK",
+    "android.permission.ACCESS_NETWORK_STATE",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.FOREGROUND_SERVICE",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.
     "app.lunarium.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 FORBIDDEN_PERMISSIONS = (
     "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO",
-    "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "POST_NOTIFICATIONS",
+    "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
+    "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
 )
 DEFAULT_MAX_BYTES = 8_388_608
 
@@ -115,9 +123,17 @@ def self_test() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         d = pathlib.Path(tmp)
         good = d / "good.apk"
-        _write_synthetic(good, manifest="android.permission.INTERNET".encode("utf-16le"))
+        good_manifest = "\n".join(sorted(ALLOWED_PERMISSIONS)).encode("utf-16le")
+        _write_synthetic(good, manifest=good_manifest)
         errs = verify_apk(good, use_tools=False)
-        assert not errs, f"Expected valid native APK (with INTERNET) to pass, got: {errs}"
+        assert not errs, f"Expected valid native APK (with allowed permissions) to pass, got: {errs}"
+        assert {
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.WAKE_LOCK",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.FOREGROUND_SERVICE",
+        }.issubset(ALLOWED_PERMISSIONS)
 
         bad_dex = d / "missing_dex.apk"
         _write_synthetic(bad_dex, omit="classes.dex")
@@ -134,6 +150,10 @@ def self_test() -> int:
         bad_perm = d / "perm.apk"
         _write_synthetic(bad_perm, manifest="android.permission.CAMERA".encode("utf-16le"))
         assert verify_apk(bad_perm, use_tools=False), "Expected CAMERA permission APK to fail"
+
+        bad_exact = d / "exact_alarm.apk"
+        _write_synthetic(bad_exact, manifest="android.permission.SCHEDULE_EXACT_ALARM".encode("utf-16le"))
+        assert verify_apk(bad_exact, use_tools=False), "Expected SCHEDULE_EXACT_ALARM permission APK to fail"
     print("SELF_TEST_OK")
     return 0
 

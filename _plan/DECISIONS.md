@@ -7,6 +7,7 @@
 - [2026-12-15 — D-04: Opt-In Network Policy (Variant B) and Offline-First Guarantee](#2026-12-15--d-04-opt-in-network-policy-variant-b-and-offline-first-guarantee)
 - [2026-12-15 — D-05: Final App Brand "Lunarium / Лунариум" and Clean v2.0 Application ID](#2026-12-15--d-05-final-app-brand-lunarium--лунариум-and-clean-v20-application-id)
 - [2026-12-15 — D-06: Workspace-Scoped Portable Android Toolchain (`.toolchain/`) & Laptop GPU Acceleration](#2026-12-15--d-06-workspace-scoped-portable-android-toolchain-toolchain--laptop-gpu-acceleration)
+- [2026-12-15 — D-07: Phase 2 Permission Policy for Offline Reminders, Reboot Persistence & Glance](#2026-12-15--d-07-phase-2-permission-policy-for-offline-reminders-reboot-persistence--glance)
 
 ---
 
@@ -41,3 +42,8 @@
 - **Decision:** Install a self-contained user-space Android build toolchain (Temurin OpenJDK 17, Gradle 8.10.2, Android SDK API 35 + Build-Tools 35.0.0, and `GRADLE_USER_HOME` dependency cache) inside gitignored `.toolchain/` at the workspace root (`Variant 1`), invoked via `scripts/gradle_local.sh` (`--offline` after initial cache warmup). Use local 16-core CPU compilation/testing/R8 APK verification as the primary verification loop on every task, and leverage the laptop's `NVIDIA RTX A2000 Laptop GPU (4 GB VRAM)` whenever heavy procedural textures, ephemeris/visibility tables, or image-processing tasks arise.
 - **Why:** Local 16-core `--offline` incremental builds finish in seconds inside the standard sandbox without permission prompts or waiting on GitHub Actions queues, while catching real Kotlin/Compose/R8/aapt2 issues immediately before commit.
 - **Rejected Alternatives:** Relying solely on GitHub Actions CI for Gradle compilation (slow feedback loop); global `/home/vk` SDK install (`Variant 2` — requires sandbox bypass on every build/test command).
+
+### 2026-12-15 — D-07: Phase 2 Permission Policy for Offline Reminders, Reboot Persistence & Glance
+- **Decision:** Declare `POST_NOTIFICATIONS` (requested strictly at runtime on API 33+ when the user enables a lunar reminder toggle) and `RECEIVE_BOOT_COMPLETED` (rescheduling offline `AlarmManager.setAndAllowWhileIdle` lunar alerts and refreshing Glance widgets across reboots/clock changes), alongside Glance/`WorkManager`'s merged non-sensitive system permissions (`WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`). Keep location, camera, microphone, contacts, storage, and exact-alarm (`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`) permissions strictly forbidden.
+- **Why:** Users can opt into offline lunar phase/eclipse alerts without intrusive startup permission prompts or exact-alarm special access, while `verify_apk.py` keeps enforcing strict least-privilege APK checks.
+- **Rejected Alternatives:** Exact alarms (`SCHEDULE_EXACT_ALARM` — unnecessary special permission on API 33+ for ±few-minute lunar reminders); foreground service daemon for timers (wasteful battery drain).
