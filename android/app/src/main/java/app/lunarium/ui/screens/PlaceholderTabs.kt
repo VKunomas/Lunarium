@@ -1,7 +1,6 @@
 package app.lunarium.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,100 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.lunarium.domain.astronomy.MoonCalculator
-import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.i18n.LunariumStrings
-import app.lunarium.ui.i18n.formatDateTime
-import app.lunarium.ui.i18n.formatMonthYear
 import app.lunarium.ui.theme.LunariumColors
-import java.util.Calendar
-
-@Composable
-fun CalendarPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
-    val cal = remember { Calendar.getInstance() }
-    val year = cal.get(Calendar.YEAR)
-    val month1Based = cal.get(Calendar.MONTH) + 1
-    val marks = remember(year, month1Based) {
-        MoonCalculator.quarterMarksForMonth(year, month1Based)
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(strings.calendarTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            "${formatMonthYear(year, month1Based, strings.lang)} · ${strings.calendarSub}",
-            color = LunariumColors.Muted,
-            fontSize = 13.sp,
-        )
-        GlassCard {
-            if (marks.isEmpty()) {
-                Text(strings.calendarEmpty, color = LunariumColors.Muted, fontSize = 14.sp)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    marks.forEach { mark ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            QuarterBadge(mark.quarter)
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = strings.quarters[mark.quarter.index],
-                                    color = LunariumColors.Text,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = formatDateTime(mark.epochMillis, strings.lang),
-                                    color = LunariumColors.Muted,
-                                    fontSize = 13.sp,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        GlassCard {
-            Text(strings.calendarMilestoneNote, color = LunariumColors.AccentBlue, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-fun MyMoonPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(strings.myMoonTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        Text(strings.myMoonSub, color = LunariumColors.Muted, fontSize = 13.sp)
-        strings.myMoonCards.forEach { (title, body) ->
-            GlassCard {
-                Text(title, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(body, color = LunariumColors.Text, fontSize = 14.sp, lineHeight = 20.sp)
-            }
-        }
-    }
-}
 
 @Composable
 fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
@@ -182,7 +93,7 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
 }
 
 @Composable
-private fun GlassCard(content: @Composable () -> Unit) {
+internal fun GlassCard(content: @Composable () -> Unit) {
     Surface(
         color = LunariumColors.SurfaceGlass,
         shape = RoundedCornerShape(16.dp),
@@ -191,35 +102,6 @@ private fun GlassCard(content: @Composable () -> Unit) {
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             content()
-        }
-    }
-}
-
-@Composable
-private fun QuarterBadge(quarter: MoonQuarter) {
-    Canvas(modifier = Modifier.size(18.dp)) {
-        val r = size.minDimension / 2f
-        val dark = Color(0xFF2B3248)
-        val lit = Color(0xFFE9E3CF)
-        val rim = Color(0xFF8A93AD)
-        when (quarter) {
-            MoonQuarter.NEW -> {
-                drawCircle(dark, radius = r)
-                drawCircle(rim, radius = r, style = Stroke(width = 1.2f * density))
-            }
-            MoonQuarter.FIRST_QUARTER -> {
-                drawCircle(dark, radius = r)
-                drawArc(lit, startAngle = -90f, sweepAngle = 180f, useCenter = true, topLeft = Offset.Zero, size = Size(r * 2f, r * 2f))
-                drawCircle(rim, radius = r, style = Stroke(width = 1.2f * density))
-            }
-            MoonQuarter.FULL -> {
-                drawCircle(Color(0xFFF1E9CC), radius = r)
-            }
-            MoonQuarter.LAST_QUARTER -> {
-                drawCircle(dark, radius = r)
-                drawArc(lit, startAngle = 90f, sweepAngle = 180f, useCenter = true, topLeft = Offset.Zero, size = Size(r * 2f, r * 2f))
-                drawCircle(rim, radius = r, style = Stroke(width = 1.2f * density))
-            }
         }
     }
 }

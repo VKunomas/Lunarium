@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Static and formula-parity verifier for K-02 (app.lunarium native Compose core)."""
+"""Static and formula-parity verifier for Phase 1 (app.lunarium pure native Compose core)."""
 import json
 import math
 import pathlib
@@ -10,6 +10,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANDROID = ROOT / "android"
 SRC_ROOT = ANDROID / "app" / "src"
 
+LEGACY_WEB_FILES = [
+    "index.html", "style.css", "mobile.css", "app.js", "calendar.js",
+    "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.jpg", "moon-full.webp",
+]
+
 EXPECTED_FILES = [
     "android/app/src/main/java/app/lunarium/MainActivity.kt",
     "android/app/src/main/java/app/lunarium/UpdateChecker.java",
@@ -17,21 +22,43 @@ EXPECTED_FILES = [
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonEphemerisTables.kt",
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonCalculator.kt",
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonLighting.kt",
+    "android/app/src/main/java/app/lunarium/domain/astronomy/LunarCalendarMath.kt",
     "android/app/src/main/java/app/lunarium/ui/LunariumApp.kt",
     "android/app/src/main/java/app/lunarium/ui/theme/LunariumTheme.kt",
     "android/app/src/main/java/app/lunarium/ui/i18n/LunariumStrings.kt",
+    "android/app/src/main/java/app/lunarium/ui/i18n/LunariumCopy.kt",
+    "android/app/src/main/java/app/lunarium/ui/components/LunariumChrome.kt",
     "android/app/src/main/java/app/lunarium/ui/components/LunariumIcons.kt",
     "android/app/src/main/java/app/lunarium/ui/sky/StarSkyCanvas.kt",
     "android/app/src/main/java/app/lunarium/ui/moon/MoonDiskCanvas.kt",
+    "android/app/src/main/java/app/lunarium/ui/moon/MiniMoonCanvas.kt",
     "android/app/src/main/java/app/lunarium/ui/screens/MoonTodayScreen.kt",
+    "android/app/src/main/java/app/lunarium/ui/screens/CalendarScreen.kt",
+    "android/app/src/main/java/app/lunarium/ui/screens/MyMoonScreen.kt",
     "android/app/src/main/java/app/lunarium/ui/screens/PlaceholderTabs.kt",
     "android/app/src/test/java/app/lunarium/domain/astronomy/MoonCalculatorParityTest.kt",
     "android/app/src/test/java/app/lunarium/domain/astronomy/MoonLightingAndScrubTest.kt",
+    "android/app/src/test/java/app/lunarium/domain/astronomy/LunarCalendarAndBirthdayTest.kt",
 ]
+
+FILE_LINE_LIMITS = {
+    "/MoonLighting.kt": 150,
+    "/LunarCalendarMath.kt": 220,
+    "/LunariumApp.kt": 240,
+    "/LunariumChrome.kt": 200,
+    "/LunariumStrings.kt": 260,
+    "/LunariumCopy.kt": 260,
+    "/StarSkyCanvas.kt": 280,
+    "/MoonDiskCanvas.kt": 240,
+    "/MiniMoonCanvas.kt": 190,
+    "/MoonTodayScreen.kt": 280,
+    "/CalendarScreen.kt": 285,
+    "/MyMoonScreen.kt": 285,
+    "/PlaceholderTabs.kt": 180,
+}
 
 
 def strip_comments_and_strings(src: str) -> str:
-    """Strip line/block comments and string/char literals for accurate brace checking."""
     out: list[str] = []
     i = 0
     n = len(src)
@@ -86,13 +113,20 @@ def check_balanced_delimiters(text: str, rel_path: str, errors: list[str]) -> No
         errors.append(f"Unclosed delimiter(s) {stack} in {rel_path}")
 
 
-def check_rename_cleanups(errors: list[str]) -> None:
+def check_rename_and_cleanup(errors: list[str]) -> None:
     for old_dir in (
         SRC_ROOT / "main" / "java" / "app" / "mooncover",
         SRC_ROOT / "test" / "java" / "app" / "mooncover",
     ):
         if old_dir.exists():
             errors.append(f"Legacy directory still exists: {old_dir.relative_to(ROOT)}")
+
+    for name in LEGACY_WEB_FILES:
+        if (ROOT / name).exists():
+            errors.append(f"Legacy root web file still exists: {name}")
+
+    if (SRC_ROOT / "main" / "assets" / "www").exists():
+        errors.append("Legacy android/app/src/main/assets/www directory still exists")
 
     profile_path = ROOT / "_agents" / "profile.json"
     profile = json.loads(profile_path.read_text(encoding="utf-8"))
@@ -115,8 +149,7 @@ def check_rename_cleanups(errors: list[str]) -> None:
 
     pattern = re.compile(r"mooncover|moon-cover|moon cover", re.IGNORECASE)
     for path in targets:
-        text = path.read_text(encoding="utf-8")
-        if pattern.search(text):
+        if pattern.search(path.read_text(encoding="utf-8")):
             errors.append(f"Leftover mooncover reference in {path.relative_to(ROOT)}")
 
     gradle_txt = (ANDROID / "app" / "build.gradle").read_text(encoding="utf-8")
@@ -124,8 +157,8 @@ def check_rename_cleanups(errors: list[str]) -> None:
         errors.append('build.gradle missing namespace "app.lunarium"')
     if 'applicationId "app.lunarium"' not in gradle_txt:
         errors.append('build.gradle missing applicationId "app.lunarium"')
-    if "syncWebAssets" not in gradle_txt:
-        errors.append("build.gradle missing syncWebAssets task (needed until K-03)")
+    if "syncWebAssets" in gradle_txt:
+        errors.append("build.gradle still contains legacy syncWebAssets task")
 
     manifest_txt = (SRC_ROOT / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
     styles_txt = (SRC_ROOT / "main" / "res" / "values" / "styles.xml").read_text(encoding="utf-8")
@@ -143,8 +176,7 @@ def check_rename_cleanups(errors: list[str]) -> None:
 def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
     counts: list[tuple[str, int]] = []
     for rel in EXPECTED_FILES:
-        p = ROOT / rel
-        if not p.is_file():
+        if not (ROOT / rel).is_file():
             errors.append(f"Missing expected source/test file: {rel}")
 
     forbidden_global = (
@@ -162,12 +194,10 @@ def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
             lines = text.splitlines()
             counts.append((rel, len(lines)))
             limit = 300
-            if rel.endswith("/MoonLighting.kt"):
-                limit = 150
-            elif rel.endswith("/StarSkyCanvas.kt") or rel.endswith("/MoonTodayScreen.kt"):
-                limit = 280
-            elif rel.endswith("/MoonDiskCanvas.kt"):
-                limit = 260
+            for suffix, custom_limit in FILE_LINE_LIMITS.items():
+                if rel.endswith(suffix):
+                    limit = custom_limit
+                    break
             if len(lines) > limit:
                 errors.append(f"Line limit > {limit} ({len(lines)} lines) in {rel}")
 
@@ -189,21 +219,15 @@ def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
 
 
 def check_assets_and_moon_lighting_parity(errors: list[str]) -> None:
-    root_webp = ROOT / "moon-full.webp"
     res_webp = SRC_ROOT / "main" / "res" / "drawable-nodpi" / "moon_full.webp"
     if not res_webp.is_file():
         errors.append("Missing res/drawable-nodpi/moon_full.webp")
-    elif root_webp.read_bytes() != res_webp.read_bytes():
-        errors.append("moon_full.webp does not match root moon-full.webp byte-for-byte")
+    else:
+        raw = res_webp.read_bytes()
+        if len(raw) < 10_000 or raw[:4] != b"RIFF" or raw[8:12] != b"WEBP":
+            errors.append("res/drawable-nodpi/moon_full.webp is not a valid WebP image")
 
-    moon_js = (ROOT / "moon.js").read_text(encoding="utf-8")
     lighting_kt = (SRC_ROOT / "main" / "java" / "app" / "lunarium" / "domain" / "astronomy" / "MoonLighting.kt").read_text(encoding="utf-8")
-
-    js_checks = ["DISK = 0.965", "EARTH = 0.17, SOFT = 0.07", "d[o] = 5; d[o + 1] = 7; d[o + 2] = 15", "p < 0.5 ? 1 : -1"]
-    for tok in js_checks:
-        if tok not in moon_js:
-            errors.append(f"Unexpected moon.js baseline missing {tok!r}")
-
     kt_checks = [
         "DISK_RADIUS_RATIO = 0.965",
         "TERMINATOR_SOFTNESS = 0.07",
@@ -220,7 +244,6 @@ def check_assets_and_moon_lighting_parity(errors: list[str]) -> None:
         if tok not in lighting_kt:
             errors.append(f"MoonLighting.kt missing parity constant/expression {tok!r}")
 
-    # Numerical sanity check on the exact Lambertian smoothstep formula
     for phase, illum in [(0.0, 0.0), (0.25, 0.5), (0.5, 1.0), (0.75, 0.5), (0.15, 0.22), (0.85, 0.22)]:
         ci = 2.0 * illum - 1.0
         si = math.sqrt(max(0.0, 1.0 - ci * ci))
@@ -235,7 +258,7 @@ def check_assets_and_moon_lighting_parity(errors: list[str]) -> None:
 
 def main() -> int:
     errors: list[str] = []
-    check_rename_cleanups(errors)
+    check_rename_and_cleanup(errors)
     counts = check_kotlin_and_java_files(errors)
     check_assets_and_moon_lighting_parity(errors)
 
@@ -245,7 +268,7 @@ def main() -> int:
         return 1
 
     max_rel, max_lines = max(counts, key=lambda x: x[1])
-    print(f"K02_STATIC_OK files={len(counts)} max_lines={max_lines} ({max_rel})")
+    print(f"K03_STATIC_OK files={len(counts)} max_lines={max_lines} ({max_rel})")
     return 0
 
 

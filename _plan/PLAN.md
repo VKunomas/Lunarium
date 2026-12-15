@@ -26,7 +26,7 @@
 ## Phase 1 — Foundation 2.0: Native Kotlin + Compose Core
 - `✓` **K-01** — [Archive v1.0 web baseline, scaffold Kotlin + Compose + R8 project & port astronomy engine with parity tests](tasks/K-01-kotlin-compose-scaffold-and-astronomy-port.md)
 - `✓` **K-02** — [Shared Canvas star sky, Moon disk with disk-bound scrubbing (`‹`/`›`) & 4-tab fade/parallax shell](tasks/K-02-sky-moon-canvas-and-four-tab-shell.md)
-- `■` **K-03** — [Native Calendar & Birthday Moon parity, clean v1.0 web files from `main` & CI APK check (`<= 8 MB`)](tasks/K-03-calendar-birthday-parity-and-ci-check.md)
+- `✓` **K-03** — [Native Calendar & Birthday Moon parity, clean v1.0 web files from `main` & CI APK check (`<= 8 MB`)](tasks/K-03-calendar-birthday-parity-and-ci-check.md)
 
 ## Phase 2 — Homescreen Widgets & Offline Notification Hub
 - `■` **K-04** — [Glance homescreen widgets: Today's Phase, Week Ahead & Full Moon Countdown](tasks/K-04-glance-homescreen-widgets.md)

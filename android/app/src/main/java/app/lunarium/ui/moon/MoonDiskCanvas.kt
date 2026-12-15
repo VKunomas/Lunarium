@@ -58,10 +58,7 @@ private class CachedMoonTextures(
         if (existing != null && key == lastKey) return existing
         MoonLighting.renderCompositeDisk(geometry, basePixels, workPixels, phase, illum)
         val bmp = Bitmap.createBitmap(
-            workPixels,
-            MOON_TEX_SIZE,
-            MOON_TEX_SIZE,
-            Bitmap.Config.ARGB_8888,
+            workPixels, MOON_TEX_SIZE, MOON_TEX_SIZE, Bitmap.Config.ARGB_8888,
         ).asImageBitmap()
         lastKey = key
         cachedImage = bmp
@@ -75,15 +72,18 @@ fun MoonDiskCanvas(
     illum: Double,
     diskSize: Dp,
     accessibilityLabel: String,
-    isDragging: Boolean,
-    onDragStart: () -> Unit,
-    onDragDeltaDays: (Double) -> Unit,
-    onDragEnd: () -> Unit,
+    isDragging: Boolean = false,
+    onDragStart: () -> Unit = {},
+    onDragDeltaDays: (Double) -> Unit = {},
+    onDragEnd: () -> Unit = {},
+    interactive: Boolean = true,
+    animateIdle: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    val shouldAnimate = animateIdle && !reducedMotion
 
     val textures = remember(context) {
         val decoded = BitmapFactory.decodeResource(context.resources, R.drawable.moon_full)
@@ -108,35 +108,27 @@ fun MoonDiskCanvas(
     }
 
     val infinite = rememberInfiniteTransition(label = "moon_idle")
-    val haloPulse by if (reducedMotion) {
+    val haloPulse by if (!shouldAnimate) {
         remember { mutableStateOf(0.5f) }
     } else {
         infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 7000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(7000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "halo_pulse",
         )
     }
-    val floatCycle by if (reducedMotion) {
+    val floatCycle by if (!shouldAnimate) {
         remember { mutableStateOf(0.5f) }
     } else {
         infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 14000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(14000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "moon_float",
         )
     }
     val floatWeight by animateFloatAsState(
-        targetValue = if (isDragging || reducedMotion) 0f else 1f,
-        animationSpec = tween(durationMillis = 250),
+        targetValue = if (isDragging || !shouldAnimate) 0f else 1f,
+        animationSpec = tween(250),
         label = "float_weight",
     )
 
@@ -144,50 +136,33 @@ fun MoonDiskCanvas(
     val maxFloatPx = with(density) { 6.dp.toPx() }
     var activeDrag by remember { mutableStateOf(false) }
 
+    val dragModifier = if (interactive) {
+        Modifier.pointerInput(pxPerDay) {
+            detectHorizontalDragGestures(
+                onDragStart = { activeDrag = true; onDragStart() },
+                onDragEnd = { if (activeDrag) { activeDrag = false; onDragEnd() } },
+                onDragCancel = { if (activeDrag) { activeDrag = false; onDragEnd() } },
+                onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+                    onDragDeltaDays(MoonLighting.dragDeltaToDays(dragAmount, pxPerDay))
+                },
+            )
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
             .size(diskSize)
-            .semantics {
-                contentDescription = accessibilityLabel
-                role = Role.Image
-            }
-            .pointerInput(pxPerDay) {
-                detectHorizontalDragGestures(
-                    onDragStart = {
-                        activeDrag = true
-                        onDragStart()
-                    },
-                    onDragEnd = {
-                        if (activeDrag) {
-                            activeDrag = false
-                            onDragEnd()
-                        }
-                    },
-                    onDragCancel = {
-                        if (activeDrag) {
-                            activeDrag = false
-                            onDragEnd()
-                        }
-                    },
-                    onHorizontalDrag = { change, dragAmount ->
-                        change.consume()
-                        onDragDeltaDays(MoonLighting.dragDeltaToDays(dragAmount, pxPerDay))
-                    },
-                )
-            },
+            .semantics { contentDescription = accessibilityLabel; role = Role.Image }
+            .then(dragModifier),
         contentAlignment = Alignment.Center,
     ) {
-        val haloScale = if (reducedMotion) 1.0f else (0.98f + 0.06f * haloPulse)
-        val haloAlpha = if (reducedMotion) 0.72f else (0.55f + 0.45f * haloPulse)
+        val haloScale = if (!shouldAnimate) 1.0f else (0.98f + 0.06f * haloPulse)
+        val haloAlpha = if (!shouldAnimate) 0.72f else (0.55f + 0.45f * haloPulse)
 
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = haloScale
-                    scaleY = haloScale
-                },
-        ) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { scaleX = haloScale; scaleY = haloScale }) {
             val haloRadius = size.minDimension * 0.57f
             if (haloRadius <= 0f) return@Canvas
             drawCircle(
@@ -206,13 +181,12 @@ fun MoonDiskCanvas(
         }
 
         Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationY = -maxFloatPx * floatCycle * floatWeight
-                    rotationZ = (-1.2f + 2.4f * floatCycle) * floatWeight
-                },
+            Modifier.fillMaxSize().graphicsLayer {
+                translationY = -maxFloatPx * floatCycle * floatWeight
+                rotationZ = (-1.2f + 2.4f * floatCycle) * floatWeight
+            },
         ) {
+            if (size.width <= 0f || size.height <= 0f) return@Canvas
             drawImage(
                 image = moonBitmap,
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Lunarium APK assets, permission policy, size, and signature."""
+"""Verify pure native Lunarium APK assets, permission policy, size, and signature."""
 import argparse
 import pathlib
 import shutil
@@ -8,11 +8,8 @@ import sys
 import tempfile
 import zipfile
 
-REQUIRED_WEB = (
-    "index.html", "style.css", "mobile.css", "app.js", "calendar.js",
-    "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.webp", "moon-full.jpg",
-)
-FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", ".toolchain/", "scripts/")
+REQUIRED_NATIVE_EXACT = ("AndroidManifest.xml", "resources.arsc")
+FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", ".toolchain/", "scripts/", "assets/www/")
 ALLOWED_PERMISSIONS = {
     "android.permission.INTERNET",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.
@@ -38,20 +35,23 @@ def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,
     try:
         with zipfile.ZipFile(apk_path, "r") as zf:
             infos = {info.filename: info for info in zf.infolist()}
-            for name in REQUIRED_WEB:
-                target = f"assets/www/{name}"
-                if target not in infos:
-                    errors.append(f"Missing required asset: {target}")
-                elif infos[target].file_size <= 0:
-                    errors.append(f"Empty required asset: {target}")
+            for name in REQUIRED_NATIVE_EXACT:
+                if name not in infos:
+                    errors.append(f"Missing required native entry: {name}")
+                elif infos[name].file_size <= 0:
+                    errors.append(f"Empty required native entry: {name}")
+
+            if not any(f.startswith("classes") and f.endswith(".dex") and "/" not in f and infos[f].file_size > 0 for f in infos):
+                errors.append("Missing non-empty classes*.dex in APK")
+
+            if not any(f.startswith("res/") and f.endswith(".webp") and infos[f].file_size > 0 for f in infos):
+                errors.append("Missing bundled .webp resource under res/")
 
             for fname in infos:
                 if any(fname.startswith(p) or f"/{p}" in fname for p in FORBIDDEN_PREFIXES):
                     errors.append(f"Forbidden entry in APK: {fname}")
 
-            if "AndroidManifest.xml" not in infos:
-                errors.append("Missing AndroidManifest.xml")
-            else:
+            if "AndroidManifest.xml" in infos:
                 manifest = zf.read("AndroidManifest.xml")
                 for short in FORBIDDEN_PERMISSIONS:
                     perm = f"android.permission.{short}"
@@ -101,9 +101,12 @@ def _write_synthetic(path: pathlib.Path, omit: str | None = None,
     with zipfile.ZipFile(path, "w") as zf:
         zf.writestr("AndroidManifest.xml", manifest)
         zf.writestr("META-INF/CERT.SF", "Signature-Version: 1.0\n")
-        for name in REQUIRED_WEB:
-            if name != omit:
-                zf.writestr(f"assets/www/{name}", b"ok")
+        if omit != "classes.dex":
+            zf.writestr("classes.dex", b"dex\n035\x00")
+        if omit != "resources.arsc":
+            zf.writestr("resources.arsc", b"arsc")
+        if omit != "res/drawable/moon_full.webp":
+            zf.writestr("res/drawable-nodpi-v4/moon_full.webp", b"RIFF\x00\x00\x00\x00WEBP")
         if extra:
             zf.writestr(extra[0], extra[1])
 
@@ -114,11 +117,15 @@ def self_test() -> int:
         good = d / "good.apk"
         _write_synthetic(good, manifest="android.permission.INTERNET".encode("utf-16le"))
         errs = verify_apk(good, use_tools=False)
-        assert not errs, f"Expected valid APK (with INTERNET) to pass, got: {errs}"
+        assert not errs, f"Expected valid native APK (with INTERNET) to pass, got: {errs}"
 
-        bad_missing = d / "missing.apk"
-        _write_synthetic(bad_missing, omit="mobile.js")
-        assert verify_apk(bad_missing, use_tools=False), "Expected missing asset APK to fail"
+        bad_dex = d / "missing_dex.apk"
+        _write_synthetic(bad_dex, omit="classes.dex")
+        assert verify_apk(bad_dex, use_tools=False), "Expected APK without classes.dex to fail"
+
+        bad_web = d / "legacy_web.apk"
+        _write_synthetic(bad_web, extra=("assets/www/index.html", b"legacy"))
+        assert verify_apk(bad_web, use_tools=False), "Expected APK with assets/www/ to fail"
 
         bad_leak = d / "leak.apk"
         _write_synthetic(bad_leak, extra=("_plan/secret.txt", b"leak"))

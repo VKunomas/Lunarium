@@ -8,12 +8,14 @@
 
 ---
 
-## v2.0 Architecture & Features (K-02)
+## v2.0 Architecture & Features (K-03)
 
 - **Shared Canvas Star Sky (`StarSkyCanvas`):** Continuous animated deep-night sky with nebula glows, two parallax star layers across tabs, staggered twinkling, periodic diagonal meteor bursts, and an orbiting Sputnik-1 pass (respecting system reduced-motion settings).
 - **Spherical Moon Disk & Scrubbing (`MoonDiskCanvas`, `MoonLighting`):** Photo-backed Moon texture with spherical Lambertian terminator lighting, earthshine, pulsing halo, and disk-bound horizontal drag scrubbing (`‹` / `›` date stepping + Today reset).
+- **Native Monthly Phase Calendar (`CalendarScreen`, `MiniMoonCanvas`):** Monday-first monthly lunar grid evaluated at local noon with stylized mini-Moons, quarter markers, selected-day detail banner, and one-tap Moon preview jump.
+- **Birthday Moon (`MyMoonScreen`, `LunarCalendarMath`):** Auto-formatted date entry + native date picker (`1900–2100`), exact lunar phase, illumination, Moon age, and personal reflections.
 - **4-Tab Fade/Parallax Shell (`LunariumApp`):** Smooth crossfade + subtle horizontal parallax transitions across **Луна / Moon**, **Календарь / Calendar**, **Моя Луна / My Moon**, and **Мир Луны / Moon World**, with RU/EN language settings.
-- **v1.0 Web Baseline:** Preserved intact in the `archive/v1-web` branch (`v1.0-web`).
+- **Pure Kotlin `main` + v1.0 Web Archive:** `main` is now 100% native Kotlin + Jetpack Compose (`archive/v1-web` and tag `v1.0.0` preserve the untouched v1.0 web prototype).
 
 ---
 
