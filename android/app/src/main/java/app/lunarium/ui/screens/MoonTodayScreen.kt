@@ -10,18 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,17 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,8 +41,11 @@ import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.domain.astronomy.MoonEphemerisTables
 import app.lunarium.domain.astronomy.MoonInfo
 import app.lunarium.domain.astronomy.MoonLighting
+import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.ui.components.FullMoonShowcaseDialog
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.components.MoonAstronomySheet
+import app.lunarium.ui.components.MoonTodayExtras
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.haptics.MoonScrubHapticTracker
 import app.lunarium.ui.i18n.LunariumStrings
@@ -85,6 +67,8 @@ import kotlin.math.roundToLong
 @Composable
 fun MoonTodayScreen(
     strings: LunariumStrings,
+    selectedCity: OfflineCity? = null,
+    onOpenCityPicker: () -> Unit = {},
     onScrubActiveChange: (Boolean) -> Unit = {},
     onOpenReminders: () -> Unit = {},
     modifier: Modifier = Modifier,
@@ -100,6 +84,7 @@ fun MoonTodayScreen(
     var isReturning by remember { mutableStateOf(false) }
     var returnJob by remember { mutableStateOf<Job?>(null) }
     var showFullMoonShowcase by remember { mutableStateOf(false) }
+    var showSkyEvents by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { while (true) { delay(30_000L); nowMillis = System.currentTimeMillis() } }
 
@@ -152,6 +137,8 @@ fun MoonTodayScreen(
                     DateEyebrowRow(shownMillis, isOffsetActive, strings, stepDay, resetToday)
                     Spacer(Modifier.height(6.dp))
                     PhaseAndStatsBlock(info, shownMillis, strings, centered = false) { LunariumHaptics.accentMilestone(view); showFullMoonShowcase = true }
+                    Spacer(Modifier.height(6.dp))
+                    MoonTodayExtras(shownMillis, selectedCity, strings.lang, onOpenCityPicker, onOpenSkyEvents = { showSkyEvents = true })
                 }
             }
         } else {
@@ -166,6 +153,8 @@ fun MoonTodayScreen(
                 MoonHeroWithHint(info, diskSize, strings, isDragging, isReturning, reducedMotion, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange)
                 Spacer(Modifier.height(6.dp))
                 PhaseAndStatsBlock(info, shownMillis, strings, centered = true) { LunariumHaptics.accentMilestone(view); showFullMoonShowcase = true }
+                Spacer(Modifier.height(6.dp))
+                MoonTodayExtras(shownMillis, selectedCity, strings.lang, onOpenCityPicker, onOpenSkyEvents = { showSkyEvents = true })
                 Spacer(Modifier.height(4.dp))
             }
         }
@@ -173,6 +162,9 @@ fun MoonTodayScreen(
 
     if (showFullMoonShowcase) {
         FullMoonShowcaseDialog(shownMillis, info.nextFullMillis, strings, onOpenReminders) { showFullMoonShowcase = false }
+    }
+    if (showSkyEvents) {
+        MoonAstronomySheet(shownMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
     }
 }
 

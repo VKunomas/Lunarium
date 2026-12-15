@@ -1,14 +1,18 @@
 package app.lunarium.ui.sky
 
 import android.content.Context
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -17,9 +21,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.sky.StarDustField.drawDeepStarField
+import kotlinx.coroutines.launch
 import kotlin.math.*
 import kotlin.random.Random
 
@@ -45,11 +59,6 @@ private val STAR_LAYERS = listOf(
 )
 
 private class TwinkleSlot(var seedIdx: Int = 0, var startSec: Float = 0f, var durSec: Float = 5f)
-private class MeteorItem(
-    val sxFrac: Float, val syFrac: Float, val fromTop: Boolean, val dx: Float, val dy: Float,
-    val crossSec: Float, val tailFrac: Float, val bright: Float, val widthDp: Float, val glow: Boolean,
-    var elapsedSec: Float = 0f,
-)
 
 private class SkyEngine {
     val twinkles = Array(5) { i -> TwinkleSlot(i * 7, -i * 1.1f, 4.2f + (i % 3) * 0.8f) }
@@ -58,6 +67,7 @@ private class SkyEngine {
     val pendingBurst = mutableListOf<Pair<Float, Float>>()
 
     var satActive = false
+    var satPassId = 0
     var satNextSec = 5.5f
     var satElapsed = 0f
     var satDur = 19f
@@ -98,7 +108,7 @@ private class SkyEngine {
             if (m.elapsedSec > m.crossSec * (1.15f + m.tailFrac)) mIt.remove()
         }
         if (!satActive && nowSec >= satNextSec) {
-            satActive = true; satElapsed = 0f; satDur = 15f + Random.nextFloat() * 10f
+            satActive = true; satPassId++; satElapsed = 0f; satDur = 15f + Random.nextFloat() * 10f
             satYFrac = 0.12f + Random.nextFloat() * 0.46f
             satDir = if (Random.nextFloat() < 0.5f) 1f else -1f
             satBendFrac = (if (Random.nextFloat() < 0.5f) -1f else 1f) * (0.04f + Random.nextFloat() * 0.07f)
@@ -130,11 +140,34 @@ fun isSystemReducedMotion(context: Context): Boolean = try {
 } catch (_: Throwable) { false }
 
 @Composable
-fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
+fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val density = LocalDensity.current.density
+    val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val engine = remember { SkyEngine() }
+    val hapticGate = remember { AmbientHapticGate() }
+    val textMeasurer = rememberTextMeasurer()
+    val sputnikLabelLayout = remember(textMeasurer, density) {
+        textMeasurer.measure(
+            text = SPUTNIK_LABEL,
+            style = TextStyle(color = Color(0xFFB8C4DC), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp),
+        )
+    }
     var timeSec by remember { mutableFloatStateOf(0f) }
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, _ ->
+            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+    val currentResumed by rememberUpdatedState(isResumed)
+    val currentSuppress by rememberUpdatedState(suppressAmbientHaptics)
 
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
@@ -143,6 +176,18 @@ fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
             withFrameNanos { ns ->
                 val dt = if (lastNs == 0L) 0.016f else min(0.05f, (ns - lastNs) / 1_000_000_000f)
                 lastNs = ns; timeSec += dt; engine.step(dt, timeSec)
+                for (m in engine.meteors) {
+                    if (!m.hapticChecked) {
+                        m.hapticChecked = true
+                        if (hapticGate.tryTriggerBrightMeteor(m.glow, SystemClock.elapsedRealtime(), currentResumed, reducedMotion, LunariumHaptics.enabled, currentSuppress)) {
+                            launch { LunariumHaptics.playBrightMeteorPulse(view) { currentResumed && !currentSuppress && !reducedMotion } }
+                        }
+                    }
+                }
+                val satProg = if (engine.satDur > 0f) (engine.satElapsed / engine.satDur).coerceIn(0f, 1f) else 0f
+                if (hapticGate.tryTriggerSputnikBeep(engine.satActive, satProg, engine.satPassId, currentResumed, reducedMotion, LunariumHaptics.enabled, currentSuppress)) {
+                    launch { LunariumHaptics.playSputnikBeep(view) { currentResumed && !currentSuppress && !reducedMotion } }
+                }
             }
         }
     }
@@ -152,7 +197,13 @@ fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
         drawSkyBackdrop()
         drawDeepStarField(tabProgress, density, timeSec, reducedMotion)
         drawParallaxStars(tabProgress, timeSec, reducedMotion, engine)
-        if (!reducedMotion) { drawMeteors(engine); drawSputnik(engine) }
+        if (!reducedMotion) {
+            drawMeteors(engine.meteors)
+            drawSputnikPass(
+                engine.satActive, engine.satElapsed, engine.satDur, engine.satYFrac, engine.satDir,
+                engine.satBendFrac, engine.satSlope, engine.satRollSec, engine.satRollPhase, sputnikLabelLayout,
+            )
+        }
     }
 }
 
@@ -210,66 +261,5 @@ private fun DrawScope.drawCrossGlint(center: Offset, color: Color, alpha: Float,
     for ((dx, dy) in arrayOf(armPx to 0f, 0f to armPx)) {
         val a = Offset(center.x - dx, center.y - dy); val b = Offset(center.x + dx, center.y + dy)
         drawLine(Brush.linearGradient(stops, a, b), a, b, strokePx, StrokeCap.Round)
-    }
-}
-
-private fun DrawScope.drawMeteors(engine: SkyEngine) {
-    val diag = hypot(size.width, size.height)
-    for (m in engine.meteors) {
-        val sx = if (m.fromTop) m.sxFrac * size.width else size.width + 10f * density
-        val sy = if (m.fromTop) -10f * density else m.syFrac * size.height
-        val tLeft = if (m.dx < 0f) (sx + 40f * density) / -m.dx else Float.POSITIVE_INFINITY
-        val dist = min(tLeft, (size.height + 40f * density - sy) / m.dy)
-        val travelled = (diag / m.crossSec) * m.elapsedSec
-        val tailLen = m.tailFrac * diag
-        if (travelled - tailLen >= dist + 40f * density) continue
-        val headD = min(travelled, dist + 30f * density)
-        val tailD = max(0f, headD - tailLen)
-        if (headD <= tailD + 0.5f) continue
-        val hx = sx + m.dx * headD; val hy = sy + m.dy * headD
-        val tx = sx + m.dx * tailD; val ty = sy + m.dy * tailD
-        val fade = if (travelled > dist) max(0f, 1f - (travelled - dist) / tailLen) else 1f
-        val strokePx = m.widthDp * density
-        drawLine(
-            brush = Brush.linearGradient(
-                0f to Color(0x00C8D7FF), 0.7f to Color(0xFFD7E1FF).copy(alpha = 0.35f * m.bright * fade),
-                1f to Color.White.copy(alpha = 0.95f * m.bright * fade), start = Offset(tx, ty), end = Offset(hx, hy),
-            ),
-            start = Offset(tx, ty), end = Offset(hx, hy), strokeWidth = strokePx, cap = StrokeCap.Round,
-        )
-        val headR = strokePx * if (m.glow) 5.5f else 3.2f
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.88f * m.bright * fade), Color.Transparent), Offset(hx, hy), headR), headR, Offset(hx, hy))
-    }
-}
-
-private fun DrawScope.drawSputnik(engine: SkyEngine) {
-    if (!engine.satActive) return
-    val k = (engine.satElapsed / engine.satDur).coerceIn(0f, 1f)
-    fun posAt(t: Float): Offset {
-        val margin = 90f * density
-        val x = if (engine.satDir > 0f) -margin + t * (size.width + 2f * margin) else size.width + margin - t * (size.width + 2f * margin)
-        val y = size.height * engine.satYFrac + engine.satSlope * (x - size.width * 0.5f) + size.height * engine.satBendFrac * sin(PI.toFloat() * t)
-        return Offset(x, y)
-    }
-    val p = posAt(k); val q = posAt(min(1f, k + 0.002f))
-    val angDeg = atan2(q.y - p.y, q.x - p.x) * (180f / PI.toFloat())
-    val fade = min(1f, min(k / 0.05f, (1f - k) / 0.05f)) * 0.95f
-    val rho = engine.satRollPhase + (2f * PI.toFloat()) * (engine.satElapsed / engine.satRollSec)
-    val bodyR = 8.5f * density; val antLen = bodyR * 3.8f
-
-    withTransform({ translate(p.x, p.y); rotate(angDeg, pivot = Offset.Zero) }) {
-        for (i in 0 until 4) {
-            val phi = 0.785f + i * 1.571f + rho
-            val yTip = sin(0.61f) * cos(phi) * antLen
-            val zTip = sin(0.61f) * sin(phi)
-            val depthAlpha = (0.6f + 0.35f * zTip).coerceIn(0.35f, 0.95f) * fade
-            drawLine(Color(0xFFD0D8E8).copy(alpha = depthAlpha), Offset(0f, yTip * 0.14f), Offset(-cos(0.61f) * antLen, yTip), density, StrokeCap.Round)
-        }
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFF0F4FC), Color(0xFF8D97A8), Color(0xFF454D5D)), Offset(-bodyR * 0.25f, -bodyR * 0.25f), bodyR * 1.4f),
-            radius = bodyR, center = Offset.Zero, alpha = fade,
-        )
-        val glint = max(0f, cos(rho - 0.6f)).pow(20f)
-        if (glint > 0.02f) drawCircle(Color.White.copy(alpha = glint * fade), bodyR * 0.55f, Offset(-bodyR * 0.3f, -bodyR * 0.35f))
     }
 }

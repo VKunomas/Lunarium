@@ -11,37 +11,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +36,11 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.CalendarDayCell
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.MoonQuarter
+import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.ui.components.CalendarSkyStrip
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.components.MoonAstronomySheet
+import app.lunarium.ui.components.buildMonthSkyMarkers
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
@@ -78,7 +58,13 @@ import kotlin.random.Random
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, modifier: Modifier = Modifier) {
+fun CalendarScreen(
+    strings: LunariumStrings,
+    selectedCity: OfflineCity? = null,
+    onOpenCityPicker: () -> Unit = {},
+    onPreviewOnMoon: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
@@ -90,10 +76,12 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
     var viewYear by remember { mutableIntStateOf(todayYear) }
     var viewMonth by remember { mutableIntStateOf(todayMonth) }
     var selectedDay by remember { mutableIntStateOf(todayDay) }
+    var showSkyEvents by remember { mutableStateOf(false) }
     var popDay by remember { mutableStateOf<Int?>(null) }
     val popProgress = remember { Animatable(0f) }
 
     val grid = remember(viewYear, viewMonth) { LunarCalendarMath.buildMonthGrid(viewYear, viewMonth) }
+    val skyMarkers = remember(viewYear, viewMonth, strings.lang) { buildMonthSkyMarkers(viewYear, viewMonth, strings.lang) }
 
     LaunchedEffect(viewYear, viewMonth, reducedMotion) {
         popDay = null; popProgress.snapTo(0f)
@@ -129,6 +117,8 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
         ) {
             CalendarDayHero(selectedCell, strings, onPreviewOnMoon)
             Spacer(Modifier.height(8.dp))
+            CalendarSkyStrip(selectedCell.noonMillis, skyMarkers[selectedCell.dayOfMonth], selectedCity, strings.lang, onOpenCityPicker, onOpenSkyEvents = { showSkyEvents = true })
+            Spacer(Modifier.height(8.dp))
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     NavCircleBtn(LunariumIcons.ChevronLeft, strings.prevMonthCd) { shiftMonth(-1) }
@@ -153,6 +143,7 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
                                 if (cell == null) Box(Modifier.weight(1f).height(46.dp))
                                 else DayCellCard(
                                     cell = cell, isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
+                                    hasSkyEvent = skyMarkers[cell.dayOfMonth]?.hasAnyDot == true,
                                     popProgress = if (popDay == cell.dayOfMonth) popProgress.value else 0f,
                                     onClick = {
                                         if (cell.quarter == MoonQuarter.FULL || cell.quarter == MoonQuarter.NEW) {
@@ -179,6 +170,9 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
                 }
             }
         }
+    }
+    if (showSkyEvents) {
+        MoonAstronomySheet(selectedCell.noonMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
     }
 }
 
@@ -245,7 +239,7 @@ private fun NavCircleBtn(icon: ImageVector, cd: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DayCellCard(cell: CalendarDayCell, isSelected: Boolean, popProgress: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DayCellCard(cell: CalendarDayCell, isSelected: Boolean, hasSkyEvent: Boolean, popProgress: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val borderColor = when { isSelected -> LunariumColors.AccentGold.copy(alpha = 0.85f); cell.isToday -> LunariumColors.AccentBlue.copy(alpha = 0.7f); else -> Color.Transparent }
     val bgColor = when { isSelected -> LunariumColors.AccentGold.copy(alpha = 0.14f); cell.isToday -> LunariumColors.AccentBlue.copy(alpha = 0.09f); else -> Color(0x08FFFFFF) }
     val numColor = when { isSelected -> LunariumColors.AccentGold; cell.isToday -> LunariumColors.AccentBlue; else -> LunariumColors.Muted }
@@ -254,6 +248,7 @@ private fun DayCellCard(cell: CalendarDayCell, isSelected: Boolean, popProgress:
     ) {
         Text(cell.dayOfMonth.toString(), color = numColor, fontSize = 10.sp, fontWeight = if (cell.isToday || isSelected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp))
         cell.quarter?.let { QuarterDot(it, sizeDp = 6, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp)) }
+        if (hasSkyEvent) Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(4.dp).clip(CircleShape).background(LunariumColors.AccentGold))
         MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
     }
 }

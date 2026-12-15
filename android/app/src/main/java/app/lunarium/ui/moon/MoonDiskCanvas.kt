@@ -193,6 +193,22 @@ fun MoonDiskCanvas(
                 dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
                 filterQuality = FilterQuality.High,
             )
+            val rimRadius = size.minDimension * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
+            if (rimRadius > 0f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0f to Color.Transparent,
+                        0.91f to Color.Transparent,
+                        0.976f to Color(0xFFC8D6F4).copy(alpha = 0.16f),
+                        0.988f to Color(0xFFDCE6FA).copy(alpha = 0.09f),
+                        1f to Color.Transparent,
+                        center = center,
+                        radius = rimRadius,
+                    ),
+                    radius = rimRadius,
+                    center = center,
+                )
+            }
         }
     }
 }

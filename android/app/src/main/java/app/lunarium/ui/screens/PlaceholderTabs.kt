@@ -77,15 +77,21 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
             ) {
                 Crossfade(
                     targetState = factIdx,
+                    modifier = Modifier.fillMaxSize(),
                     animationSpec = if (reducedMotion) snap() else tween(420),
                     label = "story_fade",
                 ) { idx ->
-                    Text(
-                        text = facts[idx],
-                        color = LunariumColors.Text,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp,
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = facts[idx],
+                            color = LunariumColors.Text,
+                            fontSize = 15.sp,
+                            lineHeight = 22.sp,
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(14.dp))

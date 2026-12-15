@@ -1,0 +1,127 @@
+package app.lunarium.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.domain.astronomy.OfflineCityMath
+import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.astroCopyFor
+import app.lunarium.ui.theme.LunariumColors
+import java.util.Locale
+
+@Composable
+fun CityPickerDialog(
+    cities: List<OfflineCity>,
+    selectedCityId: String?,
+    lang: AppLanguage,
+    onSelectCity: (OfflineCity?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val copy = remember(lang) { astroCopyFor(lang) }
+    val isRu = lang == AppLanguage.RU
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(cities, query, isRu) {
+        OfflineCityMath.search(cities, query, isRussian = isRu, limit = 60)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            color = LunariumColors.SurfaceElevated,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, LunariumColors.Border),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                    if (selectedCityId != null) {
+                        TextButton(onClick = { onSelectCity(null); onDismiss() }) {
+                            Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp)
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text(copy.citySearchHint, color = LunariumColors.Muted, fontSize = 13.sp) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = LunariumColors.Text,
+                        unfocusedTextColor = LunariumColors.Text,
+                        focusedBorderColor = LunariumColors.AccentGold,
+                        unfocusedBorderColor = LunariumColors.Border,
+                        focusedContainerColor = LunariumColors.Bg,
+                        unfocusedContainerColor = LunariumColors.Bg,
+                        cursorColor = LunariumColors.AccentGold,
+                    ),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (filtered.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) {
+                        Text(copy.cityNoMatches, color = LunariumColors.Muted, fontSize = 13.sp)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 320.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(filtered, key = { it.id }) { city ->
+                            val selected = city.id == selectedCityId
+                            val altName = if (isRu) city.nameEn else city.nameRu
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.14f) else Color(0x08FFFFFF))
+                                    .border(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border, RoundedCornerShape(12.dp))
+                                    .clickable { onSelectCity(city); onDismiss() }
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        text = city.displayName(isRu),
+                                        color = if (selected) LunariumColors.AccentGold else LunariumColors.Text,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    )
+                                    Text(
+                                        text = "$altName · ${city.timeZoneId}",
+                                        color = LunariumColors.Muted,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                                Text(
+                                    text = String.format(Locale.US, "%.1f°, %.1f°", city.latDeg, city.lonDeg),
+                                    color = LunariumColors.Muted,
+                                    fontSize = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(copy.closeLabel, color = LunariumColors.AccentBlue) }
+                }
+            }
+        }
+    }
+}

@@ -3,6 +3,7 @@ package app.lunarium.domain.astronomy
 import java.util.Calendar
 import java.util.Date
 import java.util.GregorianCalendar
+import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -79,6 +80,7 @@ object WidgetForecastMath {
     fun buildWeekAheadModel(
         nowMillis: Long,
         timeZone: TimeZone = TimeZone.getDefault(),
+        firstDayOfWeek: Int = Calendar.getInstance(Locale.getDefault()).firstDayOfWeek,
     ): WeekAheadWidgetModel {
         val cal = newGregorianCalendar(timeZone).apply {
             timeInMillis = nowMillis
@@ -87,6 +89,12 @@ object WidgetForecastMath {
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
         }
+        val todayY = cal.get(Calendar.YEAR)
+        val todayM = cal.get(Calendar.MONTH) + 1
+        val todayD = cal.get(Calendar.DAY_OF_MONTH)
+        val deltaToWeekStart = (cal.get(Calendar.DAY_OF_WEEK) - firstDayOfWeek + 7) % 7
+        cal.add(Calendar.DAY_OF_MONTH, -deltaToWeekStart)
+        cal.set(Calendar.HOUR_OF_DAY, 12)
 
         data class DaySlot(
             val year: Int,
@@ -119,7 +127,7 @@ object WidgetForecastMath {
             }
         }
 
-        val days = slots.mapIndexed { idx, slot ->
+        val days = slots.map { slot ->
             WeekAheadDayModel(
                 year = slot.year,
                 month1Based = slot.month1Based,
@@ -128,7 +136,7 @@ object WidgetForecastMath {
                 noonMillis = slot.noonMillis,
                 moonInfo = MoonCalculator.info(slot.noonMillis),
                 quarter = quarterByYmd["${slot.year}-${slot.month1Based}-${slot.day}"],
-                isToday = idx == 0,
+                isToday = slot.year == todayY && slot.month1Based == todayM && slot.day == todayD,
             )
         }
         return WeekAheadWidgetModel(days = days)

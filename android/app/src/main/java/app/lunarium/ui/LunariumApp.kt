@@ -4,32 +4,19 @@ import android.content.Context
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import app.lunarium.data.UserProfilePrefs
+import app.lunarium.domain.astronomy.OfflineCityMath
 import app.lunarium.ui.components.CalendarMoonOverlay
+import app.lunarium.ui.components.CityPickerDialog
 import app.lunarium.ui.components.LunariumBottomBar
 import app.lunarium.ui.components.LunariumTopBar
 import app.lunarium.ui.components.SettingsDialog
@@ -86,12 +73,28 @@ fun LunariumApp(
     var overlayEpochMillis by remember { mutableStateOf<Long?>(null) }
     var lastOverlayMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showSettings by remember { mutableStateOf(false) }
+    var showCityPicker by remember { mutableStateOf(false) }
+    var userProfile by remember { mutableStateOf(UserProfilePrefs.load(context)) }
+    val cities = remember(context) { UserProfilePrefs.loadCities(context) }
+    val selectedCity = remember(cities, userProfile.cityId) { OfflineCityMath.findById(cities, userProfile.cityId) }
     var isScrubbingMoon by remember { mutableStateOf(false) }
+    var lastHapticPage by remember { mutableIntStateOf(pagerState.currentPage) }
+    var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) {
             overlayEpochMillis = null
-            pagerState.animateScrollToPage(requestedTab.ordinal)
+            val target = requestedTab.ordinal
+            if (target != lastHapticPage) {
+                lastHapticPage = target
+                programmaticTargetPage = target
+                LunariumHaptics.tickTabSwitch(view)
+            }
+            try {
+                pagerState.animateScrollToPage(target)
+            } finally {
+                if (programmaticTargetPage == target) programmaticTargetPage = null
+            }
             onConsumeRequestedTab()
         }
     }
@@ -103,10 +106,10 @@ fun LunariumApp(
             overlayEpochMillis = null
         }
     }
-    var lastSettledPage by remember { mutableIntStateOf(pagerState.settledPage) }
-    LaunchedEffect(pagerState.settledPage) {
-        if (pagerState.settledPage != lastSettledPage) {
-            lastSettledPage = pagerState.settledPage
+    LaunchedEffect(pagerState.targetPage, programmaticTargetPage) {
+        val target = pagerState.targetPage
+        if (programmaticTargetPage == null && target != lastHapticPage) {
+            lastHapticPage = target
             LunariumHaptics.tickTabSwitch(view)
         }
     }
@@ -116,7 +119,7 @@ fun LunariumApp(
 
     LunariumTheme {
         Box(modifier = Modifier.fillMaxSize()) {
-            StarSkyCanvas(tabProgress = tabProgress)
+            StarSkyCanvas(tabProgress = tabProgress, suppressAmbientHaptics = isScrubbingMoon)
 
             Column(
                 modifier = Modifier
@@ -147,49 +150,62 @@ fun LunariumApp(
                     ) {
                         when (LunariumTab.entries[page]) {
                             LunariumTab.MOON -> MoonTodayScreen(
-                                strings = strings,
-                                onScrubActiveChange = { isScrubbingMoon = it },
-                                onOpenReminders = { showSettings = true },
+                                strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
+                                onScrubActiveChange = { isScrubbingMoon = it }, onOpenReminders = { showSettings = true },
                             )
                             LunariumTab.CALENDAR -> CalendarScreen(
-                                strings = strings,
-                                onPreviewOnMoon = { millis ->
-                                    lastOverlayMillis = millis
-                                    overlayEpochMillis = millis
-                                },
+                                strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
+                                onPreviewOnMoon = { millis -> lastOverlayMillis = millis; overlayEpochMillis = millis },
                             )
-                            LunariumTab.MY_MOON -> MyMoonScreen(strings = strings, prefs = prefs)
+                            LunariumTab.MY_MOON -> MyMoonScreen(
+                                strings = strings, prefs = prefs, birthYmd = userProfile.birthYmd, profileName = userProfile.name,
+                                onBirthYmdSaved = { ymd -> userProfile = UserProfilePrefs.saveBirthYmd(context, ymd) },
+                            )
                             LunariumTab.MOON_WORLD -> MoonWorldPlaceholderTab(strings = strings)
                         }
                     }
                 }
                 LunariumBottomBar(currentTab, strings) { tab ->
                     overlayEpochMillis = null
+                    val target = tab.ordinal
+                    if (target != lastHapticPage) {
+                        lastHapticPage = target
+                        programmaticTargetPage = target
+                        LunariumHaptics.tickTabSwitch(view)
+                    }
                     scope.launch {
-                        if (reducedMotion) pagerState.scrollToPage(tab.ordinal)
-                        else pagerState.animateScrollToPage(tab.ordinal, animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing))
+                        try {
+                            if (reducedMotion) pagerState.scrollToPage(target)
+                            else pagerState.animateScrollToPage(target, animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing))
+                        } finally {
+                            if (programmaticTargetPage == target) programmaticTargetPage = null
+                        }
                     }
                 }
             }
 
             if (showSettings) {
                 SettingsDialog(
-                    strings = strings,
-                    lang = lang,
-                    updateState = updateState,
-                    downloadState = downloadState,
-                    updateActions = updateActions,
-                    hapticsEnabled = hapticsEnabled,
-                    onToggleHaptics = { chosen ->
-                        hapticsEnabled = chosen
-                        LunariumHaptics.setEnabled(context, chosen)
-                    },
+                    strings = strings, lang = lang, updateState = updateState, downloadState = downloadState,
+                    updateActions = updateActions, hapticsEnabled = hapticsEnabled,
+                    userProfile = userProfile, selectedCity = selectedCity,
+                    onNameChange = { userProfile = UserProfilePrefs.saveName(context, it) },
+                    onBirthYmdChange = { userProfile = UserProfilePrefs.saveBirthYmd(context, it) },
+                    onOpenCityPicker = { showCityPicker = true },
+                    onClearCity = { userProfile = UserProfilePrefs.saveCityId(context, null); LunariumWidgetUpdater.updateAll(context) },
+                    onToggleHaptics = { chosen -> hapticsEnabled = chosen; LunariumHaptics.setEnabled(context, chosen) },
                     onSelectLang = { chosen ->
-                        lang = chosen
-                        prefs.edit().putString(KEY_LANG, chosen.code).apply()
+                        lang = chosen; prefs.edit().putString(KEY_LANG, chosen.code).apply()
                         LunariumWidgetUpdater.updateAll(context)
                     },
                     onDismiss = { showSettings = false },
+                )
+            }
+            if (showCityPicker) {
+                CityPickerDialog(
+                    cities = cities, selectedCityId = userProfile.cityId, lang = lang,
+                    onSelectCity = { city -> userProfile = UserProfilePrefs.saveCityId(context, city?.id); LunariumWidgetUpdater.updateAll(context) },
+                    onDismiss = { showCityPicker = false },
                 )
             }
 

@@ -5,7 +5,7 @@
     <string name="widget_today_description">Текущая фаза Луны, освещённость, возраст и следующая четверть.</string>
     <string name="widget_week_name">Луна на неделю</string>
     <string name="widget_week_description">Прогноз фаз Луны на 7 дней вперёд с четвертями.</string>
-    <string name="widget_countdown_name">До полнолуния</string>
-    <string name="widget_countdown_description">Дни и часы до следующего полнолуния и текущая освещённость.</string>
+    <string name="widget_countdown_name">Небесный радар</string>
+    <string name="widget_countdown_description">Ближайшее затмение, звездопад, сближение с планетой, суперлуние или фаза Луны.</string>
     <string name="widget_loading">Лунариум</string>
 </resources>

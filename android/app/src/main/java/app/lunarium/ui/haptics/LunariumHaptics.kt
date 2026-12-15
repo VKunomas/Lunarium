@@ -141,10 +141,10 @@ object LunariumHaptics {
 
     suspend fun playWelcomePulse(view: View, reducedMotion: Boolean) {
         if (!enabled || reducedMotion) return
-        delay(260L)
+        delay(500L)
         if (!enabled) return
         tickSoftTap(view)
-        delay(155L)
+        delay(250L)
         if (!enabled) return
         accentMilestone(view)
     }
@@ -159,5 +159,21 @@ object LunariumHaptics {
         delay(140L)
         if (!enabled) return
         accentMilestone(view)
+    }
+
+    suspend fun playBrightMeteorPulse(view: View, canContinue: () -> Boolean = { true }) {
+        if (!enabled || !canContinue()) return
+        tickSoftTap(view)
+        delay(110L)
+        if (!enabled || !canContinue()) return
+        tickDay(view)
+    }
+
+    suspend fun playSputnikBeep(view: View, canContinue: () -> Boolean = { true }) {
+        repeat(3) { index ->
+            if (!enabled || !canContinue()) return
+            tickSoftTap(view)
+            if (index < 2) delay(345L)
+        }
     }
 }

@@ -5,7 +5,7 @@
     <string name="widget_today_description">Current Moon phase, illumination, lunar age, and next quarter.</string>
     <string name="widget_week_name">Week Ahead</string>
     <string name="widget_week_description">7-day lunar phase forecast with key quarter markers.</string>
-    <string name="widget_countdown_name">Full Moon Countdown</string>
-    <string name="widget_countdown_description">Days and hours remaining until the next Full Moon.</string>
+    <string name="widget_countdown_name">Sky Radar</string>
+    <string name="widget_countdown_description">Nearest eclipse, meteor shower, planet conjunction, supermoon, or lunar phase.</string>
     <string name="widget_loading">Lunarium</string>
 </resources>

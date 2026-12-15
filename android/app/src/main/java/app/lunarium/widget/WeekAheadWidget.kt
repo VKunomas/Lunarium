@@ -32,6 +32,8 @@ import androidx.glance.text.TextStyle
 import app.lunarium.domain.astronomy.WeekAheadDayModel
 import app.lunarium.domain.astronomy.WeekAheadWidgetModel
 import app.lunarium.domain.astronomy.WidgetForecastMath
+import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
 
 class WeekAheadWidget : GlanceAppWidget() {
@@ -39,7 +41,8 @@ class WeekAheadWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val nowMillis = System.currentTimeMillis()
-        val model = WidgetForecastMath.buildWeekAheadModel(nowMillis, TimeZone.getDefault())
+        val firstDay = Calendar.getInstance(Locale.getDefault()).firstDayOfWeek
+        val model = WidgetForecastMath.buildWeekAheadModel(nowMillis, TimeZone.getDefault(), firstDay)
         val copy = WidgetStrings.load(context)
         val bitmaps = model.days.map { day ->
             WidgetMoonRenderer.renderMiniBitmap(
@@ -117,7 +120,7 @@ private fun WeekDayColumn(
         GlanceModifier.padding(horizontal = 2.dp, vertical = 2.dp)
     }
     val hasQuarter = day.quarter != null
-    val dayColor = if (day.isToday || hasQuarter) WidgetTheme.Gold else WidgetTheme.PrimaryText
+    val dayColor = if (day.isToday || hasQuarter) WidgetTheme.Gold else WidgetTheme.SecondaryText
     val dayLabel = if (day.quarter != null) {
         "${day.dayOfMonth}${copy.quarterSymbol(day.quarter)}"
     } else {
@@ -133,7 +136,7 @@ private fun WeekDayColumn(
             style = TextStyle(
                 color = if (day.isToday) WidgetTheme.Gold else WidgetTheme.SecondaryText,
                 fontSize = 9.sp,
-                fontWeight = if (day.isToday) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (day.isToday) FontWeight.Medium else FontWeight.Normal,
                 textAlign = TextAlign.Center,
             ),
             maxLines = 1,
@@ -147,8 +150,8 @@ private fun WeekDayColumn(
             text = dayLabel,
             style = TextStyle(
                 color = dayColor,
-                fontSize = 10.sp,
-                fontWeight = if (day.isToday || hasQuarter) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 9.sp,
+                fontWeight = if (day.isToday || hasQuarter) FontWeight.Medium else FontWeight.Normal,
                 textAlign = TextAlign.Center,
             ),
             maxLines = 1,

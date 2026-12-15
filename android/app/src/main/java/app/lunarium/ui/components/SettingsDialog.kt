@@ -28,8 +28,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
+import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.LunarReminderConfig
 import app.lunarium.domain.astronomy.LunarReminderMath
+import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.UpdateUiState
@@ -51,6 +53,12 @@ fun SettingsDialog(
     downloadState: UpdateDownloadState,
     updateActions: UpdateActions,
     hapticsEnabled: Boolean,
+    userProfile: UserProfileState,
+    selectedCity: OfflineCity?,
+    onNameChange: (String) -> Unit,
+    onBirthYmdChange: (String?) -> Unit,
+    onOpenCityPicker: () -> Unit,
+    onClearCity: () -> Unit,
     onToggleHaptics: (Boolean) -> Unit,
     onSelectLang: (AppLanguage) -> Unit,
     onDismiss: () -> Unit,
@@ -155,6 +163,17 @@ fun SettingsDialog(
                         colors = goldSwitchColors(),
                     )
                 }
+                HorizontalDivider(color = LunariumColors.Border)
+                PersonalProfileSection(
+                    name = userProfile.name,
+                    birthYmd = userProfile.birthYmd,
+                    selectedCity = selectedCity,
+                    lang = lang,
+                    onNameChange = onNameChange,
+                    onBirthYmdChange = onBirthYmdChange,
+                    onOpenCityPicker = onOpenCityPicker,
+                    onClearCity = onClearCity,
+                )
                 HorizontalDivider(color = LunariumColors.Border)
                 Text(notifCopy.sectionTitle, color = LunariumColors.Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {

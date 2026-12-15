@@ -81,24 +81,24 @@ object StarDustField {
     private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 290)
 
     private val GALACTIC_CLOUDS = arrayOf(
-        VeilPatch(-0.56f, -0.05f, 0.26f, 0.11f, Color(0xFF7A9BE8).copy(alpha = 0.046f), -6f),
-        VeilPatch(-0.34f, 0.04f, 0.24f, 0.13f, Color(0xFFF4DFB8).copy(alpha = 0.072f), 5f),
-        VeilPatch(-0.14f, -0.03f, 0.18f, 0.09f, Color(0xFF8E92E4).copy(alpha = 0.036f), -4f),
-        VeilPatch(0.06f, 0.015f, 0.30f, 0.14f, Color(0xFFF4DFB8).copy(alpha = 0.088f), 3f),
-        VeilPatch(0.18f, -0.055f, 0.22f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.058f), -7f),
-        VeilPatch(0.36f, 0.05f, 0.25f, 0.12f, Color(0xFF8E92E4).copy(alpha = 0.048f), 6f),
-        VeilPatch(0.49f, -0.02f, 0.20f, 0.11f, Color(0xFFF4DFB8).copy(alpha = 0.064f), -3f),
-        VeilPatch(0.68f, 0.035f, 0.24f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.032f), 4f),
+        VeilPatch(-0.56f, -0.05f, 0.26f, 0.11f, Color(0xFF7A9BE8).copy(alpha = 0.092f), -6f),
+        VeilPatch(-0.34f, 0.04f, 0.24f, 0.13f, Color(0xFFF4DFB8).copy(alpha = 0.145f), 5f),
+        VeilPatch(-0.14f, -0.03f, 0.18f, 0.09f, Color(0xFF8E92E4).copy(alpha = 0.072f), -4f),
+        VeilPatch(0.06f, 0.015f, 0.30f, 0.14f, Color(0xFFF4DFB8).copy(alpha = 0.176f), 3f),
+        VeilPatch(0.18f, -0.055f, 0.22f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.116f), -7f),
+        VeilPatch(0.36f, 0.05f, 0.25f, 0.12f, Color(0xFF8E92E4).copy(alpha = 0.096f), 6f),
+        VeilPatch(0.49f, -0.02f, 0.20f, 0.11f, Color(0xFFF4DFB8).copy(alpha = 0.128f), -3f),
+        VeilPatch(0.68f, 0.035f, 0.24f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.064f), 4f),
     )
 
     private val DUST_RIFTS = arrayOf(
-        VeilPatch(-0.52f, 0.012f, 0.21f, 0.050f, Color(0xFF02040A).copy(alpha = 0.46f), -9f),
-        VeilPatch(-0.30f, -0.014f, 0.23f, 0.058f, Color(0xFF02040A).copy(alpha = 0.58f), 7f),
-        VeilPatch(-0.10f, 0.018f, 0.19f, 0.046f, Color(0xFF02040A).copy(alpha = 0.44f), -5f),
-        VeilPatch(0.08f, -0.008f, 0.26f, 0.062f, Color(0xFF02040A).copy(alpha = 0.64f), 8f),
-        VeilPatch(0.26f, 0.015f, 0.20f, 0.052f, Color(0xFF02040A).copy(alpha = 0.52f), -6f),
-        VeilPatch(0.45f, -0.012f, 0.22f, 0.048f, Color(0xFF02040A).copy(alpha = 0.56f), 5f),
-        VeilPatch(0.64f, 0.010f, 0.18f, 0.044f, Color(0xFF02040A).copy(alpha = 0.42f), -4f),
+        VeilPatch(-0.52f, 0.012f, 0.21f, 0.030f, Color(0xFF02040A).copy(alpha = 0.26f), -9f),
+        VeilPatch(-0.30f, -0.014f, 0.23f, 0.034f, Color(0xFF02040A).copy(alpha = 0.34f), 7f),
+        VeilPatch(-0.10f, 0.018f, 0.19f, 0.028f, Color(0xFF02040A).copy(alpha = 0.24f), -5f),
+        VeilPatch(0.08f, -0.008f, 0.26f, 0.036f, Color(0xFF02040A).copy(alpha = 0.38f), 8f),
+        VeilPatch(0.26f, 0.015f, 0.20f, 0.031f, Color(0xFF02040A).copy(alpha = 0.30f), -6f),
+        VeilPatch(0.45f, -0.012f, 0.22f, 0.029f, Color(0xFF02040A).copy(alpha = 0.32f), 5f),
+        VeilPatch(0.64f, 0.010f, 0.18f, 0.026f, Color(0xFF02040A).copy(alpha = 0.23f), -4f),
     )
 
     fun DrawScope.drawDeepStarField(
@@ -127,9 +127,9 @@ object StarDustField {
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent,
-                    0.28f to Color(0xFF4C68B4).copy(alpha = 0.011f),
-                    0.50f to Color(0xFF7B98E2).copy(alpha = 0.025f),
-                    0.72f to Color(0xFF4C68B4).copy(alpha = 0.011f),
+                    0.28f to Color(0xFF4C68B4).copy(alpha = 0.026f),
+                    0.50f to Color(0xFF7B98E2).copy(alpha = 0.058f),
+                    0.72f to Color(0xFF4C68B4).copy(alpha = 0.026f),
                     1f to Color.Transparent,
                     startY = -veilHalfW,
                     endY = veilHalfW,
@@ -247,7 +247,7 @@ object StarDustField {
                 uAlong = uAlong,
                 vPerp = (gauss * spreadScale).coerceIn(-1.45f, 1.45f),
                 rDp = 0.35f + rng.nextFloat() * 0.70f,
-                alpha = 0.16f + rng.nextFloat() * 0.52f,
+                alpha = 0.22f + rng.nextFloat() * 0.58f,
                 color = GALACTIC_PALETTE[(idx + rng.nextInt(GALACTIC_PALETTE.size)) % GALACTIC_PALETTE.size],
             )
         }

@@ -57,6 +57,7 @@ import app.lunarium.ui.components.MyMoonInsightsCard
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.astroCopyFor
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatBirthInputDate
 import app.lunarium.ui.i18n.formatPercent
@@ -73,6 +74,9 @@ private const val KEY_BIRTH_YMD = "birth_ymd"
 fun MyMoonScreen(
     strings: LunariumStrings,
     prefs: SharedPreferences,
+    birthYmd: String? = null,
+    profileName: String = "",
+    onBirthYmdSaved: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -81,9 +85,10 @@ fun MyMoonScreen(
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val isRu = strings.lang == AppLanguage.RU
+    val astroCopy = remember(strings.lang) { astroCopyFor(strings.lang) }
 
     var evaluation by remember {
-        val savedYmd = prefs.getString(KEY_BIRTH_YMD, null)
+        val savedYmd = birthYmd ?: prefs.getString(KEY_BIRTH_YMD, null)
         val savedNoon = savedYmd?.let { LunarCalendarMath.parseAndValidateBirthDate(it, isRussianFormat = false) }
         mutableStateOf(savedNoon?.let { LunarCalendarMath.evaluateBirthDate(it) })
     }
@@ -93,10 +98,20 @@ fun MyMoonScreen(
     }
     var showError by remember { mutableStateOf(false) }
 
-    LaunchedEffect(strings.lang) {
-        evaluation?.let { eval ->
-            val updated = formatBirthInputDate(eval.year, eval.month1Based, eval.day, strings.lang)
-            inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
+    LaunchedEffect(birthYmd, strings.lang) {
+        val syncedYmd = birthYmd ?: prefs.getString(KEY_BIRTH_YMD, null)
+        if (syncedYmd != null) {
+            val noon = LunarCalendarMath.parseAndValidateBirthDate(syncedYmd, isRussianFormat = false)
+            if (noon != null) {
+                val res = LunarCalendarMath.evaluateBirthDate(noon)
+                evaluation = res
+                val updated = formatBirthInputDate(res.year, res.month1Based, res.day, strings.lang)
+                inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
+                showError = false
+            }
+        } else {
+            evaluation = null
+            inputField = TextFieldValue("")
             showError = false
         }
     }
@@ -112,6 +127,7 @@ fun MyMoonScreen(
         showError = false
         scope.launch { LunariumHaptics.playBirthdayReveal(view, reducedMotion) }
         prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
+        onBirthYmdSaved(result.ymdStorage)
         val updated = formatBirthInputDate(result.year, result.month1Based, result.day, strings.lang)
         inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
         focusManager.clearFocus()
@@ -129,6 +145,7 @@ fun MyMoonScreen(
             showError = false
             scope.launch { LunariumHaptics.playBirthdayReveal(view, reducedMotion) }
             prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
+            onBirthYmdSaved(result.ymdStorage)
             val updated = formatBirthInputDate(y, m0 + 1, d, strings.lang)
             inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
         }, initY, initM0, initD)
@@ -148,6 +165,9 @@ fun MyMoonScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(strings.myMoonTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        if (profileName.isNotBlank()) {
+            Text("${astroCopy.personalForPrefix} ${profileName.trim()}", color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        }
 
         GlassCard {
             Text(strings.birthdayTitle, color = LunariumColors.AccentGold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
