@@ -35,8 +35,17 @@ jobs:
       - name: Prepare release signing keystore
         env:
           MOON_KEYSTORE_BASE64: ${{ secrets.MOON_KEYSTORE_BASE64 }}
+          MOON_KEYSTORE_PASSWORD: ${{ secrets.MOON_KEYSTORE_PASSWORD }}
+          MOON_KEY_ALIAS: ${{ secrets.MOON_KEY_ALIAS }}
+          MOON_KEY_PASSWORD: ${{ secrets.MOON_KEY_PASSWORD }}
         run: |
-          if [ -n "$MOON_KEYSTORE_BASE64" ]; then
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            if [ -z "$MOON_KEYSTORE_BASE64" ] || [ -z "$MOON_KEYSTORE_PASSWORD" ] || [ -z "$MOON_KEY_ALIAS" ] || [ -z "$MOON_KEY_PASSWORD" ]; then
+              echo "::error::Missing one or more required release signing secrets (MOON_KEYSTORE_BASE64, MOON_KEYSTORE_PASSWORD, MOON_KEY_ALIAS, MOON_KEY_PASSWORD). Tagged releases cannot fall back to an ephemeral debug key." >&2
+              exit 1
+            fi
+          fi
+          if [ -n "$MOON_KEYSTORE_BASE64" ] && [ -n "$MOON_KEYSTORE_PASSWORD" ] && [ -n "$MOON_KEY_ALIAS" ] && [ -n "$MOON_KEY_PASSWORD" ]; then
             printf '%s' "$MOON_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.jks"
             echo "MOON_KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
           fi
@@ -64,6 +73,14 @@ jobs:
           APK_PATH="android/app/build/outputs/apk/release/Lunarium.apk"
           test -f "$APK_PATH"
           python3 scripts/verify_apk.py "$APK_PATH"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            CERT_INFO="$(apksigner verify --print-certs "$APK_PATH")"
+            if printf '%s\n' "$CERT_INFO" | grep -q "Android Debug"; then
+              echo "::error::Tagged release APK is signed with an Android Debug certificate; release signing is required." >&2
+              exit 1
+            fi
+            printf '%s\n' "$CERT_INFO" | grep -i "SHA-256 digest"
+          fi
           mkdir -p dist
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             APK_NAME="Lunarium-${GITHUB_REF_NAME}.apk"
