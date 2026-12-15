@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -63,6 +64,8 @@ import app.lunarium.domain.astronomy.MoonInfo
 import app.lunarium.domain.astronomy.MoonLighting
 import app.lunarium.ui.components.FullMoonShowcaseDialog
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.haptics.MoonScrubHapticTracker
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatCountdown
@@ -87,6 +90,7 @@ fun MoonTodayScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current; val haptics = remember { MoonScrubHapticTracker() }
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val scope = rememberCoroutineScope()
 
@@ -102,6 +106,7 @@ fun MoonTodayScreen(
     val shownMillis = nowMillis + (offsetDays * MoonEphemerisTables.MS_PER_DAY).roundToLong()
     val info = MoonCalculator.info(shownMillis)
     val isOffsetActive = abs(offsetDays) >= 0.05
+    LaunchedEffect(offsetDays, isDragging) { if (isDragging) haptics.onStep(view, offsetDays, info.phase) }
 
     fun cancelReturn() { returnJob?.cancel(); returnJob = null; isReturning = false }
 
@@ -120,19 +125,19 @@ fun MoonTodayScreen(
                 offsetDays = fromDays * (1.0 - MoonLighting.cubicEaseInOut(t))
                 if (t >= 1.0) break
             }
-            offsetDays = 0.0; isReturning = false; returnJob = null
+            offsetDays = 0.0; isReturning = false; returnJob = null; LunariumHaptics.tickReturn(view)
         }
     }
 
     val stepDay: (Double) -> Unit = { d ->
         cancelReturn(); isDragging = false; nowMillis = System.currentTimeMillis()
-        offsetDays = (offsetDays + d).coerceIn(-365.0, 365.0)
+        offsetDays = (offsetDays + d).coerceIn(-365.0, 365.0); LunariumHaptics.tickSoftTap(view)
     }
     val resetToday: () -> Unit = {
-        cancelReturn(); isDragging = false; nowMillis = System.currentTimeMillis(); offsetDays = 0.0
+        cancelReturn(); isDragging = false; nowMillis = System.currentTimeMillis(); offsetDays = 0.0; LunariumHaptics.tickReturn(view)
     }
     val onDragDelta: (Double) -> Unit = { d -> offsetDays = (offsetDays + d).coerceIn(-365.0, 365.0) }
-    val onDragStart: () -> Unit = { cancelReturn(); isDragging = true }
+    val onDragStart: () -> Unit = { cancelReturn(); isDragging = true; haptics.reset(offsetDays, info.phase); LunariumHaptics.tickMoonGrab(view) }
     val onDragEnd: () -> Unit = { isDragging = false; startReturnAnimation() }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -146,7 +151,7 @@ fun MoonTodayScreen(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     DateEyebrowRow(shownMillis, isOffsetActive, strings, stepDay, resetToday)
                     Spacer(Modifier.height(6.dp))
-                    PhaseAndStatsBlock(info, shownMillis, strings, centered = false) { showFullMoonShowcase = true }
+                    PhaseAndStatsBlock(info, shownMillis, strings, centered = false) { LunariumHaptics.accentMilestone(view); showFullMoonShowcase = true }
                 }
             }
         } else {
@@ -160,7 +165,7 @@ fun MoonTodayScreen(
                 Spacer(Modifier.height(4.dp))
                 MoonHeroWithHint(info, diskSize, strings, isDragging, isReturning, reducedMotion, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange)
                 Spacer(Modifier.height(6.dp))
-                PhaseAndStatsBlock(info, shownMillis, strings, centered = true) { showFullMoonShowcase = true }
+                PhaseAndStatsBlock(info, shownMillis, strings, centered = true) { LunariumHaptics.accentMilestone(view); showFullMoonShowcase = true }
                 Spacer(Modifier.height(4.dp))
             }
         }

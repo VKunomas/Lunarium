@@ -157,10 +157,7 @@ fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
 }
 
 private fun DrawScope.drawSkyBackdrop() {
-    drawRect(Brush.verticalGradient(0f to Color(0xFF040710), 0.5f to Color(0xFF070B18), 1f to Color(0xFF040710)))
-    val r = max(size.width, size.height) * 0.65f
-    val c = Offset(size.width * 0.5f, size.height * 0.5f)
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF1E2D5A).copy(alpha = 0.035f), Color.Transparent), c, r), r, c)
+    drawRect(Color(0xFF03050C))
 }
 
 private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {

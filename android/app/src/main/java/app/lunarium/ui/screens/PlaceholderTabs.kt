@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,11 +34,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MoonFactsRepository
 import app.lunarium.ui.sky.isSystemReducedMotion
@@ -46,6 +49,7 @@ import app.lunarium.ui.theme.LunariumColors
 @Composable
 fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val view = LocalView.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val facts = remember(context, strings.lang) {
         MoonFactsRepository.loadFacts(context, strings.lang, strings.facts)
@@ -64,29 +68,34 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
     ) {
         Text(strings.worldTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text(strings.worldSub, color = LunariumColors.Muted, fontSize = 13.sp)
-        GlassCard(onClick = { step++ }) {
+        GlassCard(onClick = { LunariumHaptics.tickSoftTap(view); step++ }) {
             Text(strings.factTitle, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(12.dp))
-            Crossfade(
-                targetState = factIdx,
-                animationSpec = if (reducedMotion) snap() else tween(360),
-                label = "factCrossfade",
-            ) { idx ->
-                Text(
-                    text = facts[idx],
-                    color = LunariumColors.Text,
-                    fontSize = 18.sp,
-                    lineHeight = 27.sp,
-                )
+            Box(
+                modifier = Modifier.fillMaxWidth().height(176.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Crossfade(
+                    targetState = factIdx,
+                    animationSpec = if (reducedMotion) snap() else tween(420),
+                    label = "story_fade",
+                ) { idx ->
+                    Text(
+                        text = facts[idx],
+                        color = LunariumColors.Text,
+                        fontSize = 15.sp,
+                        lineHeight = 22.sp,
+                    )
+                }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 IconButton(
-                    onClick = { step-- },
+                    onClick = { LunariumHaptics.tickSoftTap(view); step-- },
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
@@ -96,13 +105,13 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
                     Icon(LunariumIcons.ChevronLeft, contentDescription = strings.prevDayCd, tint = LunariumColors.Text, modifier = Modifier.size(18.dp))
                 }
                 Text(
-                    text = "${safeDeckPos + 1} / ${deck.size}",
+                    text = "${factIdx + 1} ${strings.storyCounterOf} ${facts.size}",
                     color = LunariumColors.Muted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 IconButton(
-                    onClick = { step++ },
+                    onClick = { LunariumHaptics.tickSoftTap(view); step++ },
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)

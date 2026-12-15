@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,6 +33,7 @@ import app.lunarium.domain.astronomy.LunarReminderMath
 import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.UpdateUiState
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatDateTime
@@ -48,10 +50,13 @@ fun SettingsDialog(
     updateState: UpdateUiState,
     downloadState: UpdateDownloadState,
     updateActions: UpdateActions,
+    hapticsEnabled: Boolean,
+    onToggleHaptics: (Boolean) -> Unit,
     onSelectLang: (AppLanguage) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val notifCopy = remember(lang) { notificationCopyFor(lang) }
     val updateCopy = remember(lang) { updateCopyFor(lang) }
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
@@ -135,6 +140,20 @@ fun SettingsDialog(
                         SettingChip("RU", lang == AppLanguage.RU) { onSelectLang(AppLanguage.RU) }
                         SettingChip("EN", lang == AppLanguage.EN) { onSelectLang(AppLanguage.EN) }
                     }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(strings.hapticsLabel, color = LunariumColors.Text, fontSize = 14.sp)
+                        Text(strings.hapticsSubtitle, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 14.sp)
+                    }
+                    Switch(
+                        checked = hapticsEnabled,
+                        onCheckedChange = { checked ->
+                            onToggleHaptics(checked)
+                            if (checked) LunariumHaptics.tickSoftTap(view)
+                        },
+                        colors = goldSwitchColors(),
+                    )
                 }
                 HorizontalDivider(color = LunariumColors.Border)
                 Text(notifCopy.sectionTitle, color = LunariumColors.Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)

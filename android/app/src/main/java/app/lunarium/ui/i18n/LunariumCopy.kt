@@ -68,6 +68,9 @@ data class LunariumStrings(
     val worldTitle: String,
     val worldSub: String,
     val factTitle: String,
+    val storyCounterOf: String,
+    val hapticsLabel: String,
+    val hapticsSubtitle: String,
     val worldCards: List<Pair<String, String>>,
     val facts: List<String>,
 )
@@ -150,7 +153,10 @@ internal val RU_STRINGS = LunariumStrings(
     birthdayLines = RU_BIRTHDAY_LINES,
     myMoonPreviewTitle = "Лунный паспорт, совместимость и дневник",
     myMoonPreviewBody = "Экспорт карточки без даты рождения на изображении и личные заметки появятся на этапе K-10.",
-    worldTitle = "Мир Луны", worldSub = "Знания, мифы и наблюдения", factTitle = "Факт о Луне",
+    worldTitle = "Мир Луны", worldSub = "Знания, мифы и наблюдения", factTitle = "Лунные истории",
+    storyCounterOf = "из",
+    hapticsLabel = "Тактильный отклик",
+    hapticsSubtitle = "Мягкие щелчки при вращении Луны и переходах",
     worldCards = listOf(
         "Энциклопедия и моря" to "История наблюдений, кратеры у терминатора и мифы разных культур.",
         "Таро лунного дня" to "Символ 29–30 лунных суток с переключателем «Чистая астрономия».",
@@ -182,7 +188,10 @@ internal val EN_STRINGS = LunariumStrings(
     birthdayLines = EN_BIRTHDAY_LINES,
     myMoonPreviewTitle = "Lunar Passport, Compatibility & Journal",
     myMoonPreviewBody = "Exportable phase cards keeping your birthdate private by default arrive in K-10.",
-    worldTitle = "Moon World", worldSub = "Lore, astronomy & facts", factTitle = "Moon fact",
+    worldTitle = "Moon World", worldSub = "Lore, astronomy & facts", factTitle = "Lunar Stories",
+    storyCounterOf = "of",
+    hapticsLabel = "Haptic feedback",
+    hapticsSubtitle = "Subtle ticks when scrubbing the Moon and switching views",
     worldCards = listOf(
         "Encyclopedia & Maria" to "Lunar seas, craters along the terminator, and world folklore.",
         "Lunar Day Tarot" to "29–30 lunar day reflections with an optional Pure Astronomy toggle.",

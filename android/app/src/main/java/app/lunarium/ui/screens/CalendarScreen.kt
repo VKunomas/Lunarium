@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,6 +61,7 @@ import app.lunarium.domain.astronomy.CalendarDayCell
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.ui.components.LunariumIcons
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatMonthYear
@@ -78,6 +80,7 @@ import kotlin.random.Random
 @Composable
 fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val view = LocalView.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val initCal = remember { Calendar.getInstance() }
     val todayYear = initCal.get(Calendar.YEAR)
@@ -105,6 +108,7 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
     }
 
     fun shiftMonth(delta: Int) {
+        LunariumHaptics.tickSoftTap(view)
         val c = Calendar.getInstance().apply { clear(); set(viewYear, viewMonth - 1, 1); add(Calendar.MONTH, delta) }
         viewYear = c.get(Calendar.YEAR)
         viewMonth = c.get(Calendar.MONTH) + 1
@@ -150,7 +154,14 @@ fun CalendarScreen(strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, mo
                                 else DayCellCard(
                                     cell = cell, isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
                                     popProgress = if (popDay == cell.dayOfMonth) popProgress.value else 0f,
-                                    onClick = { selectedDay = cell.dayOfMonth },
+                                    onClick = {
+                                        if (cell.quarter == MoonQuarter.FULL || cell.quarter == MoonQuarter.NEW) {
+                                            LunariumHaptics.accentMilestone(view)
+                                        } else {
+                                            LunariumHaptics.tickSoftTap(view)
+                                        }
+                                        selectedDay = cell.dayOfMonth
+                                    },
                                     modifier = Modifier.weight(1f),
                                 )
                             }

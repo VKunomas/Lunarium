@@ -34,12 +34,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +54,7 @@ import app.lunarium.domain.astronomy.BirthDateEvaluation
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.components.MyMoonInsightsCard
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
@@ -59,7 +62,9 @@ import app.lunarium.ui.i18n.formatBirthInputDate
 import app.lunarium.ui.i18n.formatPercent
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 private const val KEY_BIRTH_YMD = "birth_ymd"
@@ -71,6 +76,9 @@ fun MyMoonScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val isRu = strings.lang == AppLanguage.RU
 
@@ -102,6 +110,7 @@ fun MyMoonScreen(
         val result = LunarCalendarMath.evaluateBirthDate(noon)
         evaluation = result
         showError = false
+        scope.launch { LunariumHaptics.playBirthdayReveal(view, reducedMotion) }
         prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
         val updated = formatBirthInputDate(result.year, result.month1Based, result.day, strings.lang)
         inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
@@ -118,6 +127,7 @@ fun MyMoonScreen(
             val result = LunarCalendarMath.evaluateBirthDate(noon)
             evaluation = result
             showError = false
+            scope.launch { LunariumHaptics.playBirthdayReveal(view, reducedMotion) }
             prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
             val updated = formatBirthInputDate(y, m0 + 1, d, strings.lang)
             inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)

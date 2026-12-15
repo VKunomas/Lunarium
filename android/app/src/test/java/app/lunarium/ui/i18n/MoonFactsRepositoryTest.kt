@@ -27,15 +27,15 @@ class MoonFactsRepositoryTest {
         val ruFacts = MoonFactsRepository.parseFacts(resolveRawFile("moon_facts_ru.txt").readText(Charsets.UTF_8))
         val enFacts = MoonFactsRepository.parseFacts(resolveRawFile("moon_facts_en.txt").readText(Charsets.UTF_8))
 
-        assertTrue("Expected at least 250 RU facts, got ${ruFacts.size}", ruFacts.size >= 250)
-        assertTrue("Expected at least 250 EN facts, got ${enFacts.size}", enFacts.size >= 250)
+        assertEquals("Expected exact 260 RU facts, got ${ruFacts.size}", 260, ruFacts.size)
+        assertEquals("Expected exact 260 EN facts, got ${enFacts.size}", 260, enFacts.size)
         assertEquals("RU and EN fact counts must match", ruFacts.size, enFacts.size)
 
         val numberPrefix = Regex("""^\d+\.""")
         for ((lang, facts) in listOf("RU" to ruFacts, "EN" to enFacts)) {
             val seen = HashSet<String>(facts.size)
             facts.forEachIndexed { idx, fact ->
-                assertTrue("$lang fact #$idx length ${fact.length} out of 25..360", fact.length in 25..360)
+                assertTrue("$lang fact #$idx length ${fact.length} out of 30..215", fact.length in 30..215)
                 assertFalse("$lang fact #$idx must not have leading numbering: $fact", numberPrefix.containsMatchIn(fact))
                 val norm = fact.lowercase().replace(Regex("""\s+"""), " ").trim()
                 assertTrue("Duplicate $lang fact #$idx: $fact", seen.add(norm))
