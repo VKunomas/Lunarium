@@ -10,6 +10,7 @@
 2. Respect line-count bands on all new Kotlin files: `<= 300` green / `301–400` yellow / `> 400` hard red. Keep pure astronomy math Android-free (`domain/astronomy`) with deterministic JVM unit tests.
 3. Enforce APK diet (`<= 8 MB` release APK with R8 shrinking) and Variant B opt-in network policy (`INTERNET` declared solely for explicit user-triggered update checks) in `scripts/verify_apk.py`.
 4. Official v2.0 app brand is **Lunarium / Лунариум** with clean package ID `app.lunarium` (D-05); v1.0 web baseline preserved in branch `archive/v1-web`.
+5. Primary build & test loop runs **locally** via `scripts/gradle_local.sh` against the workspace-scoped portable `.toolchain/` (OpenJDK 17 + Gradle 8.10.2 + Android SDK 35, `--offline` inside sandbox after cache warmup; D-06). Laptop has 16 CPU cores + `NVIDIA RTX A2000 (4 GB VRAM)` GPU available for heavy procedural asset/ephemeris tasks.
 
 ---
 
@@ -24,7 +25,7 @@
 
 ## Phase 1 — Foundation 2.0: Native Kotlin + Compose Core
 - `✓` **K-01** — [Archive v1.0 web baseline, scaffold Kotlin + Compose + R8 project & port astronomy engine with parity tests](tasks/K-01-kotlin-compose-scaffold-and-astronomy-port.md)
-- `■` **K-02** — [Shared Canvas star sky, Moon disk with disk-bound scrubbing (`‹`/`›`) & 4-tab fade/parallax shell](tasks/K-02-sky-moon-canvas-and-four-tab-shell.md)
+- `✓` **K-02** — [Shared Canvas star sky, Moon disk with disk-bound scrubbing (`‹`/`›`) & 4-tab fade/parallax shell](tasks/K-02-sky-moon-canvas-and-four-tab-shell.md)
 - `■` **K-03** — [Native Calendar & Birthday Moon parity, clean v1.0 web files from `main` & CI APK check (`<= 8 MB`)](tasks/K-03-calendar-birthday-parity-and-ci-check.md)
 
 ## Phase 2 — Homescreen Widgets & Offline Notification Hub

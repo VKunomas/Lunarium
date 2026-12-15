@@ -1,4 +1,4 @@
-package app.mooncover;
+package app.lunarium;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -12,28 +12,27 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
-import java.net.HttpURLConnection;
 import java.net.URL;
 
 import javax.net.ssl.HttpsURLConnection;
 
-final class UpdateChecker {
-    static final String REPO_URL = "https://github.com/VKunomas/moon-cover";
-    static final String RELEASES_URL = REPO_URL + "/releases/latest";
-    static final long WEEK_MS = 7L * 24L * 60L * 60L * 1000L;
+public final class UpdateChecker {
+    public static final String REPO_URL = "https://github.com/VKunomas/Lunarium";
+    public static final String RELEASES_URL = REPO_URL + "/releases/latest";
+    public static final long WEEK_MS = 7L * 24L * 60L * 60L * 1000L;
     private static final String PREFS_NAME = "moon_updates";
     private static final String KEY_AUTO = "auto_check";
     private static final String KEY_LAST_MS = "last_check_ms";
     private static final String KEY_LATEST = "latest_version";
 
-    interface Callback {
+    public interface Callback {
         void onResult(String stateJson);
     }
 
     private final SharedPreferences prefs;
     private final String installedVersion;
 
-    UpdateChecker(Context context) {
+    public UpdateChecker(Context context) {
         this.prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         this.installedVersion = readInstalledVersion(context);
     }
@@ -48,22 +47,26 @@ final class UpdateChecker {
         return "1.0.0";
     }
 
-    boolean isAutoCheckEnabled() {
+    public boolean isAutoCheckEnabled() {
         return prefs.getBoolean(KEY_AUTO, true);
     }
 
-    void setAutoCheckEnabled(boolean enabled) {
+    public void setAutoCheckEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_AUTO, enabled).apply();
     }
 
-    String getConfigJson() {
+    public String getInstalledVersion() {
+        return installedVersion;
+    }
+
+    public String getConfigJson() {
         String latest = prefs.getString(KEY_LATEST, "");
         boolean available = !latest.isEmpty() && compareVersions(latest, installedVersion) > 0;
         String status = available ? "available" : (prefs.getLong(KEY_LAST_MS, 0L) > 0L ? "up_to_date" : "");
         return buildStateJson(status, latest, available);
     }
 
-    void checkAsync(boolean manual, Callback callback) {
+    public void checkAsync(boolean manual, Callback callback) {
         long lastCheck = prefs.getLong(KEY_LAST_MS, 0L);
         String cachedLatest = prefs.getString(KEY_LATEST, "");
         if (!manual && (!isAutoCheckEnabled() || System.currentTimeMillis() - lastCheck < WEEK_MS)) {
@@ -85,7 +88,7 @@ final class UpdateChecker {
                 conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(6000);
-                conn.setRequestProperty("User-Agent", "MoonCover/" + installedVersion);
+                conn.setRequestProperty("User-Agent", "Lunarium/" + installedVersion);
 
                 int code = conn.getResponseCode();
                 String location = conn.getHeaderField("Location");
@@ -160,15 +163,15 @@ final class UpdateChecker {
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return 0; }
     }
 
-    static void openReleases(Activity activity) {
+    public static void openReleases(Activity activity) {
         openUrl(activity, RELEASES_URL);
     }
 
-    static void openRepo(Activity activity) {
+    public static void openRepo(Activity activity) {
         openUrl(activity, REPO_URL);
     }
 
-    static void openUrl(Activity activity, String url) {
+    public static void openUrl(Activity activity, String url) {
         if (activity == null || url == null || url.isEmpty()) return;
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         try {

@@ -6,6 +6,7 @@
 - [2026-12-15 — D-03: v2.0 Migration to Native Kotlin + Jetpack Compose with Strict APK Diet](#2026-12-15--d-03-v20-migration-to-native-kotlin--jetpack-compose-with-strict-apk-diet)
 - [2026-12-15 — D-04: Opt-In Network Policy (Variant B) and Offline-First Guarantee](#2026-12-15--d-04-opt-in-network-policy-variant-b-and-offline-first-guarantee)
 - [2026-12-15 — D-05: Final App Brand "Lunarium / Лунариум" and Clean v2.0 Application ID](#2026-12-15--d-05-final-app-brand-lunarium--лунариум-and-clean-v20-application-id)
+- [2026-12-15 — D-06: Workspace-Scoped Portable Android Toolchain (`.toolchain/`) & Laptop GPU Acceleration](#2026-12-15--d-06-workspace-scoped-portable-android-toolchain-toolchain--laptop-gpu-acceleration)
 
 ---
 
@@ -35,3 +36,8 @@
 - **Decision:** Adopt **Lunarium** (EN) / **Лунариум** (RU) as the official v2.0 application name and switch both Android `namespace` and `applicationId` to `app.lunarium` (Variant 2: clean standalone v2.0 install alongside v1.0 rather than in-place upgrade over `app.mooncover`). Preserve the untouched v1.0 web baseline in Git branch `archive/v1-web`.
 - **Why:** Owner selected Lunarium for strong astronomical/planetary identity and chose Variant 2 so v2.0 starts with a clean brand-aligned package ID before acquiring long-term users or Play Store listing (where a subtitle such as "Lunarium: Moon World" can distinguish it if published).
 - **Rejected Alternatives:** Keeping `app.mooncover` package ID (Variant 1 — leaves legacy name permanently baked into Play Store ID); postponing rename to K-11 (unnecessary churn once more Kotlin modules exist).
+
+### 2026-12-15 — D-06: Workspace-Scoped Portable Android Toolchain (`.toolchain/`) & Laptop GPU Acceleration
+- **Decision:** Install a self-contained user-space Android build toolchain (Temurin OpenJDK 17, Gradle 8.10.2, Android SDK API 35 + Build-Tools 35.0.0, and `GRADLE_USER_HOME` dependency cache) inside gitignored `.toolchain/` at the workspace root (`Variant 1`), invoked via `scripts/gradle_local.sh` (`--offline` after initial cache warmup). Use local 16-core CPU compilation/testing/R8 APK verification as the primary verification loop on every task, and leverage the laptop's `NVIDIA RTX A2000 Laptop GPU (4 GB VRAM)` whenever heavy procedural textures, ephemeris/visibility tables, or image-processing tasks arise.
+- **Why:** Local 16-core `--offline` incremental builds finish in seconds inside the standard sandbox without permission prompts or waiting on GitHub Actions queues, while catching real Kotlin/Compose/R8/aapt2 issues immediately before commit.
+- **Rejected Alternatives:** Relying solely on GitHub Actions CI for Gradle compilation (slow feedback loop); global `/home/vk` SDK install (`Variant 2` — requires sandbox bypass on every build/test command).

@@ -27,7 +27,7 @@ def ksKeyPass = System.getenv('MOON_KEY_PASSWORD')
 def hasReleaseSigning = ksPath && ksPass && ksAlias && ksKeyPass && file(ksPath).exists()
 
 android {
-    namespace "app.mooncover"
+    namespace "app.lunarium"
     compileSdk 35
 
     defaultConfig {

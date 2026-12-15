@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "project_id": "moon-cover",
+  "project_id": "lunarium",
   "profile_type": "product",
   "architect_default_model": "gemini-4-neon-high",
   "roles": {

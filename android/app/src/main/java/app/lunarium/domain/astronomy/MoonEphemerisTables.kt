@@ -1,4 +1,4 @@
-package app.mooncover.domain.astronomy
+package app.lunarium.domain.astronomy
 
 import kotlin.math.PI
 

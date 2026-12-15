@@ -1,27 +1,28 @@
-# Moon Calendar / Лунный календарь
+# Lunarium / Лунариум
 
-**100% Offline · Zero Android Permissions · `< 1 MB` APK · Bilingual (RU / EN)**
+**Offline-First · Native Kotlin + Jetpack Compose · `<= 8 MB` APK · Bilingual (RU / EN)**
 
-An astronomy-powered lunar calendar web app and zero-permission Android WebView APK. Calculates real-time lunar phases, illumination, Moon age, and upcoming New/Full Moons directly on your device with no network access.
+**Lunarium** (v2.0, `app.lunarium`) is a native Android lunar calendar and Moon companion built with Kotlin, Jetpack Compose, and custom Canvas rendering. Every astronomy calculation, phase visualizer, and calendar feature runs **100% offline** on your device using Jean Meeus algorithms (`domain/astronomy`). Network access (`INTERNET`) is used solely for optional, user-controlled update checks (Variant B).
 
-> **По-русски:** Полностью офлайн-приложение для Android и браузера без единого разрешения (без доступа к интернету и трекинга). Интерактивный глобус Луны, календарь фаз на месяц с предпросмотром любого дня на большой Луне (пауза 3 с и плавный возврат), Луна в день рождения и факты о Луне.
+> **По-русски:** **Лунариум** — автономное нативное Android-приложение (Kotlin + Jetpack Compose) о Луне и её фазах. Все астрономические расчёты и визуализация работают локально без интернета; сеть используется только для необязательной проверки обновлений в настройках.
 
 ---
 
-## Features
+## v2.0 Architecture & Features (K-02)
 
-- **Interactive Moon Globe:** Drag or swipe the Moon horizontally to scrub forward or backward through time (keyboard arrows supported), then watch it smoothly ease back to today.
-- **Monthly Phase Calendar:** Full month grid with quarter markers (New Moon, First Quarter, Full Moon, Last Quarter). Tap any date to inspect its details and preview that day's phase on the big Moon for **3 seconds** before it glides back to today.
-- **Birthday Moon Calculator:** Enter any date from `1900-01-01` to `2100-12-31` to see the exact lunar phase, illumination, Moon age, and a short reflection.
-- **Moon Facts & Night Sky:** Rotating curated lunar facts alongside twinkling stars, shooting meteors, and an orbiting satellite (automatically paused when backgrounded or when `prefers-reduced-motion` is enabled).
-- **Mobile-First Android Shell:** Safe-area inset support for punch-hole cameras and gesture bars, `>= 44px` touch targets, and balanced portrait/landscape layouts down to `320px`.
+- **Shared Canvas Star Sky (`StarSkyCanvas`):** Continuous animated deep-night sky with nebula glows, two parallax star layers across tabs, staggered twinkling, periodic diagonal meteor bursts, and an orbiting Sputnik-1 pass (respecting system reduced-motion settings).
+- **Spherical Moon Disk & Scrubbing (`MoonDiskCanvas`, `MoonLighting`):** Photo-backed Moon texture with spherical Lambertian terminator lighting, earthshine, pulsing halo, and disk-bound horizontal drag scrubbing (`‹` / `›` date stepping + Today reset).
+- **4-Tab Fade/Parallax Shell (`LunariumApp`):** Smooth crossfade + subtle horizontal parallax transitions across **Луна / Moon**, **Календарь / Calendar**, **Моя Луна / My Moon**, and **Мир Луны / Moon World**, with RU/EN language settings.
+- **v1.0 Web Baseline:** Preserved intact in the `archive/v1-web` branch (`v1.0-web`).
+
+---
 
 ## Download & Install on Android
 
 1. **From GitHub Releases (recommended):**
-   - Open the repository's **Releases** page and download `moon-calendar-v*.apk` (and optionally `SHA256SUMS.txt`).
+   - Open the repository's **Releases** page (`https://github.com/VKunomas/Lunarium/releases/latest`) and download `lunarium-v*.apk` (and optionally `SHA256SUMS.txt`).
 2. **From GitHub Actions (latest `main` build):**
-   - Open **Actions -> Build Android APK**, select the latest green run, and download the `moon-calendar-apk` artifact containing `moon-calendar.apk` and `SHA256SUMS.txt`.
+   - Open **Actions -> Build Android APK**, select the latest green run, and download the `lunarium-apk` artifact containing `lunarium.apk` and `SHA256SUMS.txt`.
 3. **Optional checksum verification:**
    ```bash
    sha256sum -c SHA256SUMS.txt
@@ -29,28 +30,30 @@ An astronomy-powered lunar calendar web app and zero-permission Android WebView 
 4. **Install on your phone:**
    - Tap the `.apk` file on your Android device (Android 7.0 / API 24 or newer). If prompted, allow **Install unknown apps** for your browser or file manager.
 
-## Privacy & Offline Design
-
-- **Zero Permissions:** `AndroidManifest.xml` declares **zero** `<uses-permission>` entries — not even `android.permission.INTERNET`.
-- **Self-Contained Local Serving:** `MainActivity` intercepts `https://moon.local/*` inside Android's `WebView`, serves only the bundled files under `assets/www/`, rejects path traversal, and blocks any external URL with HTTP `403`.
-- **Pure Local Math:** All lunar calculations run locally in `mooncalc.js`; only your chosen `RU`/`EN` language preference is stored locally in `localStorage`.
+---
 
 ## Local Build & Verification
 
 Requires **JDK 17**, **Android SDK (API 35)**, **Gradle 8.10.2**, and **Python 3**.
 
 ```bash
-# Sync web assets and build the Android APK
+# Run JVM astronomy & lighting unit tests
 cd android
+gradle testDebugUnitTest --no-daemon
+
+# Build R8-shrunk release APK
 gradle assembleRelease --no-daemon
 cd ..
 
-# Self-test the verifier and validate the built APK
-python3 scripts/verify_apk.py --self-test
-python3 scripts/verify_apk.py android/app/build/outputs/apk/release/app-release.apk
+# Run static parity checks and APK verification
+python3 -B scripts/verify_k02_static.py
+python3 -B scripts/verify_apk.py --self-test
+python3 -B scripts/verify_apk.py android/app/build/outputs/apk/release/app-release.apk
 ```
 
 When `MOON_KEYSTORE_PATH`, `MOON_KEYSTORE_PASSWORD`, `MOON_KEY_ALIAS`, and `MOON_KEY_PASSWORD` are set, Gradle signs with your release keystore; otherwise it falls back to debug signing for local testing.
+
+---
 
 ## Credits & License
 

@@ -1,4 +1,4 @@
-package app.mooncover.domain.astronomy
+package app.lunarium.domain.astronomy
 
 /**
  * Primary lunar quarter phases matching JS quarter indices 0..3.

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.MoonCover" parent="android:Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.Lunarium" parent="android:Theme.DeviceDefault.NoActionBar">
         <item name="android:windowBackground">#070a14</item>
         <item name="android:statusBarColor">#070a14</item>
         <item name="android:navigationBarColor">#070a14</item>

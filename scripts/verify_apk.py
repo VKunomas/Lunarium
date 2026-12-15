@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify Moon Cover APK assets, zero-permission manifest, size, and signature."""
+"""Verify Lunarium APK assets, permission policy, size, and signature."""
 import argparse
 import pathlib
 import shutil
@@ -12,7 +12,7 @@ REQUIRED_WEB = (
     "index.html", "style.css", "mobile.css", "app.js", "calendar.js",
     "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.webp", "moon-full.jpg",
 )
-FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", "scripts/")
+FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", ".toolchain/", "scripts/")
 ALLOWED_PERMISSIONS = {
     "android.permission.INTERNET",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.
@@ -132,7 +132,7 @@ def self_test() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Verify Moon Cover APK")
+    parser = argparse.ArgumentParser(description="Verify Lunarium APK")
     parser.add_argument("apk_path", nargs="?", help="Path to APK file")
     parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
     parser.add_argument("--self-test", action="store_true")
