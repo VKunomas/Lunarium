@@ -1,4 +1,4 @@
-<!-- ideas-index: K-08:2, K-09:2, K-10:1 -->
+<!-- ideas-index: K-08:2, K-09:2, K-10:2 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -41,5 +41,5 @@
 
 ## Phase 4 — "Moon World", "My Moon" & Release Polish
 - `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 2]`
-- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 1]`
+- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 2]`
 - `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)

@@ -177,8 +177,8 @@ fun MyMoonScreen(
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = LunariumColors.Text,
-                        unfocusedTextColor = LunariumColors.Text,
+                        focusedTextColor = LunariumColors.Text.copy(alpha = 0.86f),
+                        unfocusedTextColor = LunariumColors.Text.copy(alpha = 0.68f),
                         focusedBorderColor = LunariumColors.AccentGold,
                         unfocusedBorderColor = LunariumColors.Border,
                         focusedContainerColor = LunariumColors.SurfaceElevated,

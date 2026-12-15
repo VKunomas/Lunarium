@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.MoonFactsRepository
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 
@@ -46,9 +47,11 @@ import app.lunarium.ui.theme.LunariumColors
 fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
-    val facts = strings.facts
-    val deck = remember(facts.size) { facts.indices.shuffled() }
-    var step by remember(facts.size) { mutableIntStateOf(0) }
+    val facts = remember(context, strings.lang) {
+        MoonFactsRepository.loadFacts(context, strings.lang, strings.facts)
+    }
+    val deck = remember(facts) { facts.indices.shuffled() }
+    var step by remember(facts) { mutableIntStateOf(0) }
     val safeDeckPos = ((step % deck.size) + deck.size) % deck.size
     val factIdx = deck[safeDeckPos]
 
@@ -80,7 +83,7 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 IconButton(
                     onClick = { step-- },
@@ -92,6 +95,12 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
                 ) {
                     Icon(LunariumIcons.ChevronLeft, contentDescription = strings.prevDayCd, tint = LunariumColors.Text, modifier = Modifier.size(18.dp))
                 }
+                Text(
+                    text = "${safeDeckPos + 1} / ${deck.size}",
+                    color = LunariumColors.Muted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                )
                 IconButton(
                     onClick = { step++ },
                     modifier = Modifier

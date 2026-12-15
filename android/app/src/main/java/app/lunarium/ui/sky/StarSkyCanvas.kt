@@ -20,30 +20,27 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
 import app.lunarium.ui.sky.StarDustField.drawDeepStarField
-import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
+import kotlin.math.*
 import kotlin.random.Random
 
 private data class StarPt(val x: Float, val y: Float, val r: Float, val color: Color)
-private data class StarLayer(val tileDp: Float, val alpha: Float, val pts: List<StarPt>)
+private data class StarLayer(val tileDp: Float, val parallaxDp: Float, val alpha: Float, val hero: Boolean, val pts: List<StarPt>)
 
 private val STAR_LAYERS = listOf(
-    StarLayer(400f, 0.55f, listOf(
+    StarLayer(400f, 48f, 0.58f, false, listOf(
         StarPt(20f, 30f, 1f, Color(0xFFFFFFFF)), StarPt(140f, 80f, 1f, Color(0xFFCFD8FF)),
         StarPt(230f, 160f, 1.5f, Color(0xFFFFFFFF)), StarPt(310f, 40f, 1f, Color(0xFFDFE6FF)),
         StarPt(90f, 220f, 1f, Color(0xFFFFFFFF)), StarPt(360f, 260f, 1.5f, Color(0xFFFFFFFF)),
         StarPt(40f, 330f, 1f, Color(0xFFCFD8FF)), StarPt(270f, 350f, 1f, Color(0xFFFFFFFF)),
     )),
-    StarLayer(290f, 0.35f, listOf(
+    StarLayer(290f, 76f, 0.42f, false, listOf(
         StarPt(60f, 120f, 1f, Color(0xFFFFFFFF)), StarPt(180f, 260f, 1f, Color(0xFFE8ECFF)),
-        StarPt(250f, 60f, 2f, Color(0xE6FFFFFF)), StarPt(120f, 40f, 1f, Color(0xFFFFFFFF)),
+        StarPt(250f, 60f, 1.8f, Color(0xF0FFFFFF)), StarPt(120f, 40f, 1f, Color(0xFFFFFFFF)),
+    )),
+    StarLayer(340f, 112f, 0.90f, true, listOf(
+        StarPt(52f, 64f, 2.2f, Color(0xFFFFFFFF)), StarPt(196f, 44f, 1.55f, Color(0xFFD8E4FF)),
+        StarPt(118f, 178f, 1.80f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 2.05f, Color(0xFFE6EEFF)),
+        StarPt(236f, 278f, 1.65f, Color(0xFFFFFFFF)),
     )),
 )
 
@@ -160,28 +157,26 @@ fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
 }
 
 private fun DrawScope.drawSkyBackdrop() {
-    drawRect(Brush.verticalGradient(0f to Color(0xFF070A14), 0.6f to Color(0xFF0A0E1C), 1f to Color(0xFF070A14)))
-    val maxDim = max(size.width, size.height)
-    val c1 = Offset(size.width * 0.2f, -size.height * 0.1f)
-    drawCircle(Brush.radialGradient(listOf(Color(0x47465AA0), Color.Transparent), c1, maxDim * 0.65f), maxDim * 0.65f, c1)
-    val c2 = Offset(size.width * 0.9f, size.height * 0.1f)
-    drawCircle(Brush.radialGradient(listOf(Color(0x247864AA), Color.Transparent), c2, maxDim * 0.55f), maxDim * 0.55f, c2)
+    drawRect(Brush.verticalGradient(0f to Color(0xFF040710), 0.5f to Color(0xFF070B18), 1f to Color(0xFF040710)))
+    val r = max(size.width, size.height) * 0.65f
+    val c = Offset(size.width * 0.5f, size.height * 0.5f)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF1E2D5A).copy(alpha = 0.035f), Color.Transparent), c, r), r, c)
 }
 
 private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
-    val parallaxFactors = floatArrayOf(18f, 32f)
-    STAR_LAYERS.forEachIndexed { layerIdx, layer ->
+    val margin = 24f * density
+    STAR_LAYERS.forEach { layer ->
         val tilePx = layer.tileDp * density
         val cols = ceil(size.width / tilePx).toInt() + 2
         val rows = ceil(size.height / tilePx).toInt() + 1
-        val shift = -tabProgress * parallaxFactors[layerIdx] * density
+        val shift = -tabProgress * layer.parallaxDp * density
         val wrappedShift = ((shift % tilePx) + tilePx) % tilePx - tilePx
         val total = max(1, cols * rows * layer.pts.size)
         for (ty in 0 until rows) for (tx in 0 until cols) {
             layer.pts.forEachIndexed { ptIdx, pt ->
                 val x = tx * tilePx + pt.x * density + wrappedShift
                 val y = ty * tilePx + pt.y * density
-                if (x < -8f || x > size.width + 8f || y < -8f || y > size.height + 8f) return@forEachIndexed
+                if (x < -margin || x > size.width + margin || y < -margin || y > size.height + margin) return@forEachIndexed
                 var alpha = layer.alpha
                 var rPx = pt.r * density
                 if (!reducedMotion) {
@@ -201,9 +196,23 @@ private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, redu
                         }
                     }
                 }
-                drawCircle(pt.color.copy(alpha = alpha), rPx, Offset(x, y))
+                val pos = Offset(x, y)
+                if (layer.hero) {
+                    val haloR = rPx * 3.1f
+                    drawCircle(Brush.radialGradient(listOf(pt.color.copy(alpha = alpha * 0.22f), Color.Transparent), pos, haloR), haloR, pos)
+                    if (pt.r >= 1.95f) drawCrossGlint(pos, pt.color, alpha * 0.72f, rPx * 4.2f, max(1f, 0.75f * density))
+                }
+                drawCircle(pt.color.copy(alpha = alpha), rPx, pos)
             }
         }
+    }
+}
+
+private fun DrawScope.drawCrossGlint(center: Offset, color: Color, alpha: Float, armPx: Float, strokePx: Float) {
+    val stops = listOf(Color.Transparent, color.copy(alpha = alpha), Color.Transparent)
+    for ((dx, dy) in arrayOf(armPx to 0f, 0f to armPx)) {
+        val a = Offset(center.x - dx, center.y - dy); val b = Offset(center.x + dx, center.y + dy)
+        drawLine(Brush.linearGradient(stops, a, b), a, b, strokePx, StrokeCap.Round)
     }
 }
 

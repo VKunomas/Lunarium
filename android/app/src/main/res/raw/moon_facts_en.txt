@@ -1,0 +1,260 @@
+The average center-to-center distance from Earth to the Moon is about 384,400 kilometers, roughly thirty Earth diameters.
+Because the Moon's orbit is an ellipse, its distance varies from about 356,500 km at perigee to 406,700 km at apogee.
+Light takes roughly 1.28 seconds to travel the average distance between the Moon and Earth.
+The Moon's orbital eccentricity is 0.0549, making its apparent diameter vary by roughly 14 percent between apogee and perigee.
+A sidereal month lasts 27.3217 days and measures one full lunar orbit relative to the distant background stars.
+A synodic month averages 29.5306 days because Earth moves forward around the Sun while the Moon orbits Earth.
+The longest possible synodic month lasts about 29.83 days, while the shortest lasts roughly 29.27 days.
+Tidal locking keeps the Moon's rotation period equal to its sidereal orbital period, so roughly the same hemisphere always faces Earth.
+Lunar libration in longitude happens because the Moon rotates at a steady rate while its orbital speed changes along its elliptical path.
+Lunar libration in latitude occurs because the Moon's spin axis is tilted by about 6.68 degrees relative to its orbital plane.
+Diurnal libration shifts an observer's viewpoint by up to one degree as Earth's daily rotation carries them across our planet's diameter.
+Thanks to all forms of libration combined, roughly 59 percent of the lunar surface is visible from Earth over time.
+The Moon's orbital plane is tilted by 5.145 degrees to the ecliptic, which is why eclipses do not happen at every new and full moon.
+The line where the Moon's orbit crosses Earth's orbital plane rotates backward once every 18.6 years in a cycle called nodal precession.
+The Moon's elliptical orbit slowly rotates forward in space, completing one apsidal precession cycle every 8.85 years.
+The Saros cycle of 18 years, 11 days, and 8 hours aligns the synodic, draconic, and anomalistic months to repeat similar eclipses.
+An anomalistic month averages 27.5545 days and tracks the interval between successive lunar passes through perigee.
+A draconic month lasts about 27.2122 days and measures the time between consecutive crossings of the ascending lunar node.
+At the Moon's equator, a single lunar day from sunrise to the next sunrise lasts roughly 29.5 Earth days.
+The Moon moves along its orbit at an average speed of about 1.022 kilometers per second, or roughly 3,680 km per hour.
+From our perspective, the Moon shifts eastward against the stars by about half a degree—its own apparent width—every hour.
+Each day, moonrise occurs roughly 50 minutes later on average as the Moon advances eastward along its orbit.
+Earth and the Moon actually orbit a shared center of mass, the barycenter, which lies about 4,670 km from Earth's center inside our mantle.
+Because the Moon's mass is about 1.23 percent of Earth's, the Earth-Moon pair has the largest moon-to-planet mass ratio among major planets.
+The Moon's mean radius is 1,737.4 kilometers, about 27 percent of Earth's radius.
+With a surface area near 37.9 million square kilometers, the Moon spans slightly less area than the continent of Asia.
+During a total lunar eclipse, Earth's atmosphere refracts red sunlight into the umbra, giving the Moon a copper-red glow.
+A lunar eclipse can last nearly two hours in totality, whereas a total solar eclipse lasts at most about seven and a half minutes at one spot.
+Because the Moon's apparent size ranges close to the Sun's, eclipses near apogee produce a bright ring called an annular solar eclipse.
+From the Moon during a terrestrial lunar eclipse, Earth would appear as a dark disk ringed by every sunrise and sunset on the planet.
+Lunar gravity at the surface is 1.62 meters per second squared, about one sixth of Earth's pull.
+The escape velocity needed to leave the Moon's gravity well is 2.38 kilometers per second, less than a quarter of Earth's.
+The Moon's axial tilt relative to the ecliptic is only 1.54 degrees, so it experiences practically no seasons like Earth's.
+Near the lunar poles, that tiny 1.54-degree axial tilt keeps deep crater floors in permanent darkness and mountain peaks in near-perpetual sunlight.
+Earthshine, often called the ashen glow, is sunlight reflected from Earth's clouds and oceans onto the night side of a slender crescent moon.
+When the Moon stands at first or last quarter, its brightness is only about one tenth as intense as at full moon, not half.
+The full moon appears dramatically brighter than quarter phases because rough regolith particles cast fewer shadows straight back toward the Sun.
+This sharp surge in brightness near full moon is called the opposition effect, or Seeliger effect, caused by shadow hiding and coherent backscatter.
+The Moon's geometric albedo is roughly 0.12, meaning it reflects only about 12 percent of incoming sunlight—comparable to worn asphalt.
+A lunar phase repeats on almost the same calendar date every 19 years, a relationship known since antiquity as the Metonic cycle.
+The Moon's bulk density is 3.34 grams per cubic centimeter, noticeably lower than Earth's 5.51 g/cm³ because its metallic core is small.
+Seismic data suggest the Moon has a tiny iron-rich core roughly 330 kilometers in radius, with a fluid outer shell surrounding a solid inner core.
+Beneath the lunar crust lies a thick silicate mantle rich in olivine and pyroxene minerals.
+The lunar crust averages about 34 to 43 kilometers thick, though it is significantly thinner on the near side than on the far side.
+Lunar regolith is a fine, jagged powder produced over billions of years by relentless micrometeorite bombardment.
+Because there is no wind or water to smooth them, grains of lunar dust have razor-sharp microscopic edges that cling to spacesuits and seals.
+Regolith depth ranges from roughly 4 meters in young lunar maria to more than 15 meters across ancient highlands.
+Astronauts reported that fresh moon dust smelled faintly like spent gunpowder once carried into the cabin atmosphere.
+Without an atmosphere to trap heat, equatorial temperatures swing from roughly +120 °C at lunar noon to −170 °C before dawn.
+Inside permanently shadowed polar craters, temperatures plunge below −240 °C, making them among the coldest measured places in the solar system.
+The Moon possesses only an ultra-thin exosphere containing trace atoms of helium, neon, argon, sodium, and potassium.
+At only tens of thousands of atoms per cubic centimeter, the lunar exosphere is less dense than the air inside a laboratory vacuum chamber.
+Without liquid water or thick air, the lunar sky remains pitch black even at midday when the Sun shines brightly overhead.
+Moonquakes come in four main types: deep tidal quakes, thermal quakes triggered by sunrise heating, meteorite impact tremors, and shallow tectonic quakes.
+Shallow moonquakes can reach magnitude 5.5 and rumble for ten minutes or longer because dry, fractured lunar rock scarcely dampens vibrations.
+Most deep moonquakes occur about 700 to 1,100 kilometers below the surface, pulled into rhythm by Earth's gravitational tides.
+The Moon lacks a global dipole magnetic field today, though localized patches of magnetized crust hint at an ancient core dynamo billions of years ago.
+Bright swirling patterns called lunar swirls, such as Reiner Gamma, sit atop localized magnetic anomalies that deflect solar wind particles.
+The Moon's two main terrains are the dark basaltic plains known as maria and the brighter, older highlands rich in anorthosite.
+Lunar maria cover about 16 percent of the Moon's surface overall, yet they occupy nearly 31 percent of the Earth-facing side.
+Early astronomers mistook the dark lunar plains for seas, giving them Latin names like Mare Tranquillitatis, meaning Sea of Tranquility.
+Basaltic lava flooded giant impact basins mostly between 3.9 and 3.1 billion years ago, though some small volcanic flows may be closer to one billion years old.
+Hollow volcanic lava tubes wind beneath parts of the lunar surface, and collapsed skylights could someday shelter astronauts from radiation and micrometeorites.
+Small glass beads of orange and green volcanic ash found by Apollo astronauts formed during ancient fire-fountain eruptions on the Moon.
+KREEP is a geochemical signature found near the Ocean of Storms, enriched in potassium, rare-earth elements, phosphorus, and heat-producing thorium.
+Tiny glassy spheres called agglutinates form in regolith whenever micrometeorite impacts melt local soil and weld mineral grains together.
+Because there is no rain, wind, or plate tectonics on the Moon, astronauts' bootprints in the regolith can endure for millions of years.
+Subsurface radar and sample analyses show small amounts of hydroxyl and water molecules trapped even within sunlit lunar silicate glasses.
+The Moon's surface receives about 200 times more cosmic radiation than Earth's surface, because it lacks both a dense atmosphere and a global magnetosphere.
+Small irregular mare patches such as Ina show extraordinarily crisp edges and few craters, sparking debate about surprisingly recent volcanic activity.
+Solar wind constantly implants hydrogen, helium-3, and other light ions into the topmost grains of lunar soil.
+Water ice detected in polar cold traps likely arrived via ancient comet impacts, asteroid deliveries, and solar-wind hydrogen reactions.
+Because of low gravity, fine electrostatic dust can briefly levitate meters above the lunar terminator at sunrise and sunset.
+Tiny amounts of oxygen are locked into lunar rocks—about 40 to 45 percent of regolith by mass consists of chemically bound oxygen in oxides.
+No sedimentary rocks like limestone or sandstone have ever been found on the Moon, because flowing liquid water never shaped its surface.
+Because lunar minerals formed without free oxygen or liquid water, pure metallic iron grains remain unrusted in lunar soil.
+Heat-flow probes left by Apollo crews measured a faint outward flow of internal heat, confirming the Moon's interior is not completely frozen.
+Gravity mapping revealed giant dense mass concentrations, called mascons, buried beneath large ringed impact basins.
+Mascons tug slightly on low-flying spacecraft, distorting lunar orbits unless mission controllers schedule regular trajectory corrections.
+The most common rock in the bright lunar highlands is anorthosite, which crystallized as a light mineral crust floating atop a primordial magma ocean.
+The South Pole-Aitken basin on the far side spans roughly 2,500 kilometers across and plunges up to 8 kilometers deep, ranking among the largest craters in the solar system.
+Tycho crater, near the southern near side, is only about 108 million years old and throws bright ray streaks more than 1,500 kilometers across the disk.
+Copernicus crater measures 93 kilometers wide and features terraced walls and central peaks formed by rebounding crustal rock.
+Plato crater has a remarkably flat, dark floor flooded by basaltic lava, making its 101-kilometer rim stand out sharply in small telescopes.
+Aristarchus crater is one of the brightest spots on the Moon, reflecting nearly twice as much light as typical lunar terrain.
+The Apennine Mountains border Mare Imbrium and tower up to 5 kilometers high, rivaling terrestrial ranges in relief.
+Mons Huygens is the tallest mountain on the Moon, rising roughly 5.5 kilometers above the surrounding Mare Imbrium plain.
+The tallest elevation relative to the Moon's mean radius lies on the rim of Engelhardt crater on the far side, nicknamed the Selenean summit, at about +10.78 kilometers.
+Schrödinger basin near the lunar south pole preserves both an inner peak ring and a young explosive volcanic vent.
+Shackleton crater at the south pole is 21 kilometers wide, with sunlit rim ridges and a floor plunged in eternal shadow below −180 °C.
+Cabeus crater near the south pole became famous in 2009 when NASA's LCROSS impactor kicked up a plume containing water ice and vapor.
+Mare Orientale is a dramatic bullseye-shaped multi-ring impact basin straddling the western limb of the Moon.
+Oceanus Procellarum, the Ocean of Storms, stretches more than 2,500 kilometers north to south and is the only lunar plain large enough to be named an ocean.
+Mare Moscoviense is one of the rare basaltic seas located on the Moon's far side, spanning about 277 kilometers across.
+Tsiolkovsky crater on the far side displays a stark contrast between its jet-black lava floor and its bright central peak.
+Rima Hadley is a winding 1.5-kilometer-wide volcanic channel where Apollo 15 astronauts drove the first Lunar Roving Vehicle.
+Rupes Recta, the Straight Wall in Mare Nubium, is a 110-kilometer geological fault scarp that casts a razor-sharp shadow near first quarter.
+Vallis Schröteri is the largest sinuous rille on the Moon, carving a cobra-headed canyon 160 kilometers long near Aristarchus.
+Scientists have cataloged more than 9,000 named craters on the Moon, and automated surveys count over 100,000 craters wider than one kilometer.
+Unlike Earth's continents, the Moon's far side is heavily cratered highlands with almost no vast dark lava plains.
+Astronomers think the far side has fewer maria mainly because its thicker crust made it harder for deep magma to reach the surface.
+The crater Giordano Bruno on the far side is roughly 22 kilometers wide and shows bright rays suggesting it formed within the last few million years.
+The near-side crater Alphonsus exhibits dark-haloed pits left by explosive gas-driven volcanic eruptions along floor fractures.
+Bailly, near the Moon's southwestern limb, spans roughly 300 kilometers across and is the largest crater on the Earth-facing hemisphere.
+Clavius crater in the southern highlands stretches 231 kilometers across and contains an arc of progressively smaller craters across its floor.
+Grimaldi basin near the western limb has one of the darkest floors on the entire near side, tinted by iron-rich basalt.
+The crater Copernicus's central peaks expose deep olivine-bearing rock excavated from kilometers beneath the lunar crust.
+Mare Crisium is an isolated oval lava sea near the northeastern limb whose apparent shape shifts subtly with lunar libration.
+Mons Rümker is a 70-kilometer volcanic plateau in northern Oceanus Procellarum dotted with roughly thirty rounded volcanic domes.
+Mare Serenitatis and Mare Tranquillitatis share a boundary visible to the naked eye thanks to subtle differences in basalt titanium content.
+Spectroscopic maps reveal that blue-tinted maria like Mare Tranquillitatis contain far more titanium than reddish-tinted maria like Mare Serenitatis.
+Permanent shadow covers roughly 13,000 square kilometers near the Moon's south pole and about 5,000 square kilometers near the north pole.
+Polar crater rims like Malapert Mountain and Connecting Ridge stay sunlit for more than 80 percent of the year, offering prime locations for solar arrays.
+Long, narrow cliffs called lobate scarps show that the Moon has shrunk by about 50 meters in radius as its interior gradually cooled.
+By counting craters on lava plains, planetary geologists reconstruct the relative ages of lunar terrains across four billion years of solar-system history.
+The crater Tycho's sharp central peak rises about two kilometers above its rough, melt-draped floor.
+Mare Fecunditatis was the site of the Soviet Luna 16 mission, which returned the first robotic core sample of lunar soil in 1970.
+The Moon's north polar crater Peary contains sunlit ridges near the pole alongside deep pockets cold enough to trap ancient volatiles.
+Sinus Iridum, the Bay of Rainbows, forms a crescent-shaped amphitheater along the northwestern edge of Mare Imbrium, framed by the Jura Mountains.
+Astronomers use the lunar geological timescale—Pre-Nectarian, Nectarian, Imbrian, Eratosthenian, and Copernican—to date major surface chapters.
+The Moon's gravity pulls hardest on the side of Earth nearest it, raising one tidal bulge facing the Moon and another on the opposite side through differential gravity.
+Because Earth spins faster than the Moon orbits, friction drags the tidal bulge slightly ahead of the Earth-Moon line.
+That forward tidal bulge pulls the Moon ahead in its orbit, steadily adding energy and pushing the Moon outward by about 3.8 centimeters each year.
+As the Moon drifts outward, tidal friction slowly brakes Earth's rotation, lengthening an Earth day by roughly 1.7 to 2.3 milliseconds per century.
+About 620 million years ago, fossil coral growth bands show an Earth day lasted roughly 21.9 hours and a year contained around 400 days.
+When the Sun, Earth, and Moon align at full or new moon, their combined pull produces unusually high and low spring tides.
+During first and third quarter moons, solar and lunar gravity act at right angles, creating gentler neap tides.
+When perigee coincides with new or full moon, coastal regions experience stronger perigean spring tides, sometimes called king tides.
+Solid rock on Earth also rises and falls by up to 30 centimeters twice a day in subtle Earth tides driven by lunar gravity.
+Even Earth's atmosphere experiences tiny lunar barometric tides as the Moon's gravity tugs on the air column.
+Many scientists think the Moon helps stabilize Earth's 23.4-degree axial tilt, preventing wild climate swings over millions of years.
+Without a large Moon, Earth's axial wobble might vary by tens of degrees over geologic time, reshaping ice ages and seasonal extremes.
+During the Moon's early youth, when it orbited perhaps ten times closer than today, colossal tides swept across Earth's primordial continents every few hours.
+A lunar perigee occurs roughly once every 27.5 days, so high tidal ranges vary noticeably from month to month.
+In the Bay of Fundy, local basin resonance amplifies lunar tides to vertical ranges exceeding 16 meters between low and high water.
+Coral reefs, intertidal crabs, and California grunion fish synchronize spawning cycles directly to spring tides at full and new moon.
+Even in the deep ocean far from shore, lunar tidal currents stir cold bottom water over underwater ridges, driving global ocean mixing.
+Earth's liquid outer core and mantle respond slightly differently to lunar tidal torques, providing clues to our planet's deep interior viscosity.
+In the far distant future, billions of years from now, tidal braking could slow Earth until one side always faces the Moon—though the Sun's evolution will intervene first.
+Some desert scorpions and nocturnal insects reduce foraging under bright full moons to avoid visually hunting owls and bats.
+Coral mass-spawning events on the Great Barrier Reef reliably occur a few nights after a late-spring full moon.
+Before electric lighting, full moons shaped rural travel, nocturnal hunting, and harvest schedules across nearly every human society.
+Because Earth is roughly 81 times more massive than the Moon, Earth's tidal pull on the Moon originally slowed lunar spin to synchronization in just tens of millions of years.
+Tidal flexing inside the Moon still generates subtle shape changes of roughly 10 centimeters as it travels between perigee and apogee.
+The Moon's steady gravitational presence makes the Earth-Moon system behave almost like a stabilizing cosmic gyroscope in the inner solar system.
+In January 1959, the Soviet Luna 1 spacecraft became the first human-made probe to escape Earth's gravity and fly past the Moon.
+Luna 2 became the first spacecraft to strike the Moon's surface on 14 September 1959, landing near Mare Imbrium.
+In October 1959, Luna 3 photographed the far side of the Moon for the first time in history, revealing a surprisingly cratered hemisphere.
+In February 1966, Luna 9 achieved the first soft landing on the Moon and transmitted panoramic surface photos proving the ground could support a lander.
+Two months later, Luna 10 became the first spacecraft to enter orbit around the Moon, beaming back gamma-ray measurements of lunar rock.
+NASA's Ranger 7 transmitted over 4,300 close-up images before impacting Mare Cognitum in July 1964, ending years of imaging failures.
+Surveyor 1 soft-landed in Oceanus Procellarum in June 1966, confirming the bearing strength of lunar regolith ahead of crewed Apollo missions.
+Surveyor 3, visited later by the Apollo 12 astronauts in 1969, had a camera and scoop brought back to Earth after spending two and a half years on the Moon.
+Five NASA Lunar Orbiter probes in 1966–1967 mapped 99 percent of the lunar surface to select safe, flat Apollo landing sites.
+In September 1968, the Soviet Zond 5 capsule carried tortoises, worms, and seeds around the Moon and returned them safely to Earth.
+In December 1968, Apollo 8 astronauts Frank Borman, Jim Lovell, and William Anders became the first humans to orbit the Moon and witness Earthrise.
+On 20 July 1969, Neil Armstrong and Buzz Aldrin landed Apollo 11's Eagle module on Mare Tranquillitatis while Michael Collins orbited above.
+Apollo 12 landed just 163 meters from the uncrewed Surveyor 3 probe in November 1969, proving pinpoint lunar landing navigation.
+Apollo 13's crew survived a ruptured oxygen tank in April 1970 by looping around the Moon and using the Lunar Module as an emergency lifeboat.
+In September 1970, Luna 16 became the first robotic mission to drill into the Moon and return 101 grams of lunar soil to Earth.
+In November 1970, Lunokhod 1 rolled off Luna 17 onto Mare Imbrium, becoming the first remote-controlled rover on another celestial body.
+Lunokhod 1 operated for over ten months, traveling 10.5 kilometers and returning more than 20,000 television images across eleven lunar days.
+In February 1971, Apollo 14 commander Alan Shepard famously hit two golf balls across Fra Mauro with an improvised six-iron club.
+Apollo 15 in July 1971 brought the first electric Lunar Roving Vehicle, letting astronauts explore Hadley Rille and the foothills of the Apennines.
+Apollo 16 in April 1972 explored the Descartes highlands, demonstrating that bright highland plains were sculpted by ancient impacts rather than volcanoes.
+Apollo 17 in December 1972 included geologist Harrison Schmitt, the first scientist on the Moon, and brought back a record 110.5 kilograms of lunar rock.
+Across six crewed landings, twelve Apollo astronauts walked on the Moon and returned 382 kilograms of lunar rocks and core samples.
+Lunokhod 2 in 1973 drove 39 kilometers across Le Monnier crater—a record distance for an off-world rover until Opportunity surpassed it on Mars decades later.
+In August 1976, Luna 24 drilled two meters deep in Mare Crisium and brought back 170 grams of regolith containing microscopic traces of water.
+In 1994, the Clementine orbiter used multispectral imaging and radar to hint at water ice inside permanently shadowed south polar craters.
+NASA's Lunar Prospector detected rich hydrogen concentrations near both lunar poles in 1998, strongly supporting polar ice deposits.
+Europe's SMART-1 orbiter spiraled out to the Moon in 2003–2006 using a solar-electric ion thruster before deliberately impacting Lacus Excellentiae.
+Japan's Kaguya (SELENE) orbiter captured the first high-definition television footage of Earth rising and setting over the lunar horizon in 2007.
+India's Chandrayaan-1 spacecraft carried the Moon Mineralogy Mapper, which directly confirmed hydroxyl and water molecules across lunar soil in 2009.
+Launched in 2009, NASA's Lunar Reconnaissance Orbiter has imaged Apollo landing sites in sharp detail, showing rover tracks and descent stages.
+In 2011, NASA's twin GRAIL orbiters mapped lunar gravity fluctuations with unprecedented precision by measuring tiny distance shifts between the two spacecraft.
+In 2013, China's Chang'e 3 landed the Yutu rover on Mare Imbrium, marking the first soft landing on the Moon in 37 years.
+NASA's LADEE orbiter studied the Moon's tenuous exosphere and high-altitude dust environment in 2013–2014.
+In January 2019, China's Chang'e 4 made history with the first soft landing on the far side of the Moon inside Von Kármán crater.
+Chang'e 4 deployed the Yutu-2 rover and relied on the Queqiao relay satellite hovering near the Earth-Moon L2 point to communicate past the lunar bulk.
+A small biological experiment aboard Chang'e 4 briefly sprouted a cotton seed on the far side of the Moon inside a sealed miniature biosphere.
+In December 2020, China's Chang'e 5 returned 1.73 kilograms of young volcanic basalt from Mons Rümker, dating lava flows to roughly 2 billion years ago.
+In August 2023, India's Chandrayaan-3 became the first mission to soft-land near the lunar south pole, deploying the Pragyan rover.
+South Korea's Danuri orbiter carries NASA's ultra-sensitive ShadowCam to peer inside permanently shadowed polar craters lit only by faint starlight and bounced terrain glow.
+In January 2024, Japan's SLIM lander achieved a precision touchdown within about 55 meters of its target near Shioli crater despite losing one engine nozzle.
+In February 2024, Intuitive Machines' Odysseus became the first commercial lander to touch down softly on the Moon, near Malapert A.
+In June 2024, China's Chang'e 6 returned the first-ever rock and soil samples from the Moon's far side, collected inside the Apollo basin.
+NASA's uncrewed Artemis I mission sent the Orion capsule around the Moon in late 2022, testing deep-space navigation and heat-shield reentry.
+NASA's CAPSTONE CubeSat has tested a fuel-efficient near-rectilinear halo orbit around the Moon planned for the future Lunar Gateway station.
+The ashes of planetary geologist Eugene Shoemaker were carried to the Moon aboard Lunar Prospector in 1998, making him the only person buried there.
+Astronauts on Apollo 15 left a small aluminum sculpture called Fallen Astronaut beside a plaque honoring fourteen deceased Soviet and American space explorers.
+Radio signals between Earth and astronauts on the Moon experience a round-trip delay of roughly 2.6 seconds, noticeable in Apollo mission audio recordings.
+Astronauts could never walk on the lunar far side directly without a relay satellite because the Moon itself blocks direct radio line-of-sight to Earth.
+Five corner-cube laser retroreflector arrays—three left by Apollo crews and two on Soviet Lunokhod rovers—still bounce Earth-based laser pulses back today.
+Lunar laser ranging measures the distance to the Moon down to millimeter precision, testing Einstein's general relativity and gravitational constancy.
+All six Apollo Lunar Module ascent stages eventually crashed back onto the Moon after mission completion, generating artificial moonquakes to probe interior layers.
+Because solar panels work continuously on sunlit polar peaks, future lunar bases favor high crater rims near the south pole.
+In 1972, Apollo 16 placed an ultraviolet camera on the Moon, turning the lunar surface into humanity's first astronomical observatory beyond Earth.
+No human has walked on the Moon since Eugene Cernan climbed back into the Apollo 17 lander on 14 December 1972.
+According to the giant-impact hypothesis, the Moon formed roughly 4.5 billion years ago when a Mars-sized protoplanet named Theia struck early Earth.
+Debris thrown into orbit around Earth after the Theia collision coalesced into a molten Moon within just a few years to centuries.
+Early on, the newborn Moon was covered by a global magma ocean hundreds of kilometers deep that cooled slowly into crust and mantle layers.
+Oxygen isotope ratios in lunar rocks closely match Earth's mantle, supporting a shared origin from the giant impact.
+Lunar rocks contain far fewer volatile elements like water, sodium, and zinc than Earth rocks, consistent with intense heating during the Moon's violent birth.
+Zircon crystals preserved in Apollo 14 samples show the Moon's crust had already started solidifying more than 4.46 billion years ago.
+Between 4.1 and 3.8 billion years ago, a spike in asteroid impacts called the Late Heavy Bombardment may have carved the Moon's giant ringed basins.
+The Moon's center of mass sits about two kilometers closer to Earth than its geometric center, giving its far-side crust extra thickness.
+Apollo seismic experiments and laser ranging proved that the Moon rotates slightly unevenly around an interior partially molten boundary layer.
+Lunar rocks brought to Earth showed no trace of fossilized life, organic cells, or ancient biosphere chemistry.
+Because the Moon has no drifting tectonic plates, its surface preserves a four-billion-year archive of early solar-system collisions largely erased on Earth.
+Astronomers occasionally spot brief flashes of light on the night side of the Moon caused by meteoroids striking the surface at tens of kilometers per second.
+Lunar meteorites blasted off the Moon by large asteroid impacts sometimes land in Antarctica or hot deserts, giving scientists samples from unvisited regions.
+Before 1970, lunar sample dating relied on relative crater counts, until radiometric potassium-argon and uranium-lead clocks anchored the timeline.
+Scientists estimate that the impact forming the Imbrium basin threw rocky ejecta across most of the near side, creating grooved radial terrain called Imbrium sculpture.
+Tiny glass microtektites and melt droplets in lunar soil let researchers trace ancient solar-flare activity going back billions of years.
+Some researchers propose that Earth briefly had two moons after the giant impact before a slow, gentle merger thickened the Moon's far side.
+The Moon's average density matches Earth's silicate mantle almost closely, another clue that lunar material came largely from Earth's outer layers.
+Tidal heating in the Moon's youth may have kept parts of its deep interior warm longer than a small body of its size would otherwise allow.
+Earth's rotation was originally much faster—perhaps five to six hours per day—before lunar tidal interactions began slowing our planet down.
+When the Moon rises near the horizon, the Ponzo and Ebbinghaus optical illusions make it look dramatically larger than when it shines high overhead.
+Camera photographs prove the horizon Moon and overhead Moon have almost identical angular widths—about 0.52 degrees, roughly the width of a pinky fingernail at arm's length.
+A low-hanging Moon glows amber or orange because Earth's atmosphere scatters short blue wavelengths away across the long slant path through air.
+The traditional name "blue moon" originally meant the third of four full moons in a single astronomical season, and later came to mean the second full moon in a calendar month.
+Because February has only 28 or 29 days—shorter than a 29.53-day synodic month—some years skip a February full moon altogether, creating a "black moon".
+A "supermoon" occurs when a full moon falls near perigee, making it appear up to 14 percent wider and roughly 30 percent brighter than a micromoon at apogee.
+The harvest moon is the full moon closest to the autumn equinox, when the ecliptic's shallow evening angle lets the Moon rise near sunset for several nights in a row.
+During waning and waxing crescent phases, an imaginary line connecting the two horns of the Moon points roughly toward the setting or rising Sun.
+The familiar "Man in the Moon" or "Moon Rabbit" pareidolia comes from viewing the contrast between dark basaltic maria and bright highlands.
+Because the Moon's equator lies upright relative to viewers near Earth's equator, observers near the tropics see the lunar crescent tilt like a boat or smile.
+Observers in the Southern Hemisphere see Tycho's bright rays near the top of the disk and the familiar near-side maria upside down compared to northern skies.
+The English word "month" and the Latin word "mensis" both trace back to ancient Indo-European roots tied to measuring time by the Moon.
+In 1609, Galileo Galilei turned one of the earliest telescopes toward the Moon and sketched craters and mountains, disproving the belief that celestial spheres were perfectly smooth.
+In 1651, Giovanni Battista Riccioli published a lunar map establishing the Latin naming system for seas and naming craters after astronomers and scholars.
+Even through modest 10×50 binoculars, dozens of lunar craters, mountain ridges, and dark lava seas come into crisp relief along the shadow terminator.
+The Moon is best observed near quarter or crescent phases rather than at full moon, because low sunlight along the terminator casts long shadows that reveal crater depth.
+Ancient Babylonian astronomers tracked the 18-year Saros cycle on clay tablets centuries before telescopes existed, predicting when lunar eclipses would return.
+Islamic, Hebrew, and traditional Chinese calendars rely directly on lunar phases, tracking months from crescent sighting or astronomical new moon.
+Before the Apollo missions, optical "lunar transient phenomena"—brief flashes or mists reported by telescope observers—spurred debates about residual outgassing.
+A faint dusty glow glimpsed by Surveyor landers along the lunar horizon right after sunset turned out to be sunlight scattered by electrostatically lifted moon dust.
+The word "lunatic" stems from the Latin luna, reflecting old folk beliefs that full moons altered human mood and sleep—a link modern clinical studies largely fail to confirm.
+In 1835, the New York Sun printed the famous "Great Moon Hoax," fabricating telescope discoveries of winged bat-creatures and sapphire temples on the Moon.
+Long before spacecraft flew overhead, 17th-century thinkers imagined dark lunar maria were actual oceans inhabited by lunar sailors.
+In the 19th century, astronomer William Pickering speculated that dark patches shifting inside craters like Eratosthenes might be swarms of lunar insects or vegetation.
+During the Apollo 11 mission in 1969, some newspaper rumors claimed Apollo astronauts had encountered glowing alien craft—an urban legend unsupported by mission logs or telemetry.
+In 1970, Soviet writers Mikhail Vasin and Alexander Shcherbakov published a speculative hypothesis proposing the Moon might be an artificially hollowed-out spacecraft—an idea thoroughly refuted by seismic and gravity data showing a solid mantle and core.
+Another fringe myth claimed the Moon rings like a hollow bell during impacts; in reality, Apollo seismographs rang long simply because dry, fractured rock scatters vibrations without water damping.
+In the 19th century, some writers imagined the far side of the Moon held a hidden atmosphere and lush valleys, until Luna 3 revealed barren, crater-scarred highlands in 1959.
+Ancient Greek philosopher Anaxagoras was exiled in part for teaching that the Moon was a rocky body reflecting sunlight rather than a divine glowing deity.
+Folklore in many cultures linked lunar eclipses to a sky dragon or beast devouring the Moon, prompting villagers to bang drums and pots until its light returned.
+Before 1969, a few commentators worried spacecraft might sink endlessly into deep, loose lunar dust—a fear disproved when Surveyor and Luna probes rested firmly on compacted regolith.
+The Moon's subtle wobble, called physical libration, amounts to only a few hundredths of a degree and reveals how its interior mass is distributed.
+Tiny glass spheres in Apollo 17's "orange soil" at Shorty crater formed roughly 3.6 billion years ago in a titanium-rich volcanic fire fountain.
+Lunar pit craters—steep circular collapses dozens of meters wide—were discovered in high-resolution orbital images and may open into sheltered underground caverns.
+Because the Moon has almost no magnetic shielding, astronauts on long lunar stays face solar particle storms that can arrive with under an hour's warning.
+The Moon's gravitational pull raises measurable tiny tides even in large terrestrial lakes such as Lake Superior, though only a few centimeters high.
+In 1967, Surveyor 6 performed the first rocket liftoff from the Moon, hopping 2.4 meters sideways across Sinus Medii to test surface restart capability.
+During Apollo 14, astronauts recorded the first color television images from the Moon's surface using a Westinghouse camera mounted on the rover-like Modularized Equipment Transporter.
+By comparing Apollo lunar glass samples with meteorites, scientists confirmed that Earth and the Moon experienced a shared spike of large asteroid impacts roughly 3.9 billion years ago.
+Traditional North American almanac full-moon names—such as Wolf Moon, Pink Moon, and Strawberry Moon—reflect seasonal weather, wildlife, and agricultural cycles.
+Ancient Polynesian navigators used the Moon's nightly arc, rising azimuth, and phase timing alongside star compasses to gauge latitude and ocean swell rhythm.

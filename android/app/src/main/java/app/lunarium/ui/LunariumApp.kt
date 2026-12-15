@@ -45,7 +45,7 @@ private const val KEY_LANG = "lang"
 enum class LunariumTab { MOON, CALENDAR, MY_MOON, MOON_WORLD }
 
 data class UpdateUiState(
-    val version: String = "1.0.2",
+    val version: String = "1.0.3",
     val autoCheck: Boolean = false,
     val status: String = "",
     val latestVersion: String = "",

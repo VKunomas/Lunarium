@@ -1,12 +1,20 @@
 package app.lunarium.ui.sky
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.withTransform
+import kotlin.math.PI
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 private class DeepStar(
@@ -19,17 +27,27 @@ private class DeepStar(
     val speed: Float,
 )
 
-private class NebulaWisp(
-    val xFrac: Float,
-    val yFrac: Float,
-    val radiusFrac: Float,
-    val colors: List<Color>,
+private class GalacticStar(
+    val uAlong: Float,
+    val vPerp: Float,
+    val rDp: Float,
+    val alpha: Float,
+    val color: Color,
+)
+
+private class VeilPatch(
+    val uOffset: Float,
+    val vOffset: Float,
+    val rxFrac: Float,
+    val ryFrac: Float,
+    val color: Color,
 )
 
 object StarDustField {
     private const val FAR_TILE_DP = 460f
     private const val MID_TILE_DP = 360f
-    private const val DUST_TILE_DP = 440f
+    private const val MILKY_WAY_ANGLE_DEG = -34f
+    private const val MILKY_WAY_PARALLAX_DP = 16f
 
     private val FAR_PALETTE = arrayOf(
         Color(0xFFF4F6FF),
@@ -39,24 +57,42 @@ object StarDustField {
 
     private val MID_PALETTE = arrayOf(
         Color(0xFFFFFFFF),
-        Color(0xFFD5E0FF),
-        Color(0xFFEEE2C8),
+        Color(0xFFC9DBFF),
+        Color(0xFFF4E4C6),
+        Color(0xFFE3DCFF),
     )
 
-    private val DUST_PALETTE = arrayOf(
-        Color(0xFFD6E0FF),
-        Color(0xFFB9C8F2),
-        Color(0xFFE7DAF5),
+    private val GALACTIC_PALETTE = arrayOf(
+        Color(0xFFBBD0FF),
+        Color(0xFFEEF3FF),
+        Color(0xFFF7E6C4),
+        Color(0xFFD6E2FF),
     )
 
-    private val FAR_STARS: Array<DeepStar> = buildStars(seed = 1097, count = 48, tileDp = FAR_TILE_DP, minR = 0.45f, maxR = 0.95f, minA = 0.18f, maxA = 0.52f, palette = FAR_PALETTE)
-    private val MID_STARS: Array<DeepStar> = buildStars(seed = 2473, count = 28, tileDp = MID_TILE_DP, minR = 0.65f, maxR = 1.25f, minA = 0.24f, maxA = 0.62f, palette = MID_PALETTE)
-    private val DUST_SPECKS: Array<DeepStar> = buildMilkyWayDust(seed = 4099, count = 72, tileDp = DUST_TILE_DP)
+    private val FAR_STARS: Array<DeepStar> = buildStars(
+        seed = 1097, count = 56, tileDp = FAR_TILE_DP,
+        minR = 0.42f, maxR = 0.92f, minA = 0.16f, maxA = 0.50f, palette = FAR_PALETTE,
+    )
+    private val MID_STARS: Array<DeepStar> = buildStars(
+        seed = 2473, count = 36, tileDp = MID_TILE_DP,
+        minR = 0.65f, maxR = 1.25f, minA = 0.24f, maxA = 0.64f, palette = MID_PALETTE,
+    )
+    private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 240)
 
-    private val NEBULA_WISPS: Array<NebulaWisp> = arrayOf(
-        NebulaWisp(0.22f, 0.24f, 0.44f, listOf(Color(0xFF4F66B2).copy(alpha = 0.055f), Color.Transparent)),
-        NebulaWisp(0.52f, 0.48f, 0.50f, listOf(Color(0xFF9FB4E8).copy(alpha = 0.048f), Color.Transparent)),
-        NebulaWisp(0.80f, 0.72f, 0.46f, listOf(Color(0xFF7B67B0).copy(alpha = 0.062f), Color.Transparent)),
+    private val GALACTIC_CLOUDS = arrayOf(
+        VeilPatch(-0.46f, -0.02f, 0.34f, 0.13f, Color(0xFF6B8AD8).copy(alpha = 0.052f)),
+        VeilPatch(-0.16f, 0.015f, 0.30f, 0.12f, Color(0xFFEBD7B8).copy(alpha = 0.048f)),
+        VeilPatch(0.08f, -0.01f, 0.36f, 0.14f, Color(0xFF93AFE8).copy(alpha = 0.062f)),
+        VeilPatch(0.32f, 0.02f, 0.28f, 0.11f, Color(0xFFF2DEC0).copy(alpha = 0.054f)),
+        VeilPatch(0.56f, -0.015f, 0.32f, 0.12f, Color(0xFF6D89D4).copy(alpha = 0.050f)),
+    )
+
+    private val DUST_RIFTS = arrayOf(
+        VeilPatch(-0.42f, 0.008f, 0.25f, 0.055f, Color(0xFF040710).copy(alpha = 0.30f)),
+        VeilPatch(-0.15f, -0.010f, 0.28f, 0.058f, Color(0xFF040710).copy(alpha = 0.35f)),
+        VeilPatch(0.11f, 0.012f, 0.24f, 0.052f, Color(0xFF040710).copy(alpha = 0.32f)),
+        VeilPatch(0.35f, -0.006f, 0.26f, 0.050f, Color(0xFF040710).copy(alpha = 0.28f)),
+        VeilPatch(0.58f, 0.010f, 0.22f, 0.048f, Color(0xFF040710).copy(alpha = 0.27f)),
     )
 
     fun DrawScope.drawDeepStarField(
@@ -65,24 +101,65 @@ object StarDustField {
         timeSec: Float,
         reducedMotion: Boolean,
     ) {
-        drawNebulaAndDust(tabProgress, density)
-        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 6f, tabProgress, density, timeSec, reducedMotion, shimmer = true)
-        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 11f, tabProgress, density, timeSec, reducedMotion, shimmer = false)
+        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 8f, tabProgress, density, timeSec, reducedMotion, shimmer = true)
+        drawMilkyWayBand(tabProgress, density)
+        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmer = false)
     }
 
-    private fun DrawScope.drawNebulaAndDust(tabProgress: Float, density: Float) {
-        val maxDim = max(size.width, size.height)
-        val wispShift = -tabProgress * 9f * density
-        for (wisp in NEBULA_WISPS) {
-            val center = Offset(size.width * wisp.xFrac + wispShift, size.height * wisp.yFrac)
-            val radius = maxDim * wisp.radiusFrac
+    private fun DrawScope.drawMilkyWayBand(tabProgress: Float, density: Float) {
+        val diag = hypot(size.width, size.height)
+        val minDim = min(size.width, size.height)
+        val bandHalfLen = diag * 0.72f + 120f * density
+        val veilHalfW = minDim * 0.38f
+        val riverHalfW = minDim * 0.24f
+        val shift = -tabProgress * MILKY_WAY_PARALLAX_DP * density
+
+        withTransform({
+            translate(size.width * 0.5f + shift, size.height * 0.5f)
+            rotate(MILKY_WAY_ANGLE_DEG, pivot = Offset.Zero)
+        }) {
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.26f to Color(0xFF4C68B4).copy(alpha = 0.022f),
+                    0.50f to Color(0xFF7B98E2).copy(alpha = 0.050f),
+                    0.74f to Color(0xFF4C68B4).copy(alpha = 0.022f),
+                    1f to Color.Transparent,
+                    startY = -veilHalfW,
+                    endY = veilHalfW,
+                ),
+                topLeft = Offset(-bandHalfLen, -veilHalfW),
+                size = Size(bandHalfLen * 2f, veilHalfW * 2f),
+            )
+            for (cloud in GALACTIC_CLOUDS) {
+                drawEllipticalPatch(cloud, bandHalfLen, minDim)
+            }
+            for (rift in DUST_RIFTS) {
+                drawEllipticalPatch(rift, bandHalfLen, minDim)
+            }
+            for (star in GALACTIC_STARS) {
+                val x = star.uAlong * bandHalfLen
+                val y = star.vPerp * riverHalfW
+                drawCircle(star.color.copy(alpha = star.alpha), star.rDp * density, Offset(x, y))
+            }
+        }
+    }
+
+    private fun DrawScope.drawEllipticalPatch(patch: VeilPatch, bandHalfLen: Float, minDim: Float) {
+        val cx = patch.uOffset * bandHalfLen
+        val cy = patch.vOffset * minDim
+        val rx = patch.rxFrac * bandHalfLen
+        val ry = max(1f, patch.ryFrac * minDim)
+        withTransform({
+            translate(cx, cy)
+            scale(scaleX = rx / ry, scaleY = 1f, pivot = Offset.Zero)
+        }) {
             drawCircle(
-                brush = Brush.radialGradient(colors = wisp.colors, center = center, radius = radius),
-                radius = radius,
-                center = center,
+                brush = Brush.radialGradient(listOf(patch.color, Color.Transparent), Offset.Zero, ry),
+                radius = ry,
+                center = Offset.Zero,
             )
         }
-        drawTiledStars(DUST_SPECKS, DUST_TILE_DP, parallaxDp = 9f, tabProgress, density, 0f, reducedMotion = true, shimmer = false)
     }
 
     private fun DrawScope.drawTiledStars(
@@ -145,21 +222,18 @@ object StarDustField {
         }
     }
 
-    private fun buildMilkyWayDust(seed: Int, count: Int, tileDp: Float): Array<DeepStar> {
+    private fun buildGalacticRiver(seed: Int, count: Int): Array<GalacticStar> {
         val rng = Random(seed)
         return Array(count) { idx ->
-            val along = rng.nextFloat()
-            val bandSpread = (rng.nextFloat() + rng.nextFloat() - 1f) * 0.26f
-            val u = ((along + bandSpread * 0.45f) % 1f + 1f) % 1f
-            val v = ((along - bandSpread * 0.55f) % 1f + 1f) % 1f
-            DeepStar(
-                xDp = u * tileDp,
-                yDp = v * tileDp,
-                rDp = 0.30f + rng.nextFloat() * 0.35f,
-                baseAlpha = 0.10f + rng.nextFloat() * 0.22f,
-                color = DUST_PALETTE[idx % DUST_PALETTE.size],
-                phase = 0f,
-                speed = 0f,
+            val u1 = rng.nextFloat().coerceAtLeast(1e-4f)
+            val u2 = rng.nextFloat()
+            val gauss = sqrt(-2f * ln(u1)) * cos(2f * PI.toFloat() * u2)
+            GalacticStar(
+                uAlong = rng.nextFloat() * 2f - 1f,
+                vPerp = (gauss * 0.42f).coerceIn(-1.25f, 1.25f),
+                rDp = 0.35f + rng.nextFloat() * 0.70f,
+                alpha = 0.16f + rng.nextFloat() * 0.52f,
+                color = GALACTIC_PALETTE[(idx + rng.nextInt(GALACTIC_PALETTE.size)) % GALACTIC_PALETTE.size],
             )
         }
     }
