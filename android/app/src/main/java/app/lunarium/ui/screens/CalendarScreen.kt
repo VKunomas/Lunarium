@@ -1,7 +1,11 @@
 package app.lunarium.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -176,20 +180,36 @@ private fun CalendarDayHero(cell: CalendarDayCell, strings: LunariumStrings, onP
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            MoonDiskCanvas(
-                phase = cell.moonInfo.phase,
-                illum = cell.moonInfo.illum,
-                diskSize = 96.dp,
-                accessibilityLabel = strings.phases[cell.moonInfo.nameIndex],
-                interactive = false,
-                animateIdle = false,
-            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) },
+            ) {
+                MoonDiskCanvas(
+                    phase = cell.moonInfo.phase,
+                    illum = cell.moonInfo.illum,
+                    diskSize = 96.dp,
+                    accessibilityLabel = strings.phases[cell.moonInfo.nameIndex],
+                    interactive = false,
+                    animateIdle = false,
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(formatShortDate(cell.noonMillis, strings.lang).uppercase(), color = LunariumColors.AccentBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.8.sp)
                 Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("${formatPercent(cell.moonInfo.illum)} · ${formatAgeDays(cell.moonInfo.age, strings)}", color = LunariumColors.Muted, fontSize = 12.sp)
-                cell.quarter?.let { q ->
-                    Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.CenterStart) {
+                    AnimatedContent(
+                        targetState = cell.quarter,
+                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                        label = "heroQuarterLabel",
+                    ) { q ->
+                        if (q != null) {
+                            Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        } else {
+                            Spacer(Modifier.height(16.dp))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(2.dp))
                 OutlinedButton(

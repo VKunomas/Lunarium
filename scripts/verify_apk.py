@@ -19,6 +19,8 @@ ALLOWED_PERMISSIONS = {
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.FOREGROUND_SERVICE",
+    # Direct-distribution APK self-update via FileProvider + SHA-256 verification (D-08; Play flavor strips in K-11).
+    "android.permission.REQUEST_INSTALL_PACKAGES",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.
     "app.lunarium.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
@@ -133,7 +135,13 @@ def self_test() -> int:
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.FOREGROUND_SERVICE",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
         }.issubset(ALLOWED_PERMISSIONS)
+
+        install_apk = d / "self_update.apk"
+        _write_synthetic(install_apk, manifest="android.permission.REQUEST_INSTALL_PACKAGES".encode("utf-16le"))
+        install_errs = verify_apk(install_apk, use_tools=False)
+        assert not install_errs, f"Expected REQUEST_INSTALL_PACKAGES APK to pass, got: {install_errs}"
 
         bad_dex = d / "missing_dex.apk"
         _write_synthetic(bad_dex, omit="classes.dex")

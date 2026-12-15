@@ -1,4 +1,4 @@
-<!-- ideas-index: -->
+<!-- ideas-index: K-08:2, K-09:1, K-10:1 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -32,13 +32,14 @@
 ## Phase 2 — Homescreen Widgets & Offline Notification Hub
 - `✓` **K-04** — [Glance homescreen widgets: Today's Phase, Week Ahead & Full Moon Countdown](tasks/K-04-glance-homescreen-widgets.md)
 - `✓` **K-05** — [Offline `AlarmManager` notification hub (Full/New Moon) & opt-in update check (Variant B)](tasks/K-05-offline-notifications-and-optin-updates.md)
+- `✓` **K-05b** — [Seamless in-app APK self-update (direct download, SHA-256 verification & native Android installer)](tasks/K-05b-in-app-seamless-update.md)
 
 ## Phase 3 — Astronomy+, Visuals & Night Stargazing
 - `■` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
 - `■` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
-- `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md)
+- `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 2]`
 
 ## Phase 4 — "Moon World", "My Moon" & Release Polish
-- `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md)
-- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md)
+- `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 1]`
+- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 1]`
 - `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)

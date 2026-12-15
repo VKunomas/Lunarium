@@ -157,6 +157,24 @@ object LunarCalendarMath {
         }
     }
 
+    fun mapFormattedCursor(rawText: String, rawCursor: Int, formattedText: String): Int {
+        val clamped = rawCursor.coerceIn(0, rawText.length)
+        if (clamped == rawText.length) return formattedText.length
+        var digitsBefore = 0
+        for (i in 0 until clamped) {
+            if (rawText[i].isDigit()) digitsBefore++
+        }
+        if (digitsBefore == 0) return 0
+        var seen = 0
+        for (i in formattedText.indices) {
+            if (formattedText[i].isDigit()) {
+                seen++
+                if (seen == digitsBefore) return i + 1
+            }
+        }
+        return formattedText.length
+    }
+
     private fun newGregorianCalendar(timeZone: TimeZone): GregorianCalendar =
         GregorianCalendar(timeZone).apply {
             clear()

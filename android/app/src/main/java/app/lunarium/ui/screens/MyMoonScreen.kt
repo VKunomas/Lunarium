@@ -40,10 +40,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.BirthDateEvaluation
@@ -77,16 +79,16 @@ fun MyMoonScreen(
         val savedNoon = savedYmd?.let { LunarCalendarMath.parseAndValidateBirthDate(it, isRussianFormat = false) }
         mutableStateOf(savedNoon?.let { LunarCalendarMath.evaluateBirthDate(it) })
     }
-    var inputText by remember {
-        mutableStateOf(
-            evaluation?.let { formatBirthInputDate(it.year, it.month1Based, it.day, strings.lang) } ?: "",
-        )
+    var inputField by remember {
+        val initial = evaluation?.let { formatBirthInputDate(it.year, it.month1Based, it.day, strings.lang) } ?: ""
+        mutableStateOf(TextFieldValue(text = initial, selection = TextRange(initial.length)))
     }
     var showError by remember { mutableStateOf(false) }
 
     LaunchedEffect(strings.lang) {
         evaluation?.let { eval ->
-            inputText = formatBirthInputDate(eval.year, eval.month1Based, eval.day, strings.lang)
+            val updated = formatBirthInputDate(eval.year, eval.month1Based, eval.day, strings.lang)
+            inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
             showError = false
         }
     }
@@ -101,7 +103,8 @@ fun MyMoonScreen(
         evaluation = result
         showError = false
         prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
-        inputText = formatBirthInputDate(result.year, result.month1Based, result.day, strings.lang)
+        val updated = formatBirthInputDate(result.year, result.month1Based, result.day, strings.lang)
+        inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
         focusManager.clearFocus()
     }
 
@@ -116,7 +119,8 @@ fun MyMoonScreen(
             evaluation = result
             showError = false
             prefs.edit().putString(KEY_BIRTH_YMD, result.ymdStorage).apply()
-            inputText = formatBirthInputDate(y, m0 + 1, d, strings.lang)
+            val updated = formatBirthInputDate(y, m0 + 1, d, strings.lang)
+            inputField = TextFieldValue(text = updated, selection = TextRange(updated.length), composition = null)
         }, initY, initM0, initD)
 
         val minCal = Calendar.getInstance().apply { set(1900, Calendar.JANUARY, 1, 0, 0, 0) }
@@ -143,16 +147,30 @@ fun MyMoonScreen(
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    value = inputText,
+                    value = inputField,
                     onValueChange = { next ->
-                        inputText = if (isRu) LunarCalendarMath.formatAutoHyphenRuInput(next, inputText) else next.take(10)
+                        val formatted = if (isRu) {
+                            LunarCalendarMath.formatAutoHyphenRuInput(next.text, inputField.text)
+                        } else {
+                            next.text.take(10)
+                        }
+                        inputField = if (formatted == next.text) {
+                            next
+                        } else {
+                            val cursor = if (isRu) {
+                                LunarCalendarMath.mapFormattedCursor(next.text, next.selection.end, formatted)
+                            } else {
+                                next.selection.end.coerceIn(0, formatted.length)
+                            }
+                            TextFieldValue(text = formatted, selection = TextRange(cursor), composition = null)
+                        }
                         showError = false
                     },
                     placeholder = { Text(strings.birthdayPlaceholder, color = LunariumColors.Muted, fontSize = 14.sp) },
                     singleLine = true,
                     isError = showError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submitInput(inputText) }),
+                    keyboardActions = KeyboardActions(onDone = { submitInput(inputField.text) }),
                     trailingIcon = {
                         IconButton(onClick = ::openPicker) {
                             Icon(LunariumIcons.CalendarTab, contentDescription = strings.pickDateCd, tint = LunariumColors.Muted, modifier = Modifier.size(20.dp))
@@ -171,7 +189,7 @@ fun MyMoonScreen(
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedButton(
-                    onClick = { submitInput(inputText) },
+                    onClick = { submitInput(inputField.text) },
                     shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.AccentGold.copy(alpha = 0.16f), contentColor = LunariumColors.AccentGold),

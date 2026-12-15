@@ -259,7 +259,7 @@ private fun PhaseAndStatsBlock(info: MoonInfo, shownMillis: Long, strings: Lunar
         Spacer(Modifier.height(8.dp))
         Box(
             modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(LunariumColors.CountdownBg)
-                .border(1.dp, LunariumColors.ScrubGold.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                .border(1.dp, LunariumColors.CountdownBorder, RoundedCornerShape(12.dp))
                 .clickable(role = Role.Button, onClick = onOpenShowcase).padding(horizontal = 14.dp, vertical = 8.dp),
         ) { Text("${formatCountdown(shownMillis, info.nextFullMillis, strings)} ›", color = LunariumColors.CountdownText, fontSize = 13.sp, fontWeight = FontWeight.Medium) }
     }

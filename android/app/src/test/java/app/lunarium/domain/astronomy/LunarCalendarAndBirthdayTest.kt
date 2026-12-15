@@ -83,4 +83,24 @@ class LunarCalendarAndBirthdayTest {
         assertEquals("20-07-1969", LunarCalendarMath.formatAutoHyphenRuInput("20071969", "2007196"))
         assertEquals("20.07.1969", LunarCalendarMath.formatAutoHyphenRuInput("20.07.1969", "20.07.196"))
     }
+
+    @Test
+    fun mapFormattedCursorTracksEndTypingMidEditsAndBoundaries() {
+        assertEquals(3, LunarCalendarMath.mapFormattedCursor("20", 2, "20-"))
+        assertEquals(6, LunarCalendarMath.mapFormattedCursor("20-07", 5, "20-07-"))
+        assertEquals(10, LunarCalendarMath.mapFormattedCursor("20071995", 8, "20-07-1995"))
+
+        // Mid-string insertion & deletion
+        assertEquals(2, LunarCalendarMath.mapFormattedCursor("25071995", 2, "25-07-1995"))
+        assertEquals(4, LunarCalendarMath.mapFormattedCursor("25-107-1995", 4, "25-10-7199"))
+        assertEquals(2, LunarCalendarMath.mapFormattedCursor("25-7-1995", 3, "25-7-1995"))
+        assertEquals(1, LunarCalendarMath.mapFormattedCursor("2-07-1995", 1, "2-07-1995"))
+        assertEquals(4, LunarCalendarMath.mapFormattedCursor("2507-1995", 3, "25-07-1995"))
+
+        // Boundary values
+        assertEquals(0, LunarCalendarMath.mapFormattedCursor("", 0, ""))
+        assertEquals(0, LunarCalendarMath.mapFormattedCursor("20-07-1995", 0, "20-07-1995"))
+        assertEquals(0, LunarCalendarMath.mapFormattedCursor("20-07-1995", -5, "20-07-1995"))
+        assertEquals(10, LunarCalendarMath.mapFormattedCursor("20071995", 99, "20-07-1995"))
+    }
 }

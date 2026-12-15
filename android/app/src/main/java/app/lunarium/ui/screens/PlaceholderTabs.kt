@@ -1,8 +1,12 @@
 package app.lunarium.ui.screens
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,18 +32,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 
 @Composable
 fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
-    var factIdx by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val facts = strings.facts
-    val safeIdx = ((factIdx % facts.size) + facts.size) % facts.size
+    val deck = remember(facts.size) { facts.indices.shuffled() }
+    var step by remember(facts.size) { mutableIntStateOf(0) }
+    val safeDeckPos = ((step % deck.size) + deck.size) % deck.size
+    val factIdx = deck[safeDeckPos]
 
     Column(
         modifier = modifier
@@ -50,17 +61,29 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
     ) {
         Text(strings.worldTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text(strings.worldSub, color = LunariumColors.Muted, fontSize = 13.sp)
-        GlassCard {
+        GlassCard(onClick = { step++ }) {
             Text(strings.factTitle, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(8.dp))
-            Text(facts[safeIdx], color = LunariumColors.Text, fontSize = 14.sp, lineHeight = 21.sp)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
+            Crossfade(
+                targetState = factIdx,
+                animationSpec = if (reducedMotion) snap() else tween(360),
+                label = "factCrossfade",
+            ) { idx ->
+                Text(
+                    text = facts[idx],
+                    color = LunariumColors.Text,
+                    fontSize = 18.sp,
+                    lineHeight = 27.sp,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 IconButton(
-                    onClick = { factIdx-- },
+                    onClick = { step-- },
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
@@ -69,9 +92,8 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
                 ) {
                     Icon(LunariumIcons.ChevronLeft, contentDescription = strings.prevDayCd, tint = LunariumColors.Text, modifier = Modifier.size(18.dp))
                 }
-                Text("${safeIdx + 1} / ${facts.size}", color = LunariumColors.Muted, fontSize = 13.sp)
                 IconButton(
-                    onClick = { factIdx++ },
+                    onClick = { step++ },
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
@@ -93,14 +115,16 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
 }
 
 @Composable
-internal fun GlassCard(content: @Composable () -> Unit) {
+internal fun GlassCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val baseMod = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+    val mod = if (onClick != null) baseMod.clickable(role = Role.Button, onClick = onClick) else baseMod
     Surface(
         color = LunariumColors.SurfaceGlass,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, LunariumColors.Border),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = mod,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             content()
         }
     }

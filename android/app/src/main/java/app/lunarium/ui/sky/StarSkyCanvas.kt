@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalContext
+import app.lunarium.ui.sky.StarDustField.drawDeepStarField
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -152,6 +153,7 @@ fun StarSkyCanvas(tabProgress: Float, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.fillMaxSize()) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         drawSkyBackdrop()
+        drawDeepStarField(tabProgress, density, timeSec, reducedMotion)
         drawParallaxStars(tabProgress, timeSec, reducedMotion, engine)
         if (!reducedMotion) { drawMeteors(engine); drawSputnik(engine) }
     }

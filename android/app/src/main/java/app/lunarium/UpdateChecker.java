@@ -167,10 +167,6 @@ public final class UpdateChecker {
         try { return Integer.parseInt(s); } catch (NumberFormatException e) { return 0; }
     }
 
-    public static void openReleases(Activity activity) {
-        openUrl(activity, RELEASES_URL);
-    }
-
     public static void openRepo(Activity activity) {
         openUrl(activity, REPO_URL);
     }

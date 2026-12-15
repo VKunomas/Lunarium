@@ -36,21 +36,24 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatDateTime
 import app.lunarium.ui.i18n.notificationCopyFor
+import app.lunarium.ui.i18n.updateCopyFor
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.update.UpdateActions
+import app.lunarium.update.UpdateDownloadState
 
 @Composable
 fun SettingsDialog(
     strings: LunariumStrings,
     lang: AppLanguage,
     updateState: UpdateUiState,
+    downloadState: UpdateDownloadState,
+    updateActions: UpdateActions,
     onSelectLang: (AppLanguage) -> Unit,
-    onToggleAutoUpdate: (Boolean) -> Unit,
-    onCheckUpdatesNow: () -> Unit,
-    onDownloadUpdate: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
     val notifCopy = remember(lang) { notificationCopyFor(lang) }
+    val updateCopy = remember(lang) { updateCopyFor(lang) }
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
 
     var fullEnabled by remember { mutableStateOf(initialCfg.fullMoonEnabled) }
@@ -112,14 +115,6 @@ fun SettingsDialog(
         "${notifCopy.nextPrefix} ${notifCopy.categoryLabel(nextReminder.category)} · ${formatDateTime(nextReminder.triggerAtMillis, lang)} (${notifCopy.formatLead(nextReminder.leadHours, lang)})"
     } else {
         notifCopy.remindersOff
-    }
-
-    val statusText = when {
-        updateState.available -> "${strings.updateAvailable}${if (updateState.latestVersion.isNotEmpty()) " v${updateState.latestVersion}" else ""}"
-        updateState.status == "checking" -> strings.checking
-        updateState.status == "up_to_date" -> strings.upToDate
-        updateState.status == "offline" -> strings.updateOffline
-        else -> ""
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -210,23 +205,13 @@ fun SettingsDialog(
                 Text(nextSummary, color = if (nextReminder != null) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp)
                 if (permissionDeniedHint) Text(notifCopy.permissionHint, color = LunariumColors.ScrubGold, fontSize = 11.sp, lineHeight = 15.sp)
                 HorizontalDivider(color = LunariumColors.Border)
-                Text(strings.updatesTitle.uppercase(), color = LunariumColors.Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(strings.autoUpdate, color = LunariumColors.Text, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Switch(checked = updateState.autoCheck, onCheckedChange = onToggleAutoUpdate, colors = goldSwitchColors())
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("v${updateState.version}", color = LunariumColors.Muted, fontSize = 13.sp)
-                    OutlinedButton(onClick = onCheckUpdatesNow, border = BorderStroke(1.dp, LunariumColors.Border), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) {
-                        Text(strings.checkNow, color = LunariumColors.Text, fontSize = 13.sp)
-                    }
-                }
-                if (statusText.isNotEmpty()) Text(statusText, color = if (updateState.available) LunariumColors.ScrubGold else LunariumColors.Muted, fontSize = 12.sp)
-                if (updateState.available) {
-                    Button(onClick = onDownloadUpdate, colors = ButtonDefaults.buttonColors(containerColor = LunariumColors.AccentGold, contentColor = LunariumColors.Bg), modifier = Modifier.fillMaxWidth()) {
-                        Text(strings.downloadUpdate, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                UpdateSection(
+                    strings = strings,
+                    updateCopy = updateCopy,
+                    updateState = updateState,
+                    downloadState = downloadState,
+                    actions = updateActions,
+                )
                 HorizontalDivider(color = LunariumColors.Border)
                 Text(strings.offlineNote, color = LunariumColors.Muted, fontSize = 12.sp, lineHeight = 16.sp)
                 Text(strings.credit, color = LunariumColors.Muted, fontSize = 11.sp)

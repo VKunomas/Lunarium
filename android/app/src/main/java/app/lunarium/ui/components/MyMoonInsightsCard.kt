@@ -19,12 +19,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.BirthDateEvaluation
 import app.lunarium.domain.astronomy.MyMoonInsightsMath
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.MyMoonDailyWhisper
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.i18n.localeFor
@@ -51,8 +53,13 @@ fun MyMoonInsightsCard(
             val cyclesText = String.format(localeFor(strings.lang), "%.1f", insights.lunarCyclesLived)
             val bdayDate = formatShortDate(insights.nextLunarBirthdayMillis, strings.lang)
             val bdayLead = "${polish.inDaysPrefix} ${formatAgeDays(insights.daysUntilLunarBirthday, strings)}"
-            val illumSign = if (insights.illuminationDiffPercent >= 0) "+" else "−"
-            val illumDiffAbs = kotlin.math.abs(insights.illuminationDiffPercent)
+            val whisper = remember(strings.lang, insights.phaseSimilarityPercent, evaluation.noonMillis) {
+                MyMoonDailyWhisper.pickWhisper(
+                    lang = strings.lang,
+                    similarityPercent = insights.phaseSimilarityPercent,
+                    birthNoonMillis = evaluation.noonMillis,
+                )
+            }
 
             InsightStatRow(polish.nextLunarBdayLabel, "$bdayDate ($bdayLead)")
             Spacer(Modifier.height(8.dp))
@@ -85,11 +92,12 @@ fun MyMoonInsightsCard(
                     )
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
-                text = "${polish.illumDiffLabel}: $illumSign$illumDiffAbs%",
-                color = LunariumColors.Muted,
-                fontSize = 11.sp,
+                text = whisper,
+                color = Color(0xFFD6DEEF),
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
             )
         }
     }

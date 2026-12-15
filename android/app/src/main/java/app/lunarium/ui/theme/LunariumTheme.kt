@@ -16,9 +16,9 @@ object LunariumColors {
     val AccentGold = Color(0xFFD9C89A)
     val AccentBlue = Color(0xFF8FB3FF)
     val ScrubGold = Color(0xFFF0D78C)
-    val CountdownBg = Color(0x1A8FB3FF)
-    val CountdownBorder = Color(0x368FB3FF)
-    val CountdownText = Color(0xFFC9D6FF)
+    val CountdownBg = Color(0x52121728)
+    val CountdownBorder = Color(0x2696AADC)
+    val CountdownText = Color(0xFFBAC4DC)
 }
 
 private val LunariumColorScheme = darkColorScheme(

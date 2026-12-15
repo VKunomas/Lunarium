@@ -8,6 +8,8 @@
 - [2026-12-15 — D-05: Final App Brand "Lunarium / Лунариум" and Clean v2.0 Application ID](#2026-12-15--d-05-final-app-brand-lunarium--лунариум-and-clean-v20-application-id)
 - [2026-12-15 — D-06: Workspace-Scoped Portable Android Toolchain (`.toolchain/`) & Laptop GPU Acceleration](#2026-12-15--d-06-workspace-scoped-portable-android-toolchain-toolchain--laptop-gpu-acceleration)
 - [2026-12-15 — D-07: Phase 2 Permission Policy for Offline Reminders, Reboot Persistence & Glance](#2026-12-15--d-07-phase-2-permission-policy-for-offline-reminders-reboot-persistence--glance)
+- [2026-12-15 — D-08: Direct-Distribution Seamless In-App APK Self-Update (`REQUEST_INSTALL_PACKAGES`)](#2026-12-15--d-08-direct-distribution-seamless-in-app-apk-self-update-request_install_packages)
+- [2026-12-15 — D-09: Immersive & Hypnotic Night-Sky Motion Canon](#2026-12-15--d-09-immersive--hypnotic-night-sky-motion-canon)
 
 ---
 
@@ -47,3 +49,13 @@
 - **Decision:** Declare `POST_NOTIFICATIONS` (requested strictly at runtime on API 33+ when the user enables a lunar reminder toggle) and `RECEIVE_BOOT_COMPLETED` (rescheduling offline `AlarmManager.setAndAllowWhileIdle` lunar alerts and refreshing Glance widgets across reboots/clock changes), alongside Glance/`WorkManager`'s merged non-sensitive system permissions (`WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`). Keep location, camera, microphone, contacts, storage, and exact-alarm (`SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`) permissions strictly forbidden.
 - **Why:** Users can opt into offline lunar phase/eclipse alerts without intrusive startup permission prompts or exact-alarm special access, while `verify_apk.py` keeps enforcing strict least-privilege APK checks.
 - **Rejected Alternatives:** Exact alarms (`SCHEDULE_EXACT_ALARM` — unnecessary special permission on API 33+ for ±few-minute lunar reminders); foreground service daemon for timers (wasteful battery drain).
+
+### 2026-12-15 — D-08: Direct-Distribution Seamless In-App APK Self-Update (`REQUEST_INSTALL_PACKAGES`)
+- **Decision:** Declare `android.permission.REQUEST_INSTALL_PACKAGES` and a cache-scoped `androidx.core.content.FileProvider` (`cacheDir/updates/`) so direct-distribution builds can download `Lunarium-v<ver>.apk` over HTTPS-only redirects, verify SHA-256 against `SHA256SUMS.txt`, and hand off directly to the native Android package installer when the user taps `"Обновить до <ver>"` / `"Update to <ver>"`. Allow `REQUEST_INSTALL_PACKAGES` in `scripts/verify_apk.py` for direct-distribution APKs while keeping Google Play builds stripped via a dedicated flavor in K-11.
+- **Why:** Redirecting users to a browser on GitHub Releases adds friction on mobile and skips automated checksum verification. In-app download + SHA-256 check + `FileProvider` install handoff provides a seamless, tamper-checked direct-update path while staying strictly opt-in (zero network activity until the user explicitly taps update, per D-04).
+- **Rejected Alternatives:** Browser redirect only (`openReleases` — multi-step manual browser download and no SHA-256 check); Play In-App Updates API (unavailable for direct GitHub Releases APKs).
+
+### 2026-12-15 — D-09: Immersive & Hypnotic Night-Sky Motion Canon
+- **Decision:** Host secondary inspection experiences (such as Calendar's Moon Window) as serene dimmed full-screen overlays (`AnimatedVisibility` fade/scale with `BackHandler` and scrim dismiss) directly over the active tab with zero auto-dismiss timers, zero forced tab switches, and target-state crossfaded labels decoupled from smooth Moon phase interpolation (`tween(520, FastOutSlowInEasing)`). Pair this with calm dark-glass secondary accents (`CountdownBg`/`CountdownBorder`/`CountdownText`), multi-layer starfield + Milky Way stardust parallax (`StarDustField`), shuffled counter-free fact cards, and `isSystemReducedMotion`-gated animations.
+- **Why:** Abruptly hijacking Tab 1 -> Tab 0 and auto-rewinding after 3 seconds flashed intermediate phases/weekdays and disoriented the user, while loud gold/blue secondary pills competed with the Moon focal point. Calm dimmed overlays, deep multi-layer parallax, and unhurried eased motion keep the Moon serene and central while respecting system reduced-motion preferences.
+- **Rejected Alternatives:** Cross-tab navigation with auto-rewind (`CalendarMoonPreview` — disorienting tab switch and flashing intermediate text); static un-animated modal swap (loses the hypnotic lunar feel).
