@@ -13,12 +13,16 @@ REQUIRED_WEB = (
     "moon.js", "mooncalc.js", "sky.js", "mobile.js", "moon-full.webp", "moon-full.jpg",
 )
 FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", "scripts/")
-ALLOWED_PERMISSIONS = {"android.permission.INTERNET"}
+ALLOWED_PERMISSIONS = {
+    "android.permission.INTERNET",
+    # Internal signature-level permission merged by androidx.core; grants no user/device access.
+    "app.lunarium.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+}
 FORBIDDEN_PERMISSIONS = (
     "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO",
     "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "POST_NOTIFICATIONS",
 )
-DEFAULT_MAX_BYTES = 1_572_864
+DEFAULT_MAX_BYTES = 8_388_608
 
 
 def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,

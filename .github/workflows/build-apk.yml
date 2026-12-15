@@ -41,6 +41,10 @@ jobs:
             echo "MOON_KEYSTORE_PATH=${{ runner.temp }}/release.jks" >> "$GITHUB_ENV"
           fi
 
+      - name: Run Kotlin unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest --no-daemon
+
       - name: Build release APK
         working-directory: android
         env:
@@ -61,9 +65,9 @@ jobs:
           python3 scripts/verify_apk.py "$APK_PATH"
           mkdir -p dist
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            APK_NAME="moon-calendar-${GITHUB_REF_NAME}.apk"
+            APK_NAME="lunarium-${GITHUB_REF_NAME}.apk"
           else
-            APK_NAME="moon-calendar.apk"
+            APK_NAME="lunarium.apk"
           fi
           cp "$APK_PATH" "dist/$APK_NAME"
           (cd dist && sha256sum "$APK_NAME" > SHA256SUMS.txt)
@@ -71,7 +75,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: moon-calendar-apk
+          name: lunarium-apk
           path: |
             ${{ env.APK_DIST }}
             dist/SHA256SUMS.txt

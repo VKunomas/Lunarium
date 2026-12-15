@@ -1,5 +1,5 @@
-<!-- ideas-index: T-03=2, T-05=2 -->
-# Execution Plan — Moon Cover Standalone Android App (Variant 2)
+<!-- ideas-index: -->
+# Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
 **Workers (`scout` / `executor`):** `gemini-4-hydrogen-high`
@@ -7,21 +7,36 @@
 
 ## Orchestration Operating Notes for Neon High
 1. Follow `_agents/profile.json` strictly: delegate read-only inspection/diagnostics to `scout` (`gemini-4-hydrogen-high`) and file mutations + acceptance checks to `executor` (`gemini-4-hydrogen-high`) via scoped passports in `_plan/runs/<conv_id>/passport.md`. Never use `inherit` or `self`.
-2. Respect line-count bands: `sky.js` is `449` lines (do NOT edit unless splitting `<= 300`); `app.js` is `309` lines (yellow band — expose minimal hooks if needed, keep new mobile logic in `mobile.js` `<= 200` lines and phone styles in `mobile.css` `<= 220` lines).
-3. Every UI/web mutation task MUST bump `?v=` cache-busting query strings in `index.html` and pass post-mutation checks before `executor` writes `Status: done` in `receipt.md`.
-4. For visual phone-viewport checks (`360x800`, `390x844`, `320x568`, `800x360`), delegate to the `browser` subagent (Architect must never call `mcp_chrome-devtools*` directly; do not read screenshot image files without `! скрин` / `! screen`).
+2. Respect line-count bands on all new Kotlin files: `<= 300` green / `301–400` yellow / `> 400` hard red. Keep pure astronomy math Android-free (`domain/astronomy`) with deterministic JVM unit tests.
+3. Enforce APK diet (`<= 8 MB` release APK with R8 shrinking) and Variant B opt-in network policy (`INTERNET` declared solely for explicit user-triggered update checks) in `scripts/verify_apk.py`.
+4. Official v2.0 app brand is **Lunarium / Лунариум** with clean package ID `app.lunarium` (D-05); v1.0 web baseline preserved in branch `archive/v1-web`.
 
 ---
 
-## Phase 1 — Repository & Build Toolchain Baseline
-- `✓` **T-01** — [Initialize Git baseline, `.gitignore`, and Android toolchain probe](tasks/T-01-repo-and-toolchain-baseline.md)
+## Archive — v1.0 WebView Prototype (Completed)
+- `✓` **T-01** — [Git baseline & Android toolchain probe](tasks/T-01-repo-and-toolchain-baseline.md)
+- `✓` **T-02** — [Responsive phone layout & safe-area insets](tasks/T-02-phone-screen-layout-and-touch-ux.md)
+- `✓` **T-03** — [Touch affordances & mobile calendar tap ergonomics](tasks/T-03-mobile-calendar-tap-and-app-ergonomics.md)
+- `✓` **T-04** — [Zero-permission Android WebView shell & adaptive icon](tasks/T-04-android-offline-webview-shell.md)
+- `✓` **T-05** — [Gradle asset sync, APK signing & structural verification](tasks/T-05-apk-build-signing-and-verification.md)
 
-## Phase 2 — Phone Screen Layout & Touch UX Adaptation
-- `✓` **T-02** — [Responsive phone layout, safe-area insets, `>= 44px` touch targets, and portrait/landscape fit](tasks/T-02-phone-screen-layout-and-touch-ux.md)
-- `✓` **T-03** — [Touch affordances: swipe hint, tap-to-inspect calendar day bar, and WebView ergonomics](tasks/T-03-mobile-calendar-tap-and-app-ergonomics.md) `[ideas: 2]`
+---
 
-## Phase 3 — Native Android Offline Shell & Visual Identity
-- `✓` **T-04** — [Zero-permission Android WebView shell (`https://moon.local`), dark edge-to-edge theme, and adaptive icon](tasks/T-04-android-offline-webview-shell.md)
+## Phase 1 — Foundation 2.0: Native Kotlin + Compose Core
+- `✓` **K-01** — [Archive v1.0 web baseline, scaffold Kotlin + Compose + R8 project & port astronomy engine with parity tests](tasks/K-01-kotlin-compose-scaffold-and-astronomy-port.md)
+- `■` **K-02** — [Shared Canvas star sky, Moon disk with disk-bound scrubbing (`‹`/`›`) & 4-tab fade/parallax shell](tasks/K-02-sky-moon-canvas-and-four-tab-shell.md)
+- `■` **K-03** — [Native Calendar & Birthday Moon parity, clean v1.0 web files from `main` & CI APK check (`<= 8 MB`)](tasks/K-03-calendar-birthday-parity-and-ci-check.md)
 
-## Phase 4 — APK Build, Signing & Verification
-- `✓` **T-05** — [Gradle asset sync, APK build/signing pipeline (local + CI), and structural APK verification](tasks/T-05-apk-build-signing-and-verification.md) `[ideas: 2]`
+## Phase 2 — Homescreen Widgets & Offline Notification Hub
+- `■` **K-04** — [Glance homescreen widgets: Today's Phase, Week Ahead & Full Moon Countdown](tasks/K-04-glance-homescreen-widgets.md)
+- `■` **K-05** — [Offline `AlarmManager` notification hub (Full/New Moon) & opt-in update check (Variant B)](tasks/K-05-offline-notifications-and-optin-updates.md)
+
+## Phase 3 — Astronomy+, Visuals & Night Stargazing
+- `■` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
+- `■` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
+- `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md)
+
+## Phase 4 — "Moon World", "My Moon" & Release Polish
+- `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md)
+- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md)
+- `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)
