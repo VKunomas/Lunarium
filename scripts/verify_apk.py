@@ -19,6 +19,7 @@ ALLOWED_PERMISSIONS = {
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.FOREGROUND_SERVICE",
+    "android.permission.VIBRATE",
     # Direct-distribution APK self-update via FileProvider + SHA-256 verification (D-08; Play flavor strips in K-11).
     "android.permission.REQUEST_INSTALL_PACKAGES",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.

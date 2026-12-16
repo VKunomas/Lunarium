@@ -21,6 +21,7 @@ import app.lunarium.ui.components.LunariumBottomBar
 import app.lunarium.ui.components.LunariumTopBar
 import app.lunarium.ui.components.SettingsDialog
 import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.stringsFor
 import app.lunarium.ui.screens.CalendarScreen
@@ -116,10 +117,11 @@ fun LunariumApp(
 
     val currentTab = LunariumTab.entries[pagerState.currentPage]
     val tabProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
+    if (currentTab != LunariumTab.MOON) SuppressSkyAmbientHaptics()
 
     LunariumTheme {
         Box(modifier = Modifier.fillMaxSize()) {
-            StarSkyCanvas(tabProgress = tabProgress, suppressAmbientHaptics = isScrubbingMoon)
+            StarSkyCanvas(tabProgress = tabProgress, suppressAmbientHaptics = isScrubbingMoon, drawSputnik = (currentTab != LunariumTab.MOON))
 
             Column(
                 modifier = Modifier

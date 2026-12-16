@@ -1,7 +1,5 @@
 package app.lunarium.ui.moon
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -21,11 +19,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -37,34 +35,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.lunarium.R
 import app.lunarium.domain.astronomy.MoonLighting
 import app.lunarium.ui.sky.isSystemReducedMotion
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-private const val MOON_TEX_SIZE = 240
-
-private class CachedMoonTextures(
-    val geometry: MoonLighting.SphereGeometry,
-    val basePixels: IntArray,
-    val workPixels: IntArray,
-) {
-    var lastKey: Int = Int.MIN_VALUE
-    var cachedImage: ImageBitmap? = null
-
-    fun bitmapFor(phase: Double, illum: Double): ImageBitmap {
-        val key = MoonLighting.quantizePhaseKey(phase, illum)
-        val existing = cachedImage
-        if (existing != null && key == lastKey) return existing
-        MoonLighting.renderCompositeDisk(geometry, basePixels, workPixels, phase, illum)
-        val bmp = Bitmap.createBitmap(
-            workPixels, MOON_TEX_SIZE, MOON_TEX_SIZE, Bitmap.Config.ARGB_8888,
-        ).asImageBitmap()
-        lastKey = key
-        cachedImage = bmp
-        return bmp
-    }
-}
+private const val DEFAULT_MOON_RENDER_PX = 512
 
 @Composable
 fun MoonDiskCanvas(
@@ -80,32 +57,31 @@ fun MoonDiskCanvas(
     interactive: Boolean = true,
     animateIdle: Boolean = true,
     modifier: Modifier = Modifier,
+    renderSizePx: Int = DEFAULT_MOON_RENDER_PX,
+    subsolarLatDeg: Double = 0.0,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val shouldAnimate = animateIdle && !reducedMotion
+    val safeRenderSize = renderSizePx.coerceAtLeast(64)
 
-    val textures = remember(context) {
-        val decoded = BitmapFactory.decodeResource(context.resources, R.drawable.moon_full)
-        val scaled = if (decoded.width == MOON_TEX_SIZE && decoded.height == MOON_TEX_SIZE) {
-            decoded
-        } else {
-            Bitmap.createScaledBitmap(decoded, MOON_TEX_SIZE, MOON_TEX_SIZE, true)
-        }
-        val basePixels = IntArray(MOON_TEX_SIZE * MOON_TEX_SIZE)
-        scaled.getPixels(basePixels, 0, MOON_TEX_SIZE, 0, 0, MOON_TEX_SIZE, MOON_TEX_SIZE)
-        if (scaled !== decoded) scaled.recycle()
-        decoded.recycle()
-        CachedMoonTextures(
-            geometry = MoonLighting.createSphereGeometry(MOON_TEX_SIZE),
-            basePixels = basePixels,
-            workPixels = IntArray(MOON_TEX_SIZE * MOON_TEX_SIZE),
-        )
+    val textures = remember(context, safeRenderSize) {
+        MoonTextureCache.getTexturePair(context, safeRenderSize)
     }
+    val workPixels = remember(safeRenderSize) { IntArray(safeRenderSize * safeRenderSize) }
+    val phaseKey = MoonLighting.quantizePhaseKey(phase, illum)
+    val subsolarKey = (subsolarLatDeg * 10.0).roundToInt()
 
-    val moonBitmap = remember(textures, MoonLighting.quantizePhaseKey(phase, illum)) {
-        textures.bitmapFor(phase, illum)
+    val moonBitmap = remember(textures, phaseKey, subsolarKey) {
+        MoonTextureCache.renderMoonImageBitmap(
+            context = context,
+            sizePx = safeRenderSize,
+            phase = phase,
+            illum = illum,
+            subsolarLatDeg = subsolarLatDeg,
+            outPixels = workPixels,
+        )
     }
 
     val infinite = rememberInfiniteTransition(label = "moon_idle")
@@ -195,18 +171,33 @@ fun MoonDiskCanvas(
             )
             val rimRadius = size.minDimension * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
             if (rimRadius > 0f) {
+                val normPhase = ((phase % 1.0) + 1.0) % 1.0
+                val litSide = if (normPhase < 0.5) 1f else -1f
+                val illumF = illum.toFloat().coerceIn(0f, 1f)
+                val fullSheen = ((illumF - 0.92f) / 0.08f).coerceIn(0f, 1f)
+                val crescentGain = (illumF / 0.06f).coerceIn(0.14f, 1f)
+                val sunAlpha = (0.46f * crescentGain) * (1f - fullSheen) + 0.30f * fullSheen
+                val midAlpha = (0.20f * crescentGain * (0.35f + 0.65f * illumF)) * (1f - fullSheen) + 0.24f * fullSheen
+                val termAlpha = (0.04f * crescentGain * illumF) * (1f - fullSheen) + 0.20f * fullSheen
+                val darkAlpha = 0.02f * (1f - fullSheen) + 0.18f * fullSheen
+                val latTilt = sin(subsolarLatDeg * PI / 180.0).toFloat() * 0.30f
+                val sunEdge = Offset(center.x + litSide * rimRadius, center.y - latTilt * rimRadius)
+                val darkEdge = Offset(center.x - litSide * rimRadius, center.y + latTilt * rimRadius)
+                val strokePx = 1.15.dp.toPx()
+                val strokeRadius = (rimRadius * 0.992f - strokePx * 0.25f).coerceAtLeast(1f)
                 drawCircle(
-                    brush = Brush.radialGradient(
-                        0f to Color.Transparent,
-                        0.91f to Color.Transparent,
-                        0.976f to Color(0xFFC8D6F4).copy(alpha = 0.16f),
-                        0.988f to Color(0xFFDCE6FA).copy(alpha = 0.09f),
-                        1f to Color.Transparent,
-                        center = center,
-                        radius = rimRadius,
+                    brush = Brush.linearGradient(
+                        0.00f to Color(0xFFFFFDF6).copy(alpha = sunAlpha),
+                        0.22f to Color(0xFFFFF8EC).copy(alpha = midAlpha),
+                        0.50f to Color(0xFFDCE6FA).copy(alpha = termAlpha),
+                        0.78f to Color(0xFFC8D6F4).copy(alpha = darkAlpha * 1.25f),
+                        1.00f to Color(0xFFC8D6F4).copy(alpha = darkAlpha),
+                        start = sunEdge,
+                        end = darkEdge,
                     ),
-                    radius = rimRadius,
+                    radius = strokeRadius,
                     center = center,
+                    style = Stroke(width = strokePx),
                 )
             }
         }

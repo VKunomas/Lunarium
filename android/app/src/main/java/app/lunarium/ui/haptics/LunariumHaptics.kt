@@ -3,9 +3,15 @@ package app.lunarium.ui.haptics
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.floor
 
@@ -66,6 +72,11 @@ object LunariumHaptics {
 
     @Volatile
     var enabled: Boolean = true
+    private val skyAmbientMuteDepth = AtomicInteger(0)
+
+    val isSkyAmbientAllowed: Boolean get() = skyAmbientMuteDepth.get() <= 0
+    fun pushSkyAmbientMute() { skyAmbientMuteDepth.incrementAndGet() }
+    fun popSkyAmbientMute() { skyAmbientMuteDepth.updateAndGet { cur -> if (cur > 0) cur - 1 else 0 } }
 
     fun load(context: Context): Boolean {
         val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -139,41 +150,116 @@ object LunariumHaptics {
         view.performHapticFeedback(code)
     }
 
+    fun tickLensDetent(view: View) {
+        if (enabled && !vibrateOneShot(view.context, 10L, 115)) tickSoftTap(view)
+    }
+
+    fun pulsePerigeeBreath(view: View) {
+        if (enabled && !vibrateOneShot(view.context, 26L, 95)) tickTabSwitch(view)
+    }
+
     suspend fun playWelcomePulse(view: View, reducedMotion: Boolean) {
-        if (!enabled || reducedMotion) return
+        if (!enabled) return
         delay(500L)
         if (!enabled) return
-        tickSoftTap(view)
-        delay(250L)
-        if (!enabled) return
-        accentMilestone(view)
+        if (reducedMotion) {
+            if (!vibrateOneShot(view.context, 34L, 105)) {
+                tickSoftTap(view)
+            }
+            return
+        }
+        val sent = vibrateWaveform(
+            view.context,
+            longArrayOf(0L, 38L, 170L, 52L),
+            intArrayOf(0, 120, 0, 185),
+        )
+        if (!sent) {
+            tickSoftTap(view)
+            delay(170L)
+            if (enabled) accentMilestone(view)
+        }
     }
 
     suspend fun playBirthdayReveal(view: View, reducedMotion: Boolean) {
         if (!enabled) return
         if (reducedMotion) {
-            tickSoftTap(view)
+            if (!vibrateOneShot(view.context, 32L, 100)) tickSoftTap(view)
             return
         }
-        tickSoftTap(view)
-        delay(140L)
-        if (!enabled) return
-        accentMilestone(view)
+        val sent = vibrateWaveform(
+            view.context,
+            longArrayOf(0L, 24L, 95L, 34L, 110L, 52L),
+            intArrayOf(0, 95, 0, 145, 0, 210),
+        )
+        if (!sent) {
+            tickSoftTap(view)
+            delay(95L)
+            if (!enabled) return
+            tickSoftTap(view)
+            delay(110L)
+            if (enabled) accentMilestone(view)
+        }
     }
 
     suspend fun playBrightMeteorPulse(view: View, canContinue: () -> Boolean = { true }) {
-        if (!enabled || !canContinue()) return
-        tickSoftTap(view)
-        delay(110L)
-        if (!enabled || !canContinue()) return
-        tickDay(view)
+        if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
+        val sent = vibrateWaveform(view.context, longArrayOf(0L, 22L, 42L, 14L), intArrayOf(0, 120, 0, 52))
+        if (!sent) {
+            tickSoftTap(view)
+            delay(42L)
+            if (enabled && isSkyAmbientAllowed && canContinue()) tickDay(view)
+        }
     }
 
     suspend fun playSputnikBeep(view: View, canContinue: () -> Boolean = { true }) {
-        repeat(3) { index ->
-            if (!enabled || !canContinue()) return
-            tickSoftTap(view)
-            if (index < 2) delay(345L)
+        for (pulse in 0 until 64) {
+            if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
+            if (!vibrateOneShot(view.context, 42L, 135)) tickSoftTap(view)
+            if (pulse < 63) delay(430L)
         }
+    }
+
+    private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val vib = resolveVibrator(context) ?: return false
+        return runCatching {
+            if (!vib.hasVibrator()) return@runCatching false
+            val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
+            vib.vibrate(VibrationEffect.createOneShot(durationMs, amp))
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val vib = resolveVibrator(context) ?: return false
+        return runCatching {
+            if (!vib.hasVibrator()) return@runCatching false
+            val effect = if (vib.hasAmplitudeControl()) {
+                VibrationEffect.createWaveform(timings, amplitudes, -1)
+            } else {
+                VibrationEffect.createWaveform(timings, -1)
+            }
+            vib.vibrate(effect)
+            true
+        }.getOrDefault(false)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun resolveVibrator(context: Context): Vibrator? = runCatching {
+        val appCtx = context.applicationContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            appCtx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }.getOrNull()
+}
+
+@Composable
+fun SuppressSkyAmbientHaptics() {
+    DisposableEffect(Unit) {
+        LunariumHaptics.pushSkyAmbientMute()
+        onDispose { LunariumHaptics.popSkyAmbientMute() }
     }
 }

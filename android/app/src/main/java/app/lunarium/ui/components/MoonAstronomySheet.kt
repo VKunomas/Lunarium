@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import app.lunarium.domain.astronomy.*
+import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Locale
@@ -37,6 +38,7 @@ fun MoonAstronomySheet(
     onDismiss: () -> Unit,
 ) {
     val copy = remember(lang) { astroCopyFor(lang) }
+    SuppressSkyAmbientHaptics()
     val isRu = lang == AppLanguage.RU
     val cityTz = remember(selectedCity) { selectedCity?.let { TimeZone.getTimeZone(it.timeZoneId) } ?: TimeZone.getDefault() }
 

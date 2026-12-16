@@ -1,11 +1,8 @@
 package app.lunarium.ui.screens
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,17 +35,20 @@ import app.lunarium.domain.astronomy.CalendarDayCell
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.ui.components.CalendarDaySkyMarker
 import app.lunarium.ui.components.CalendarSkyStrip
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.components.MoonAstronomySheet
+import app.lunarium.ui.components.MoonBinocularsOverlay
 import app.lunarium.ui.components.buildMonthSkyMarkers
+import app.lunarium.ui.components.calendarDayTintColor
 import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatMonthYear
+import app.lunarium.ui.i18n.formatNaturalDay
 import app.lunarium.ui.i18n.formatPercent
-import app.lunarium.ui.i18n.formatShortDate
-import app.lunarium.ui.i18n.polishCopyFor
 import app.lunarium.ui.moon.MiniMoonCanvas
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.sky.isSystemReducedMotion
@@ -77,6 +78,7 @@ fun CalendarScreen(
     var viewMonth by remember { mutableIntStateOf(todayMonth) }
     var selectedDay by remember { mutableIntStateOf(todayDay) }
     var showSkyEvents by remember { mutableStateOf(false) }
+    var showTelescope by remember { mutableStateOf(false) }
     var popDay by remember { mutableStateOf<Int?>(null) }
     val popProgress = remember { Animatable(0f) }
 
@@ -108,14 +110,10 @@ fun CalendarScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = viewportHeight)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            CalendarDayHero(selectedCell, strings, onPreviewOnMoon)
+            CalendarDayHero(selectedCell, strings, onPreviewOnMoon) { showTelescope = true }
             Spacer(Modifier.height(8.dp))
             CalendarSkyStrip(selectedCell.noonMillis, skyMarkers[selectedCell.dayOfMonth], selectedCity, strings.lang, onOpenCityPicker, onOpenSkyEvents = { showSkyEvents = true })
             Spacer(Modifier.height(8.dp))
@@ -142,15 +140,13 @@ fun CalendarScreen(
                             week.forEach { cell ->
                                 if (cell == null) Box(Modifier.weight(1f).height(46.dp))
                                 else DayCellCard(
-                                    cell = cell, isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
-                                    hasSkyEvent = skyMarkers[cell.dayOfMonth]?.hasAnyDot == true,
+                                    cell = cell,
+                                    isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
+                                    marker = skyMarkers[cell.dayOfMonth],
                                     popProgress = if (popDay == cell.dayOfMonth) popProgress.value else 0f,
                                     onClick = {
-                                        if (cell.quarter == MoonQuarter.FULL || cell.quarter == MoonQuarter.NEW) {
-                                            LunariumHaptics.accentMilestone(view)
-                                        } else {
-                                            LunariumHaptics.tickSoftTap(view)
-                                        }
+                                        if (cell.quarter == MoonQuarter.FULL || cell.quarter == MoonQuarter.NEW) LunariumHaptics.accentMilestone(view)
+                                        else LunariumHaptics.tickSoftTap(view)
                                         selectedDay = cell.dayOfMonth
                                     },
                                     modifier = Modifier.weight(1f),
@@ -159,11 +155,13 @@ fun CalendarScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
+                CalendarEventLegend(strings.lang)
+                Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MoonQuarter.entries.forEach { q ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            QuarterDot(q, sizeDp = 8)
+                            QuarterDot(q, sizeDp = 8.5f)
                             Text(strings.quarters[q.index], color = LunariumColors.Muted, fontSize = 10.sp)
                         }
                     }
@@ -171,60 +169,38 @@ fun CalendarScreen(
             }
         }
     }
-    if (showSkyEvents) {
-        MoonAstronomySheet(selectedCell.noonMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
-    }
+    if (showSkyEvents) MoonAstronomySheet(selectedCell.noonMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
+    if (showTelescope) MoonBinocularsOverlay(shownMillis = selectedCell.noonMillis, lang = strings.lang, onDismiss = { showTelescope = false })
 }
 
 @Composable
-private fun CalendarDayHero(cell: CalendarDayCell, strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit) {
-    val polish = remember(strings.lang) { polishCopyFor(strings.lang) }
+private fun CalendarDayHero(cell: CalendarDayCell, strings: LunariumStrings, onPreviewOnMoon: (Long) -> Unit, onOpenTelescope: () -> Unit) {
+    val view = LocalView.current
     GlassCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) },
-            ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(modifier = Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
                 MoonDiskCanvas(
-                    phase = cell.moonInfo.phase,
-                    illum = cell.moonInfo.illum,
-                    diskSize = 96.dp,
-                    accessibilityLabel = strings.phases[cell.moonInfo.nameIndex],
-                    interactive = false,
-                    animateIdle = false,
+                    phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 96.dp,
+                    accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
                 )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(formatShortDate(cell.noonMillis, strings.lang).uppercase(), color = LunariumColors.AccentBlue, fontSize = 11.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.8.sp)
+                Text(formatNaturalDay(cell.noonMillis, strings.lang), color = LunariumColors.AccentBlue, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text("${formatPercent(cell.moonInfo.illum)} · ${formatAgeDays(cell.moonInfo.age, strings)}", color = LunariumColors.Muted, fontSize = 12.sp)
                 Box(modifier = Modifier.height(16.dp), contentAlignment = Alignment.CenterStart) {
-                    AnimatedContent(
-                        targetState = cell.quarter,
-                        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                        label = "heroQuarterLabel",
-                    ) { q ->
-                        if (q != null) {
-                            Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        } else {
-                            Spacer(Modifier.height(16.dp))
-                        }
+                    AnimatedContent(targetState = cell.quarter, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "heroQuarterLabel") { q ->
+                        if (q != null) Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        else Spacer(Modifier.height(16.dp))
                     }
                 }
                 Spacer(Modifier.height(2.dp))
                 OutlinedButton(
-                    onClick = { onPreviewOnMoon(cell.noonMillis) },
-                    shape = CircleShape,
+                    onClick = { LunariumHaptics.tickSoftTap(view); onOpenTelescope() }, shape = CircleShape,
                     border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f)),
                     colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.AccentGold.copy(alpha = 0.14f), contentColor = LunariumColors.AccentGold),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                    modifier = Modifier.height(30.dp),
-                ) { Text(polish.calendarViewOnMoon, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp), modifier = Modifier.height(30.dp),
+                ) { Text(if (strings.lang == AppLanguage.RU) "Телескоп" else "Telescope", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
             }
         }
     }
@@ -239,29 +215,68 @@ private fun NavCircleBtn(icon: ImageVector, cd: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DayCellCard(cell: CalendarDayCell, isSelected: Boolean, hasSkyEvent: Boolean, popProgress: Float, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val borderColor = when { isSelected -> LunariumColors.AccentGold.copy(alpha = 0.85f); cell.isToday -> LunariumColors.AccentBlue.copy(alpha = 0.7f); else -> Color.Transparent }
-    val bgColor = when { isSelected -> LunariumColors.AccentGold.copy(alpha = 0.14f); cell.isToday -> LunariumColors.AccentBlue.copy(alpha = 0.09f); else -> Color(0x08FFFFFF) }
-    val numColor = when { isSelected -> LunariumColors.AccentGold; cell.isToday -> LunariumColors.AccentBlue; else -> LunariumColors.Muted }
+private fun DayCellCard(
+    cell: CalendarDayCell,
+    isSelected: Boolean,
+    marker: CalendarDaySkyMarker?,
+    popProgress: Float,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val eventTint = calendarDayTintColor(marker)
+    val baseBg = eventTint ?: if (cell.isToday) LunariumColors.Text.copy(alpha = 0.05f) else Color(0x08FFFFFF)
+    val selectedBg = if (isSelected) Modifier.background(LunariumColors.AccentGold.copy(alpha = 0.14f)) else Modifier
+    val todayBorder = if (cell.isToday) Modifier.border(0.85.dp, LunariumColors.Text.copy(alpha = 0.24f), RoundedCornerShape(9.dp)) else Modifier
+    val numColor = when { isSelected -> LunariumColors.AccentGold; cell.isToday -> LunariumColors.Text; else -> LunariumColors.Muted }
     Box(
-        modifier = modifier.height(46.dp).clip(RoundedCornerShape(9.dp)).background(bgColor).border(1.dp, borderColor, RoundedCornerShape(9.dp)).clickable(role = Role.Button, onClick = onClick).padding(2.dp),
+        modifier = modifier.height(46.dp).clip(RoundedCornerShape(9.dp)).background(baseBg).then(selectedBg).then(todayBorder).clickable(role = Role.Button, onClick = onClick).padding(2.dp),
     ) {
-        Text(cell.dayOfMonth.toString(), color = numColor, fontSize = 10.sp, fontWeight = if (cell.isToday || isSelected) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp))
-        cell.quarter?.let { QuarterDot(it, sizeDp = 6, modifier = Modifier.align(Alignment.TopEnd).padding(2.dp)) }
-        if (hasSkyEvent) Box(Modifier.align(Alignment.BottomEnd).padding(2.dp).size(4.dp).clip(CircleShape).background(LunariumColors.AccentGold))
-        MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+        Text(cell.dayOfMonth.toString(), color = numColor, fontSize = 10.sp, fontWeight = if (cell.isToday || isSelected || cell.quarter != null) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp))
+        cell.quarter?.let { QuarterDot(it, sizeDp = 8.5f, modifier = Modifier.align(Alignment.TopEnd).padding(1.5.dp)) }
+        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), contentAlignment = Alignment.Center) {
+            if (cell.quarter == MoonQuarter.FULL) {
+                Canvas(Modifier.size(28.dp)) {
+                    drawCircle(brush = Brush.radialGradient(listOf(Color(0x52F5E6B8), Color.Transparent)), radius = size.minDimension / 2f)
+                }
+            }
+            if (isSelected) {
+                Canvas(Modifier.size(26.dp)) {
+                    drawCircle(color = LunariumColors.AccentGold.copy(alpha = 0.90f), radius = size.minDimension / 2f - 1.dp.toPx(), style = Stroke(1.3.dp.toPx()))
+                }
+            }
+            MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress)
+        }
     }
 }
 
 @Composable
-private fun QuarterDot(quarter: MoonQuarter, sizeDp: Int, modifier: Modifier = Modifier) {
+private fun CalendarEventLegend(lang: AppLanguage) {
+    val isRu = lang == AppLanguage.RU
+    val items = listOf(
+        CalendarDaySkyMarker(hasBloodMoon = true) to if (isRu) "Затмение" else "Eclipse",
+        CalendarDaySkyMarker(hasSupermoon = true) to if (isRu) "Суперлуние" else "Supermoon",
+        CalendarDaySkyMarker(hasBlueMoon = true) to if (isRu) "Голубая" else "Blue",
+        CalendarDaySkyMarker(hasEclipse = true) to if (isRu) "Событие" else "Event",
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        items.forEachIndexed { idx, (marker, label) ->
+            if (idx > 0) Text("·", color = LunariumColors.Muted, fontSize = 9.5.sp)
+            val tint = calendarDayTintColor(marker) ?: Color.Transparent
+            Box(Modifier.size(6.dp).clip(CircleShape).background(tint).border(0.75.dp, tint.copy(alpha = 0.72f), CircleShape))
+            Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun QuarterDot(quarter: MoonQuarter, sizeDp: Float, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(sizeDp.dp)) {
-        val r = size.minDimension / 2f; val dark = Color(0xFF2B3248); val lit = Color(0xFFE9E3CF); val rim = Color(0xFF8A93AD)
+        val r = size.minDimension / 2f; val dark = Color(0xFF1D2438); val lit = Color(0xFFF6EED0); val rim = Color(0xFFB4C0DC); val stroke = 1.25f * density
         when (quarter) {
-            MoonQuarter.NEW -> { drawCircle(dark, r); drawCircle(rim, r, style = Stroke(1f * density)) }
-            MoonQuarter.FIRST_QUARTER -> { drawCircle(dark, r); drawArc(lit, -90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(1f * density)) }
-            MoonQuarter.FULL -> drawCircle(Color(0xFFF1E9CC), r)
-            MoonQuarter.LAST_QUARTER -> { drawCircle(dark, r); drawArc(lit, 90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(1f * density)) }
+            MoonQuarter.NEW -> { drawCircle(dark, r); drawCircle(rim, r, style = Stroke(stroke)) }
+            MoonQuarter.FIRST_QUARTER -> { drawCircle(dark, r); drawArc(lit, -90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(stroke)) }
+            MoonQuarter.FULL -> { drawCircle(Color(0xFFF6EED0), r); drawCircle(Color(0xFFFFFDF4), r, style = Stroke(0.9f * density)) }
+            MoonQuarter.LAST_QUARTER -> { drawCircle(dark, r); drawArc(lit, 90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(stroke)) }
         }
     }
 }

@@ -4,6 +4,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -35,6 +36,21 @@ fun formatBirthInputDate(year: Int, month1Based: Int, day: Int, lang: AppLanguag
 fun formatDateTime(epochMillis: Long, lang: AppLanguage): String {
     val pattern = if (lang == AppLanguage.RU) "dd-MM-yyyy, HH:mm" else "d MMM, HH:mm"
     return SimpleDateFormat(pattern, localeFor(lang)).format(Date(epochMillis))
+}
+
+fun formatNaturalDay(epochMillis: Long, lang: AppLanguage): String =
+    formatNaturalDayMonth(epochMillis, lang)
+
+fun formatNaturalDateTime(epochMillis: Long, lang: AppLanguage): String {
+    val tz = TimeZone.getDefault()
+    return "${formatNaturalDayMonth(epochMillis, lang, tz)} · ${formatLocalTime(epochMillis, tz)}"
+}
+
+fun formatNaturalEyebrowDate(epochMillis: Long, lang: AppLanguage): String {
+    val loc = localeFor(lang)
+    val weekday = SimpleDateFormat("EEEE", loc).format(Date(epochMillis))
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(loc) else it.toString() }
+    return "$weekday, ${formatNaturalDayMonth(epochMillis, lang)}"
 }
 
 fun formatMonthYear(year: Int, month1Based: Int, lang: AppLanguage): String {

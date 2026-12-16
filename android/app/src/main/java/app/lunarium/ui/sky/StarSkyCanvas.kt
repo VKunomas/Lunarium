@@ -5,16 +5,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -24,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -66,18 +58,6 @@ private class SkyEngine {
     var nextBurstSec = 1.8f
     val pendingBurst = mutableListOf<Pair<Float, Float>>()
 
-    var satActive = false
-    var satPassId = 0
-    var satNextSec = 5.5f
-    var satElapsed = 0f
-    var satDur = 19f
-    var satYFrac = 0.24f
-    var satDir = 1f
-    var satBendFrac = 0.07f
-    var satSlope = 0.03f
-    var satRollSec = 7.5f
-    var satRollPhase = 0.6f
-
     fun step(dt: Float, nowSec: Float) {
         for (slot in twinkles) {
             if (nowSec - slot.startSec >= slot.durSec) {
@@ -107,18 +87,6 @@ private class SkyEngine {
             m.elapsedSec += dt
             if (m.elapsedSec > m.crossSec * (1.15f + m.tailFrac)) mIt.remove()
         }
-        if (!satActive && nowSec >= satNextSec) {
-            satActive = true; satPassId++; satElapsed = 0f; satDur = 15f + Random.nextFloat() * 10f
-            satYFrac = 0.12f + Random.nextFloat() * 0.46f
-            satDir = if (Random.nextFloat() < 0.5f) 1f else -1f
-            satBendFrac = (if (Random.nextFloat() < 0.5f) -1f else 1f) * (0.04f + Random.nextFloat() * 0.07f)
-            satSlope = (Random.nextFloat() - 0.5f) * 0.12f
-            satRollSec = 6f + Random.nextFloat() * 4f
-            satRollPhase = Random.nextFloat() * (2f * PI.toFloat())
-        } else if (satActive) {
-            satElapsed += dt
-            if (satElapsed >= satDur) { satActive = false; satNextSec = nowSec + 20f + Random.nextFloat() * 8f }
-        }
     }
 
     private fun spawnMeteor(crossSec: Float) {
@@ -135,12 +103,27 @@ private class SkyEngine {
     }
 }
 
+private val SPUTNIK_EPOCH_MS = SystemClock.elapsedRealtime()
+private fun sputnikNowSec(): Float = ((SystemClock.elapsedRealtime() - SPUTNIK_EPOCH_MS) / 1000.0).toFloat()
+
 fun isSystemReducedMotion(context: Context): Boolean = try {
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f) == 0f
 } catch (_: Throwable) { false }
 
 @Composable
-fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, modifier: Modifier = Modifier) {
+private fun rememberSputnikLabelLayout(): TextLayoutResult {
+    val density = LocalDensity.current.density
+    val textMeasurer = rememberTextMeasurer()
+    return remember(textMeasurer, density) {
+        textMeasurer.measure(
+            text = SPUTNIK_LABEL,
+            style = TextStyle(color = Color(0xFFB8C4DC), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp),
+        )
+    }
+}
+
+@Composable
+fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, drawSputnik: Boolean = true, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current.density
@@ -148,23 +131,22 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, m
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val engine = remember { SkyEngine() }
     val hapticGate = remember { AmbientHapticGate() }
-    val textMeasurer = rememberTextMeasurer()
-    val sputnikLabelLayout = remember(textMeasurer, density) {
-        textMeasurer.measure(
-            text = SPUTNIK_LABEL,
-            style = TextStyle(color = Color(0xFFB8C4DC), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.4.sp),
-        )
-    }
+    val sputnikLabelLayout = rememberSputnikLabelLayout()
     var timeSec by remember { mutableFloatStateOf(0f) }
     var isResumed by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     DisposableEffect(lifecycleOwner) {
-        val obs = LifecycleEventObserver { _, _ ->
-            isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        val obs = LifecycleEventObserver { _, event ->
+            isResumed = when (event) {
+                Lifecycle.Event.ON_RESUME -> true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP, Lifecycle.Event.ON_DESTROY -> false
+                else -> lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            }
         }
         lifecycleOwner.lifecycle.addObserver(obs)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+        onDispose { isResumed = false; lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     val currentResumed by rememberUpdatedState(isResumed)
     val currentSuppress by rememberUpdatedState(suppressAmbientHaptics)
@@ -172,21 +154,28 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, m
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
         var lastNs = 0L
+        var activeSputnikPassId = -1
         while (true) {
             withFrameNanos { ns ->
                 val dt = if (lastNs == 0L) 0.016f else min(0.05f, (ns - lastNs) / 1_000_000_000f)
                 lastNs = ns; timeSec += dt; engine.step(dt, timeSec)
+                val pass = sputnikPassAt(sputnikNowSec())
+                val satProg = pass?.progress ?: 0f
+                val satFade = if (pass != null) sputnikPassFade(satProg) else 0f
+                val sputnikVisible = pass != null && satFade > 0.15f
+                activeSputnikPassId = if (sputnikVisible && pass != null) pass.passId else -1
+                val ambientMuted = currentSuppress || !LunariumHaptics.isSkyAmbientAllowed
                 for (m in engine.meteors) {
                     if (!m.hapticChecked) {
                         m.hapticChecked = true
-                        if (hapticGate.tryTriggerBrightMeteor(m.glow, SystemClock.elapsedRealtime(), currentResumed, reducedMotion, LunariumHaptics.enabled, currentSuppress)) {
-                            launch { LunariumHaptics.playBrightMeteorPulse(view) { currentResumed && !currentSuppress && !reducedMotion } }
+                        if (hapticGate.tryTriggerBrightMeteor(m.glow, SystemClock.elapsedRealtime(), currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted, sputnikVisible)) {
+                            launch { LunariumHaptics.playBrightMeteorPulse(view) { currentResumed && !currentSuppress && !reducedMotion && activeSputnikPassId == -1 } }
                         }
                     }
                 }
-                val satProg = if (engine.satDur > 0f) (engine.satElapsed / engine.satDur).coerceIn(0f, 1f) else 0f
-                if (hapticGate.tryTriggerSputnikBeep(engine.satActive, satProg, engine.satPassId, currentResumed, reducedMotion, LunariumHaptics.enabled, currentSuppress)) {
-                    launch { LunariumHaptics.playSputnikBeep(view) { currentResumed && !currentSuppress && !reducedMotion } }
+                if (pass != null && satProg >= 0.14f && hapticGate.tryStartSputnikPassBeep(true, satFade, pass.passId, currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted)) {
+                    val passId = pass.passId
+                    launch { LunariumHaptics.playSputnikBeep(view) { currentResumed && !currentSuppress && !reducedMotion && LunariumHaptics.isSkyAmbientAllowed && activeSputnikPassId == passId } }
                 }
             }
         }
@@ -199,17 +188,35 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, m
         drawParallaxStars(tabProgress, timeSec, reducedMotion, engine)
         if (!reducedMotion) {
             drawMeteors(engine.meteors)
-            drawSputnikPass(
-                engine.satActive, engine.satElapsed, engine.satDur, engine.satYFrac, engine.satDir,
-                engine.satBendFrac, engine.satSlope, engine.satRollSec, engine.satRollPhase, sputnikLabelLayout,
-            )
+            if (drawSputnik) sputnikPassAt(sputnikNowSec())?.let { drawSputnikPass(it, sputnikLabelLayout) }
         }
     }
 }
 
-private fun DrawScope.drawSkyBackdrop() {
-    drawRect(Color(0xFF03050C))
+@Composable
+fun SputnikPassOverlay(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    if (reducedMotion) return
+    val sputnikLabelLayout = rememberSputnikLabelLayout()
+    var passNowSec by remember { mutableFloatStateOf(sputnikNowSec()) }
+    LaunchedEffect(Unit) {
+        var wasActive = false
+        while (true) {
+            withFrameNanos {
+                val t = sputnikNowSec()
+                val active = sputnikPassAt(t) != null
+                if (active || wasActive) { passNowSec = t; wasActive = active }
+            }
+        }
+    }
+    Canvas(modifier = modifier.fillMaxSize()) {
+        if (size.width <= 0f || size.height <= 0f) return@Canvas
+        sputnikPassAt(passNowSec)?.let { drawSputnikPass(it, sputnikLabelLayout) }
+    }
 }
+
+private fun DrawScope.drawSkyBackdrop() = drawRect(Color(0xFF03050C))
 
 private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
     val margin = 24f * density

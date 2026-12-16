@@ -1,4 +1,4 @@
-<!-- ideas-index: K-08:3, K-09:2, K-10:2 -->
+<!-- ideas-index: K-08:4, K-09:4, K-10:2 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -12,6 +12,7 @@
 4. Official v2.0 app brand is **Lunarium / Лунариум** with clean package ID `app.lunarium` (D-05); v1.0 web baseline preserved in branch `archive/v1-web`.
 5. Primary build & test loop runs **locally** via `scripts/gradle_local.sh` against the workspace-scoped portable `.toolchain/` (OpenJDK 17 + Gradle 8.10.2 + Android SDK 35, `--offline` inside sandbox after cache warmup; D-06). Laptop has 16 CPU cores + `NVIDIA RTX A2000 (4 GB VRAM)` GPU available for heavy procedural asset/ephemeris tasks.
 6. Release versioning: Phase 2 ships as `1.0.1` (`versionCode 2`); completion of all 4 phases targets `1.1.0`.
+7. **Parallel-by-Default Executor Rule:** when a wave splits into `2–3` independent non-overlapping file tracks, Architect MUST launch `2–3` parallel `executor` workers in isolated `workspace: "share"` working copies with per-worker passports/receipts, reserving sequential runs only for true file/artifact dependencies.
 
 ---
 
@@ -36,10 +37,10 @@
 
 ## Phase 3 — Astronomy+, Visuals & Night Stargazing
 - `✓` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
-- `■` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
-- `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 3]`
+- `✓` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
+- `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 4]`
 
 ## Phase 4 — "Moon World", "My Moon" & Release Polish
-- `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 2]`
+- `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 4]`
 - `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 2]`
 - `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)

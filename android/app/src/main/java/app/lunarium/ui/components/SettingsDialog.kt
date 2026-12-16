@@ -36,6 +36,7 @@ import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.UpdateUiState
 import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatDateTime
@@ -64,6 +65,7 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    SuppressSkyAmbientHaptics()
     val view = LocalView.current
     val notifCopy = remember(lang) { notificationCopyFor(lang) }
     val updateCopy = remember(lang) { updateCopyFor(lang) }

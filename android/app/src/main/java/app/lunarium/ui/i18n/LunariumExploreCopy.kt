@@ -1,0 +1,142 @@
+package app.lunarium.ui.i18n
+
+data class FeatureCopy(
+    val name: String,
+    val hint: String,
+)
+
+data class LunariumExploreCopy(
+    val mapTitle: String,
+    val visibleToday: String,
+    val terminatorShadows: String,
+    val sunlitBasin: String,
+    val nakedEye: String,
+    val binoculars: String,
+    val tabToday: String,
+    val tabCraters: String,
+    val tabMaria: String,
+    val reset: String,
+    val newMoonEmpty: String,
+    val craterLabel: String,
+    val mareLabel: String,
+    val kmUnit: String,
+    val danceTitle: String,
+    val danceSubtitle: String,
+    val danceExplainer: String,
+    val librationLabel: String,
+    val sizeLabel: String,
+    val pauseLabel: String,
+    val playLabel: String,
+    val isRu: Boolean,
+    val features: Map<String, FeatureCopy>,
+) {
+    fun diameterText(diameterKm: Int): String = "Ø $diameterKm $kmUnit"
+
+    fun featureCopy(id: String): FeatureCopy =
+        features[id] ?: FeatureCopy(id, "")
+}
+
+private val RU_FEATURES = mapOf(
+    "mare_crisium" to FeatureCopy("Море Кризисов", "Овальный тёмный бассейн у восточного лимба — заметен даже глазом"),
+    "mare_fecunditatis" to FeatureCopy("Море Изобилия", "Обширная юго-восточная равнина южнее Моря Кризисов"),
+    "mare_tranquillitatis" to FeatureCopy("Море Спокойствия", "Синевато-базальтовая равнина; здесь совершил посадку «Аполлон-11»"),
+    "mare_nectaris" to FeatureCopy("Море Нектара", "Компактное круглое море под прикрытием дуги Алтая"),
+    "mare_serenitatis" to FeatureCopy("Море Ясности", "Ровное круглое море в северной полусфере с ярким кратером Линней"),
+    "mare_imbrium" to FeatureCopy("Море Дождей", "Крупнейший ударный бассейн в обрамлении Апеннин и Альп"),
+    "mare_humorum" to FeatureCopy("Море Влажности", "Тёмный юго-западный бассейн с кратером Гассенди на северном краю"),
+    "oceanus_procellarum" to FeatureCopy("Океан Бурь", "Гигантское западное море, протянувшееся вдоль половины диска"),
+    "petavius" to FeatureCopy("Петавий", "Древний кратер на юго-востоке с центральной горкой и глубокой трещиной"),
+    "theophilus" to FeatureCopy("Теофил", "Террасные валы и тройной центральный пик у края Моря Нектара"),
+    "aristoteles" to FeatureCopy("Аристотель", "Северный кратер-гигант с резкими валами на границе Моря Холода"),
+    "archimedes" to FeatureCopy("Архимед", "Гладкозалитый лавой кратер в Море Дождей без центральной горки"),
+    "plato" to FeatureCopy("Платон", "Тёмное зеркальное дно кратера на северной кромке Моря Дождей"),
+    "eratosthenes" to FeatureCopy("Эратосфен", "Чёткий глубокий кратер у подножия Апеннин — эффектен в первую четверть"),
+    "tycho" to FeatureCopy("Тихо", "Молодой южный кратер с яркой лучевой системой через весь диск"),
+    "clavius" to FeatureCopy("Клавий", "Исполинский южный кратер с дугой малых кратеров внутри вала"),
+    "copernicus" to FeatureCopy("Коперник", "Эталонный ударный кратер с террасами и светлыми лучами выброса"),
+    "kepler" to FeatureCopy("Кеплер", "Яркий лучевой кратер к западу от Коперника на глади Океана Бурь"),
+    "gassendi" to FeatureCopy("Гассенди", "Кольцевая структура на северной границе Моря Влажности"),
+    "aristarchus" to FeatureCopy("Аристарх", "Самый ослепительно яркий кратер Луны на плато Аристарха"),
+    "schickard" to FeatureCopy("Шиккард", "Обширная огороженная равнина у юго-западного лимба — играет при либрации"),
+    "grimaldi" to FeatureCopy("Гримальди", "Самое тёмное базальтовое пятно у западного края лунного диска"),
+)
+
+private val EN_FEATURES = mapOf(
+    "mare_crisium" to FeatureCopy("Mare Crisium", "Isolated oval basin near the eastern limb — easy naked-eye landmark"),
+    "mare_fecunditatis" to FeatureCopy("Mare Fecunditatis", "Broad southeastern basalt plain just south of Mare Crisium"),
+    "mare_tranquillitatis" to FeatureCopy("Mare Tranquillitatis", "Dark bluish plain and historic Apollo 11 landing region"),
+    "mare_nectaris" to FeatureCopy("Mare Nectaris", "Compact rounded sea framed by the Rupes Altai scarp"),
+    "mare_serenitatis" to FeatureCopy("Mare Serenitatis", "Smooth circular northern basin bordered by the Apennines"),
+    "mare_imbrium" to FeatureCopy("Mare Imbrium", "Vast northern impact basin ringed by rugged lunar mountain ranges"),
+    "mare_humorum" to FeatureCopy("Mare Humorum", "Rounded southwestern sea anchored by Gassendi on its north rim"),
+    "oceanus_procellarum" to FeatureCopy("Oceanus Procellarum", "Immense western basalt ocean spanning half the lunar disk"),
+    "petavius" to FeatureCopy("Petavius", "Southeastern crater with prominent central peak and floor rille"),
+    "theophilus" to FeatureCopy("Theophilus", "Stepped terraced walls and triple peak overlooking Mare Nectaris"),
+    "aristoteles" to FeatureCopy("Aristoteles", "Sharp northern rimmed crater bordering Mare Frigoris"),
+    "archimedes" to FeatureCopy("Archimedes", "Lava-flooded smooth-floored crater inside eastern Mare Imbrium"),
+    "plato" to FeatureCopy("Plato", "Dark flat-floored crater perched on Mare Imbrium's northern rim"),
+    "eratosthenes" to FeatureCopy("Eratosthenes", "Deep shadow-filled crater at the tip of the Montes Apenninus"),
+    "tycho" to FeatureCopy("Tycho", "Young southern highland crater radiating bright rays across the disk"),
+    "clavius" to FeatureCopy("Clavius", "Colossal southern walled plain arcing with interior craterlets"),
+    "copernicus" to FeatureCopy("Copernicus", "Textbook terraced crater crowned by luminous ejecta rays"),
+    "kepler" to FeatureCopy("Kepler", "Bright rayed crater set against the dark expanse of Oceanus Procellarum"),
+    "gassendi" to FeatureCopy("Gassendi", "Distinctive walled ring perched along Mare Humorum's north edge"),
+    "aristarchus" to FeatureCopy("Aristarchus", "Brightest crater on the Moon atop the volcanic Aristarchus plateau"),
+    "schickard" to FeatureCopy("Schickard", "Expansive southwestern walled plain revealed well by favorable libration"),
+    "grimaldi" to FeatureCopy("Grimaldi", "Darkest lava-filled basin hugging the Moon's western limb"),
+)
+
+private val RU_EXPLORE_COPY = LunariumExploreCopy(
+    mapTitle = "Телескоп",
+    visibleToday = "Видно сегодня",
+    terminatorShadows = "У терминатора",
+    sunlitBasin = "На солнце",
+    nakedEye = "Глазом",
+    binoculars = "Бинокль",
+    tabToday = "Сегодня",
+    tabCraters = "Кратеры",
+    tabMaria = "Моря",
+    reset = "Сброс",
+    newMoonEmpty = "Новолуние: поверхность в тени — рельеф проявится через пару дней",
+    craterLabel = "Кратер",
+    mareLabel = "Море",
+    kmUnit = "км",
+    danceTitle = "Танец Луны",
+    danceSubtitle = "1 лунация · 29,5 сут",
+    danceExplainer = "Весь лунный месяц за 5 секунд: Луна чуть «дышит» в размере по орбите и мягко покачивается (либрация).",
+    librationLabel = "Либрация",
+    sizeLabel = "Масштаб",
+    pauseLabel = "Пауза",
+    playLabel = "Играть",
+    isRu = true,
+    features = RU_FEATURES,
+)
+
+private val EN_EXPLORE_COPY = LunariumExploreCopy(
+    mapTitle = "Telescope",
+    visibleToday = "Visible today",
+    terminatorShadows = "Terminator shadows",
+    sunlitBasin = "Sunlit basin",
+    nakedEye = "Naked eye",
+    binoculars = "Binoculars",
+    tabToday = "Today",
+    tabCraters = "Craters",
+    tabMaria = "Maria",
+    reset = "Reset",
+    newMoonEmpty = "New Moon: surface in earthshine — craters emerge in a couple of days",
+    craterLabel = "Crater",
+    mareLabel = "Mare",
+    kmUnit = "km",
+    danceTitle = "Moon Dance",
+    danceSubtitle = "1 lunation · 29.5 days",
+    danceExplainer = "A full lunar month in 5 seconds: the Moon gently breathes in size along its orbit and nods slightly (libration).",
+    librationLabel = "Libration",
+    sizeLabel = "Size",
+    pauseLabel = "Pause",
+    playLabel = "Play",
+    isRu = false,
+    features = EN_FEATURES,
+)
+
+fun exploreCopyFor(lang: AppLanguage): LunariumExploreCopy =
+    if (lang == AppLanguage.RU) RU_EXPLORE_COPY else EN_EXPLORE_COPY

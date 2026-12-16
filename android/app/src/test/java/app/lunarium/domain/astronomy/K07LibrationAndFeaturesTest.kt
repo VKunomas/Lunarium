@@ -1,0 +1,99 @@
+package app.lunarium.domain.astronomy
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
+import kotlin.math.abs
+
+class K07LibrationAndFeaturesTest {
+    private val utc = TimeZone.getTimeZone("UTC")
+
+    private fun utcMs(year: Int, month1: Int, day: Int, hour: Int = 12): Long =
+        Calendar.getInstance(utc).apply {
+            clear()
+            set(year, month1 - 1, day, hour, 0, 0)
+        }.timeInMillis
+
+    @Test
+    fun catalogIntegrityHasBothMariaAndCratersWithValidCoordinates() {
+        val features = LunarFeaturesCatalog.FEATURES
+        assertTrue(features.size in 20..24)
+        assertEquals(features.size, features.map { it.id }.toSet().size)
+        assertTrue(features.count { it.kind == LunarFeatureKind.MARE } >= 8)
+        assertTrue(features.count { it.kind == LunarFeatureKind.CRATER } >= 12)
+        assertTrue(features.all { it.latDeg in -85.0..85.0 && it.lonDeg in -85.0..85.0 && it.diameterKm > 0 })
+        assertEquals("tycho", LunarFeaturesCatalog.byId("tycho")?.id)
+        assertEquals("mare_tranquillitatis", LunarFeaturesCatalog.byId("mare_tranquillitatis")?.id)
+    }
+
+    @Test
+    fun opticalLibrationStaysWithinAstronomicalBoundsOverFullYear() {
+        val start = utcMs(2026, 1, 1)
+        var minL = Double.MAX_VALUE
+        var maxL = -Double.MAX_VALUE
+        var minB = Double.MAX_VALUE
+        var maxB = -Double.MAX_VALUE
+        for (day in 0 until 365) {
+            val t = start + day.toLong() * MoonEphemerisTables.MS_PER_DAY_LONG
+            val lib = LunarLibrationAndBinocularsMath.computeLibration(t)
+            assertTrue("lDeg out of bounds: ${lib.librationLonDeg}", abs(lib.librationLonDeg) <= 8.5)
+            assertTrue("bDeg out of bounds: ${lib.librationLatDeg}", abs(lib.librationLatDeg) <= 7.0)
+            minL = minOf(minL, lib.librationLonDeg)
+            maxL = maxOf(maxL, lib.librationLonDeg)
+            minB = minOf(minB, lib.librationLatDeg)
+            maxB = maxOf(maxB, lib.librationLatDeg)
+        }
+        assertTrue("Expected longitudinal libration swing > 8 deg", maxL - minL > 8.0)
+        assertTrue("Expected latitudinal libration swing > 8 deg", maxB - minB > 8.0)
+    }
+
+    @Test
+    fun subsolarLongitudeMatchesPrimaryLunarQuartersAndTerminatorCraters() {
+        val base = utcMs(2026, 4, 1)
+        val newMs = MoonCalculator.nextPhase(base, MoonQuarter.NEW)!!
+        val fqMs = MoonCalculator.nextPhase(newMs, MoonQuarter.FIRST_QUARTER)!!
+        val fullMs = MoonCalculator.nextPhase(fqMs, MoonQuarter.FULL)!!
+        val lqMs = MoonCalculator.nextPhase(fullMs, MoonQuarter.LAST_QUARTER)!!
+
+        val fqLib = LunarLibrationAndBinocularsMath.computeLibration(fqMs)
+        val fullLib = LunarLibrationAndBinocularsMath.computeLibration(fullMs)
+        val lqLib = LunarLibrationAndBinocularsMath.computeLibration(lqMs)
+
+        assertTrue("First Quarter sunLon ~ +90, got ${fqLib.subsolarLonDeg}", fqLib.subsolarLonDeg in 78.0..102.0)
+        assertTrue("Full Moon sunLon ~ 0, got ${fullLib.subsolarLonDeg}", abs(fullLib.subsolarLonDeg) <= 12.0)
+        assertTrue("Last Quarter sunLon ~ -90, got ${lqLib.subsolarLonDeg}", lqLib.subsolarLonDeg in -102.0..-78.0)
+
+        val fqTargets = LunarLibrationAndBinocularsMath.visibleInBinoculars(fqMs, limit = 10)
+        val fqCraters = fqTargets.filter { it.visibilityKind == BinocularVisibilityKind.TERMINATOR_SHADOW }
+        assertTrue(fqCraters.isNotEmpty())
+        assertTrue(fqCraters.all { it.isMorningTerminator })
+
+        val lqTargets = LunarLibrationAndBinocularsMath.visibleInBinoculars(lqMs, limit = 10)
+        val lqCraters = lqTargets.filter { it.visibilityKind == BinocularVisibilityKind.TERMINATOR_SHADOW }
+        assertTrue(lqCraters.isNotEmpty())
+        assertTrue(lqCraters.any { !it.isMorningTerminator })
+    }
+
+    @Test
+    fun projectedFeaturesStayInsideNormalizedDiskRadius() {
+        val proj = LunarLibrationAndBinocularsMath.projectCatalog(utcMs(2026, 6, 15))
+        assertEquals(LunarFeaturesCatalog.FEATURES.size, proj.size)
+        val maxR = MoonLighting.DISK_RADIUS_RATIO + 1e-6
+        assertTrue(proj.all { kotlin.math.hypot(it.nx, it.ny) <= maxR && it.visibleZ > 0.0 })
+    }
+
+    @Test
+    fun moonDanceFramesSpanFullSynodicMonthWithRealScaleAndLibration() {
+        val frames = LunarLibrationAndBinocularsMath.generateMoonDanceFrames(utcMs(2026, 5, 1), frameCount = 60)
+        assertEquals(60, frames.size)
+        assertEquals(0.0, frames.first().offsetDays, 1e-6)
+        assertTrue(frames.last().offsetDays in 28.5..29.6)
+        assertTrue(frames.all { it.scaleFactor in 0.90..1.10 })
+        val minScale = frames.minOf { it.scaleFactor }
+        val maxScale = frames.maxOf { it.scaleFactor }
+        assertTrue("Expected breathing scale diff > 0.05, got ${maxScale - minScale}", maxScale - minScale > 0.05)
+        assertTrue(frames.any { it.illum > 0.97 } && frames.any { it.illum < 0.03 })
+    }
+}
