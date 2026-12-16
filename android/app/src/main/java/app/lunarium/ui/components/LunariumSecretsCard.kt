@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val LUNAR_WHITE = Color(0xFFF4F6FB)
-private val SILVER_COPY = LunariumColors.AccentSilver
+private val SILVER_COPY = LunariumColors.AccentSilver.copy(alpha = 0.76f)
 private val PANEL_GLASS = Color(0xA6090E1B)
 private val SCRIM_GLASS = Color(0x6603050C)
 
@@ -249,7 +249,7 @@ fun LunariumSecretsUpwardOverlay(
                         Box(Modifier.fillMaxWidth().height(1.dp).background(LunariumColors.Border.copy(alpha = 0.55f)))
                         Spacer(Modifier.height(12.dp))
                         Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(if (isRu) "Знаете ли вы?" else "Did you know?", color = LUNAR_WHITE, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(if (isRu) "Знаете ли вы?" else "Did you know?", color = LunariumColors.AccentSilver.copy(alpha = 0.84f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                             tips.forEach { tip ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("◎", color = SILVER_COPY, fontSize = 12.sp)

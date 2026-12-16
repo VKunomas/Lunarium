@@ -38,7 +38,7 @@
 ## Phase 3 — Astronomy+, Visuals, "My Moon" & Living World (GitHub Release Milestone)
 - `✓` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
 - `✓` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
-- `▷` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
+- `✓` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
 - `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility, biorhythms & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 4]`
 - `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md)
 

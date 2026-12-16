@@ -66,19 +66,19 @@ class CycleWidgetOpacityAction : ActionCallback {
 internal fun OpacityToggleButton(widgetKind: String) {
     Box(
         modifier = GlanceModifier
-            .size(20.dp)
+            .size(24.dp)
             .clickable(
                 actionRunCallback<CycleWidgetOpacityAction>(
                     actionParametersOf(WidgetOpacityState.WIDGET_KIND_KEY to widgetKind),
                 ),
             )
-            .padding(3.dp),
+            .padding(4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Image(
             provider = ImageProvider(R.drawable.ic_widget_opacity),
-            contentDescription = "Opacity",
-            modifier = GlanceModifier.size(12.dp),
+            contentDescription = "Widget appearance settings",
+            modifier = GlanceModifier.size(14.dp),
         )
     }
 }

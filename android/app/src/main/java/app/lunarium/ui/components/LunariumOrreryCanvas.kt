@@ -170,10 +170,12 @@ private fun DrawScope.drawOrbitLayer(
 private fun DrawScope.drawPhaseSymbolsIfLayer(
     focus: Offset, orbitScale: Float, displayPhase: Double, perigeePhase: Double, frontLayer: Boolean,
 ) {
-    val r = 3.6.dp.toPx()
-    val radialGap = 11.5.dp.toPx()
-    val pad = r + 4.dp.toPx()
+    val radialGap = 13.dp.toPx()
+    val maxR = 5.6.dp.toPx()
+    val pad = maxR + 4.dp.toPx()
     for (cardinal in CARDINAL_PHASES) {
+        val active = smoothStep(0.095f, 0.0f, phaseDist(displayPhase, cardinal).toFloat())
+        if (active <= 0.005f) continue
         val pt = LunariumOrreryMath.orbitPoint(cardinal, perigeePhase)
         if (pt.inFront != frontLayer) continue
         val pos = toScreen(focus, orbitScale, pt)
@@ -182,28 +184,44 @@ private fun DrawScope.drawPhaseSymbolsIfLayer(
         val cx = (pos.x + (dx / len) * radialGap).coerceIn(pad, size.width - pad)
         val cy = (pos.y + (dy / len) * radialGap).coerceIn(pad, size.height - pad)
         val center = Offset(cx, cy)
-        val active = smoothStep(0.09f, 0.0f, phaseDist(displayPhase, cardinal).toFloat())
-        val alpha = 0.55f + 0.40f * active
+        val r = (4.2f + 1.4f * active).dp.toPx()
+        val alpha = active.coerceIn(0f, 1f)
+        val haloColor = when (cardinal) {
+            0.50 -> Color(0xFFF6F8FF)
+            0.0 -> Color(0xFFAEC6F5)
+            else -> Color(0xFFDCE6FA)
+        }
+        val haloR = r * 2.25f
+        drawCircle(
+            brush = Brush.radialGradient(
+                0.0f to haloColor.copy(alpha = 0.34f * alpha),
+                0.55f to haloColor.copy(alpha = 0.14f * alpha),
+                1.0f to Color.Transparent,
+                center = center,
+                radius = haloR,
+            ),
+            radius = haloR,
+            center = center,
+        )
         when (cardinal) {
             0.50 -> {
-                if (active > 0.08f) drawCircle(Color(0xFFF6F8FF).copy(alpha = 0.16f * active), r * 1.6f, center)
-                drawCircle(Color(0xFFF6F8FF).copy(alpha = alpha), r, center)
+                drawCircle(Color(0xFFF6F8FF).copy(alpha = 0.96f * alpha), r, center)
             }
             0.0 -> {
-                drawCircle(Color(0xFF0A0E18), r, center)
-                drawCircle(Color(0xFFE4ECF8).copy(alpha = alpha), r, center, style = Stroke(0.9.dp.toPx()))
+                drawCircle(Color(0xFF0A0E18).copy(alpha = 0.92f * alpha), r, center)
+                drawCircle(Color(0xFFEAF1FF).copy(alpha = 0.96f * alpha), r, center, style = Stroke(1.05.dp.toPx()))
             }
             else -> {
-                drawCircle(Color(0xFF0A0E18).copy(alpha = 0.85f + 0.15f * active), r, center)
+                drawCircle(Color(0xFF0A0E18).copy(alpha = 0.92f * alpha), r, center)
                 drawArc(
-                    color = Color(0xFFF2F5FC).copy(alpha = alpha),
+                    color = Color(0xFFF2F5FC).copy(alpha = 0.96f * alpha),
                     startAngle = 90f,
                     sweepAngle = 180f,
                     useCenter = true,
                     topLeft = Offset(cx - r, cy - r),
                     size = Size(r * 2f, r * 2f),
                 )
-                drawCircle(Color(0xFFDCE4F2).copy(alpha = alpha * 0.78f), r, center, style = Stroke(0.85.dp.toPx()))
+                drawCircle(Color(0xFFDCE4F2).copy(alpha = 0.88f * alpha), r, center, style = Stroke(0.9.dp.toPx()))
             }
         }
     }

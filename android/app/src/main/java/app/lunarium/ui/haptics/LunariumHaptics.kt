@@ -269,9 +269,18 @@ object LunariumHaptics {
         }
     }
 
-    suspend fun playSputnikBeep(view: View, canContinue: () -> Boolean = { true }) {
-        val timings = longArrayOf(0L, 32L, 135L, 28L)
-        val amplitudes = intArrayOf(0, 125, 0, 100)
+    suspend fun playSputnikBeep(
+        view: View,
+        intensityScale: Float = 1f,
+        canContinue: () -> Boolean = { true },
+    ) {
+        val scale = intensityScale.coerceIn(0.45f, 1f)
+        val firstAmp = (125 * scale).roundToInt().coerceAtLeast(50)
+        val secondAmp = (100 * scale).roundToInt().coerceAtLeast(42)
+        val firstMs = if (scale < 0.99f) 28L else 32L
+        val secondMs = if (scale < 0.99f) 24L else 28L
+        val timings = longArrayOf(0L, firstMs, 135L, secondMs)
+        val amplitudes = intArrayOf(0, firstAmp, 0, secondAmp)
         val beepCode = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
         for (beat in 0 until 48) {
             if (!enabled || !canContinue()) return
@@ -282,13 +291,13 @@ object LunariumHaptics {
                 false
             }
             if (!sent) {
-                if (!vibrateOneShot(view.context, 32L, 125)) {
-                    performTick(view, beepCode, fallbackMs = 32L, fallbackAmp = 125)
+                if (!vibrateOneShot(view.context, firstMs, firstAmp)) {
+                    performTick(view, beepCode, fallbackMs = firstMs, fallbackAmp = firstAmp)
                 }
                 delay(135L)
                 if (!enabled || !canContinue()) return
-                if (!vibrateOneShot(view.context, 28L, 100)) {
-                    performTick(view, beepCode, fallbackMs = 28L, fallbackAmp = 100)
+                if (!vibrateOneShot(view.context, secondMs, secondAmp)) {
+                    performTick(view, beepCode, fallbackMs = secondMs, fallbackAmp = secondAmp)
                 }
             }
             if (beat < 47) delay(620L)

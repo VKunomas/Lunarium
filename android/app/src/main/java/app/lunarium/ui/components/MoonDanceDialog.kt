@@ -32,12 +32,17 @@ import app.lunarium.ui.moon.MoonTextureCache
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.*
-import java.util.Locale
 import kotlin.math.*
 
 private const val DANCE_FRAME_COUNT = 60
 private const val DANCE_TEX_PX = 256
 private const val LOOP_DURATION_MS = 5500L
+
+private fun formatSignedInt(value: Int, suffix: String): String = when {
+    value > 0 -> "+$value$suffix"
+    value < 0 -> "$value$suffix"
+    else -> "0$suffix"
+}
 
 private fun crossedFrame(idx: Int, prev: Int, next: Int): Boolean =
     if (next > prev) idx in (prev + 1)..next else idx > prev || idx <= next
@@ -231,13 +236,15 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
                     color = Color(0x34101524),
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(0.5.dp, LunariumColors.AccentSilver.copy(alpha = 0.18f)),
-                    modifier = Modifier.fillMaxWidth(0.78f).padding(bottom = 6.dp),
+                    modifier = Modifier.fillMaxWidth(0.94f).padding(bottom = 6.dp),
                 ) {
-                    Column(Modifier.padding(horizontal = 10.dp, vertical = 3.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val libValue = "${formatSignedInt(curLibLon.roundToInt(), "°")} · ${formatSignedInt(curLibLat.roundToInt(), "°")}"
+                        val scaleValue = formatSignedInt(((curScale - 1f) * 100f).roundToInt(), "%")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            DanceTelemetryCell(formatNaturalDay(frame.epochMillis, lang), formatPercent(curIllum), Modifier.weight(1.05f, fill = false))
-                            DanceTelemetryCell(copy.librationLabel, String.format(Locale.US, "%+.1f°·%+.1f°", curLibLon, curLibLat), Modifier.weight(1.35f, fill = false))
-                            DanceTelemetryCell(copy.sizeLabel, String.format(Locale.US, "%+.1f%%", (curScale - 1f) * 100f), Modifier.weight(0.90f, fill = false))
+                            DanceTelemetryCell(formatNaturalDay(frame.epochMillis, lang), formatPercent(curIllum), Modifier.weight(1.0f, fill = false))
+                            DanceTelemetryCell(copy.librationLabel, libValue, Modifier.weight(1.45f, fill = false))
+                            DanceTelemetryCell(copy.sizeLabel, scaleValue, Modifier.weight(0.95f, fill = false))
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             LunariumGoldCircleButton(
@@ -296,8 +303,8 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
 
 @Composable
 private fun DanceTelemetryCell(label: String, value: String, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(label, color = LunariumColors.Muted.copy(alpha = 0.84f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(value, color = LunariumColors.Text.copy(alpha = 0.80f), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = LunariumColors.Muted.copy(alpha = 0.84f), fontSize = 9.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(value, color = LunariumColors.Text.copy(alpha = 0.80f), fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }

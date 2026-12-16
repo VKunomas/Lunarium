@@ -206,7 +206,8 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
                 }
                 if (pass != null && satProg >= 0.14f && hapticGate.tryStartSputnikPassBeep(true, satFade, pass.passId, currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted)) {
                     val passId = pass.passId
-                    launch { LunariumHaptics.playSputnikBeep(view) { canPulse() && activeSputnikPassId == passId } }
+                    val intensityScale = hapticGate.currentSputnikIntensityScale()
+                    launch { LunariumHaptics.playSputnikBeep(view, intensityScale = intensityScale) { canPulse() && activeSputnikPassId == passId } }
                 }
                 val comet = cometPassAt(activeSec, unlockedAurora = SkyRewards.cometCatches >= 1)
                 if (comet != null && hapticGate.tryTriggerCometPeakWhisper(true, comet.progress, comet.passId, currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted, sputnikVisible)) {

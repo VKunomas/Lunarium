@@ -133,4 +133,30 @@ class SkyEventHapticGuardTest {
         assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
         assertTrue(cometPassFade(0.5f) > 0.9f)
     }
+
+    @Test
+    fun sputnikIntensityScaleAttenuatesAfterTwoPassesAndResetsOnNewSession() {
+        val gate = AmbientHapticGate()
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 2, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        assertFalse(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 2, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 3, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(0.60f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 4, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(0.60f, gate.currentSputnikIntensityScale(), 1e-6f)
+
+        gate.resetForNewSession()
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+    }
 }

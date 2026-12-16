@@ -33,8 +33,8 @@ private const val PREFS_NAME = "lunarium_prefs"
 private const val KEY_QUIZ_DISCOVERED = "moon_world_quiz_discovered"
 private const val KEY_QUIZ_CORRECT_IDS = "moon_world_quiz_correct_ids"
 private const val KEY_REWARD_QUIZ_CORRECT = "reward_quiz_correct"
-private val SILVER_TEXT = LunariumColors.AccentSilver
-private val SOFT_SILVER = LunariumColors.AccentSilver.copy(alpha = 0.88f)
+private val SILVER_TEXT = LunariumColors.AccentSilver.copy(alpha = 0.76f)
+private val SOFT_SILVER = LunariumColors.AccentSilver.copy(alpha = 0.68f)
 
 @Composable
 fun MoonWorldFlipCard(

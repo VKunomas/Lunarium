@@ -1,10 +1,10 @@
 # K-07b — Unified Gold UI Polish, Frameless 3D Lunarium, Comets/Parallax, Sky Planets & Telescope Sky
 
 ## Live Handoff Block
-- **Status:** `▷` Pass 1–5 landed & verified (`99/99` tests, `2.79 MiB` APK `APK_OK`, all `.kt` `<= 390` lines) -> **4 final micro-polish items (Pass 6 below) recorded for next fresh chat; owner about to commit current baseline**
-- **Stop Point:** Pass 5 verified (`receipt-p5-verify.md`, fresh `Lunarium.apk` `2.79 MiB` `APK_OK`, `99/99` tests). Owner approved Sky scale (`~1/10` bottom horizon), Telescope transparency & collapsible craters, and wider comets; gave 4 final immersive refinements recorded in **Pass 6** below.
-- **Previous Baseline:** Wave 1–3 committed cleanly (`4b08948` plan commit + `a779ffd` code baseline; `93/93` -> `97/97` -> `98/98` -> `99/99` tests, `2.79 MiB <= 8 MB`, all `.kt` files `<= 390` lines).
-- **Next Concrete Step:** In a **fresh chat** (after owner's commit or on `!`), execute the 4 Pass 6 micro-polish items below (`SkyDomeCanvas.kt`, `SkyDomeHorizonSilhouette.kt`, `MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`), verify `:app:testDebugUnitTest --offline` + `:app:assembleRelease --offline` + `scripts/verify_apk.py`, mark `K-07b` `✓` in `_plan/PLAN.md` on `! коммит`, and start `K-10` («Моя Луна», incl. empty-state preview badges & Telescope high-res NASA LRO relief map).
+- **Status:** `✓` Pass 1–6 + owner pre-release micro-polish landed & verified (`100/100` tests, `2.79 MiB` APK `APK_OK`, all 13 modified `.kt` `<= 367` lines) -> **ready for `! коммит` + `! пуш` & GitHub Release tag (`v1.0.4`), then start `K-10` («Моя Луна»)**
+- **Stop Point:** Pass 6 (`receipt-pass6.md`, `receipt-ui.md`, `receipt-haptics-widget.md`, `receipt-final-verify.md`) fully verified post-integration (`100/100` unit tests, fresh `Lunarium.apk` `2.79 MiB` `APK_OK`, 14 owned files modified). Included all 4 Pass 6 items plus owner's 4 pre-release polish additions: Moon World calm moonlight-silver text (`0.76f` / `0.84f` header), Main-screen Moon `+5%` diameter (`282.dp` portrait cap), adaptive Sputnik flyby haptic attenuation (`1.0f` for first 2 passes -> `0.60f` on pass 3+, tap-catch stays `1.0f`), and unmistakable gold 8-tooth settings gear icon on all 3 Glance widgets.
+- **Previous Baseline:** Wave 1–3 + Pass 1–5 committed cleanly (`3f972e2`, `99/99` tests, `2.79 MiB` `APK_OK`).
+- **Next Concrete Step:** On owner `! коммит` + `! пуш`, stage strictly the 14 owned files + `K-07b-design-polish-and-sky-pass.md` + `PLAN.md` (never `_plan/tasks/K-08a-living-rewards-and-moon-flower.md` or `_plan/runs/`), push `main` + release tag (`v1.0.4`, matching `versionName "1.0.4"` / `versionCode 5` in `android/app/build.gradle`) to trigger signed GitHub Release workflow, then move straight into `K-10` («Моя Луна»).
 
 ---
 

@@ -134,7 +134,7 @@ fun MoonTodayScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight && maxHeight < 520.dp
-        val diskSize = if (isLandscape) min(215.dp, maxHeight * 0.64f).coerceAtLeast(150.dp) else minOf(maxWidth * 0.68f, maxHeight * 0.485f).coerceIn(170.dp, 268.dp)
+        val diskSize = if (isLandscape) min(226.dp, maxHeight * 0.67f).coerceAtLeast(158.dp) else minOf(maxWidth * 0.72f, maxHeight * 0.515f).coerceIn(178.dp, 282.dp)
         Box(Modifier.fillMaxSize()) {
             if (isLandscape) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

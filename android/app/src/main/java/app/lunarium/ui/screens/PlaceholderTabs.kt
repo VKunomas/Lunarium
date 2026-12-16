@@ -143,7 +143,7 @@ private fun TarotArcanaCard(title: String, body: String, reducedMotion: Boolean)
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
                 Text(title, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(4.dp))
-                Text(body, color = LunariumColors.AccentSilver, fontSize = 14.sp, lineHeight = 19.sp)
+                Text(body, color = LunariumColors.AccentSilver.copy(alpha = 0.76f), fontSize = 14.sp, lineHeight = 19.sp)
             }
         }
     }

@@ -104,13 +104,17 @@ class AmbientHapticGate(
 ) {
     private var lastMeteorElapsedMs: Long? = null
     private var lastSputnikPassId: Int = -1
+    private var sputnikBeepPassCount: Int = 0
     private var lastCometPassId: Int = -1
 
     fun resetForNewSession() {
         lastMeteorElapsedMs = null
         lastSputnikPassId = -1
+        sputnikBeepPassCount = 0
         lastCometPassId = -1
     }
+
+    fun currentSputnikIntensityScale(): Float = if (sputnikBeepPassCount <= 2) 1f else 0.60f
 
     fun tryTriggerBrightMeteor(
         isGlow: Boolean,
@@ -143,6 +147,7 @@ class AmbientHapticGate(
         if (!satActive || fade < 0.55f || passId == lastSputnikPassId) return false
         if (!canFireAmbientHaptic(isResumed, reducedMotion, hapticsEnabled, suppressAmbientHaptics, isWindowFocused)) return false
         lastSputnikPassId = passId
+        sputnikBeepPassCount += 1
         return true
     }
 
