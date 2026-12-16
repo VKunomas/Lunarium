@@ -40,7 +40,7 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("rollSec=${firstPass.rollSec} should be >= 14f", firstPass.rollSec >= 14f)
 
         for (idx in 0..5) {
-            val p = sputnikPassAt(5.5f + idx * 44.0f)
+            val p = sputnikPassAt(5.5f + (idx * 2) * RARE_EVENT_SLOT_SEC)
             assertNotNull(p)
             assertTrue("pass $idx rollSec=${p!!.rollSec} should be >= 14f", p.rollSec >= 14f)
         }
@@ -149,32 +149,50 @@ class SputnikAndHapticsPolicyTest {
     }
 
     @Test
-    fun sputnikAlwaysFliesLeftToRightAcross20Passes() {
+    fun sputnikAndCometAlternateMutuallyExclusivelyWithOppositeDirections() {
         for (idx in 0 until 20) {
-            val pass = sputnikPassAt(5.5f + idx * 44.0f)
-            assertNotNull("Expected pass at index $idx", pass)
-            assertEquals("Pass $idx dir must be +1f (left-to-right)", 1f, pass!!.dir, 1e-6f)
+            val s = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC + (idx * 2) * RARE_EVENT_SLOT_SEC)
+            assertNotNull("Expected Sputnik at even slot ${idx * 2}", s)
+            assertEquals(1f, s!!.dir, 1e-6f)
+
+            val c = cometPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC + (idx * 2 + 1) * RARE_EVENT_SLOT_SEC)
+            assertNotNull("Expected Comet at odd slot ${idx * 2 + 1}", c)
+            assertEquals(-1f, c!!.dir, 1e-6f)
         }
+
+        var sawSputnik = false
+        var sawComet = false
+        for (tick in 0..1000) {
+            val sec = tick * 0.25f
+            val s = sputnikPassAt(sec)
+            val c = cometPassAt(sec)
+            assertFalse("Sputnik and Comet overlapped at t=$sec", s != null && c != null)
+            if (s != null) sawSputnik = true
+            if (c != null) sawComet = true
+        }
+        assertTrue(sawSputnik && sawComet)
     }
 
     @Test
-    fun earthOrbitPoseOrbitsIn3DWithPerspectiveDepthAndSpin() {
+    fun earthOrbitPoseStaysBehindMoonAndSweepsWideOffEdge() {
         val rest = computeEarthOrbitPose(scrubOffsetDays = 0.0, moonPhase = 0.25, idleSec = 0f)
-        assertEquals(0.34f, rest.offsetXFrac, 0.03f)
-        assertEquals(-0.34f, rest.offsetYFrac, 0.03f)
+        assertEquals(0.42f, rest.offsetXFrac, 0.03f)
+        assertEquals(-0.24f, rest.offsetYFrac, 0.03f)
         assertFalse(rest.inFront)
 
         val idleMoved = computeEarthOrbitPose(scrubOffsetDays = 0.0, moonPhase = 0.25, idleSec = 10f)
-        assertEquals(22.0, ((idleMoved.spinLonDeg - rest.spinLonDeg + 360.0) % 360.0), 0.2)
+        assertEquals(16.0, ((idleMoved.spinLonDeg - rest.spinLonDeg + 360.0) % 360.0), 0.2)
 
-        var sawFront = false
-        var sawBehind = false
-        for (step in -10..10) {
-            val p = computeEarthOrbitPose(scrubOffsetDays = step * 0.6, moonPhase = 0.25, idleSec = 0f)
-            assertTrue("scale ${p.scale} out of [0.72, 1.22]", p.scale in 0.72f..1.22f)
-            assertEquals(p.depthZ > 0.25f, p.inFront)
-            if (p.inFront) sawFront = true else sawBehind = true
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        for (step in -30..30) {
+            val p = computeEarthOrbitPose(scrubOffsetDays = step * 0.5, moonPhase = 0.25, idleSec = 0f)
+            assertFalse("Earth must never render in front of Moon", p.inFront)
+            assertTrue("scale ${p.scale} out of [0.82, 1.06]", p.scale in 0.82f..1.06f)
+            if (p.offsetXFrac < minX) minX = p.offsetXFrac
+            if (p.offsetXFrac > maxX) maxX = p.offsetXFrac
         }
-        assertTrue(sawFront && sawBehind)
+        assertTrue("Expected negative off-edge X < -0.65f, got $minX", minX < -0.65f)
+        assertTrue("Expected positive off-edge X > 0.65f, got $maxX", maxX > 0.65f)
     }
 }

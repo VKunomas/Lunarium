@@ -159,6 +159,8 @@ fun LunariumApp(
                             LunariumTab.MOON -> MoonTodayScreen(
                                 strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
                                 onScrubActiveChange = { isScrubbingMoon = it }, onOpenReminders = { showSettings = true },
+                                onOpenSkyAtlas = { exploreOverlay = ExploreOverlayKind.SKY_ATLAS to it },
+                                onOpenTelescope = { exploreOverlay = ExploreOverlayKind.TELESCOPE to it }, onOpenMoonDance = { exploreOverlay = ExploreOverlayKind.MOON_DANCE to it },
                             )
                             LunariumTab.CALENDAR -> CalendarScreen(
                                 strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },

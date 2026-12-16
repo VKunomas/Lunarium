@@ -146,7 +146,7 @@ object SkyDomeMath {
         )
     }
 
-    /** Stereographic sky-camera projection onto normalized screen space [-1.2..1.2], FOV clamped to 42°..108°. */
+    /** Stereographic sky-camera projection covering tall portrait viewports, FOV clamped to 42°..108°. */
     fun projectSkyAtlas(
         epochMillis: Long, latDeg: Double = DEFAULT_SKY_LAT_DEG, lonDeg: Double = DEFAULT_SKY_LON_DEG,
         viewAzDeg: Double = 180.0, viewAltDeg: Double = 42.0, fovDeg: Double = 78.0, isDefaultLocation: Boolean = true,
@@ -161,7 +161,7 @@ object SkyDomeMath {
             val p = projectToCamera(h.altDeg, h.azDeg, cam)
             val s = SkyAtlasStar(star.id, star.nameEn, star.nameRu, star.mag, star.tint, star.isHero, h.altDeg, h.azDeg, p.sx, p.sy, star.constellationId)
             allById[star.id] = s to p.forwardDot
-            if (p.forwardDot > 0.05 && h.altDeg >= -2.0 && abs(p.sx) <= 1.28 && abs(p.sy) <= 1.28) visibleStars.add(s)
+            if (p.forwardDot > 0.02 && h.altDeg >= -2.0 && abs(p.sx) <= 1.95 && abs(p.sy) <= 2.95) visibleStars.add(s)
         }
         val segments = ArrayList<SkyAtlasSegment>()
         val labels = ArrayList<SkyAtlasLabel>()
@@ -169,22 +169,22 @@ object SkyDomeMath {
             for ((a, b) in c.segments) {
                 val (sa, fa) = allById[a] ?: continue
                 val (sb, fb) = allById[b] ?: continue
-                if (fa > 0.08 && fb > 0.08 && (sa.altDeg >= -4.0 || sb.altDeg >= -4.0) &&
-                    ((abs(sa.sx) <= 1.55 && abs(sa.sy) <= 1.55) || (abs(sb.sx) <= 1.55 && abs(sb.sy) <= 1.55))
+                if (fa > 0.02 && fb > 0.02 && (sa.altDeg >= -5.0 || sb.altDeg >= -5.0) &&
+                    ((abs(sa.sx) <= 2.4 && abs(sa.sy) <= 3.3) || (abs(sb.sx) <= 2.4 && abs(sb.sy) <= 3.3))
                 ) {
                     segments.add(SkyAtlasSegment(c.id, sa.sx, sa.sy, sb.sx, sb.sy))
                 }
             }
             val pts = c.segments.flatMap { listOf(it.first, it.second) }.distinct()
-                .mapNotNull { allById[it] }.filter { it.second > 0.15 && it.first.altDeg >= 3.0 }.map { it.first }
+                .mapNotNull { allById[it] }.filter { it.second > 0.05 && it.first.altDeg >= 1.0 }.map { it.first }
             if (pts.isNotEmpty()) {
                 val lx = pts.sumOf { it.sx } / pts.size; val ly = pts.sumOf { it.sy } / pts.size
-                if (abs(lx) <= 1.15 && abs(ly) <= 1.15) labels.add(SkyAtlasLabel(c.id, c.nameEn, c.nameRu, lx, ly, pts.maxOf { it.altDeg }))
+                if (abs(lx) <= 1.55 && abs(ly) <= 2.45) labels.add(SkyAtlasLabel(c.id, c.nameEn, c.nameRu, lx, ly, pts.maxOf { it.altDeg }))
             }
         }
         val compass = COMPASS_DIRS.mapNotNull { (en, ru, az) ->
             val p = projectToCamera(0.0, az, cam)
-            if (p.forwardDot > 0.10 && abs(p.sx) <= 1.18 && abs(p.sy) <= 1.18) SkyAtlasCompassPoint(en, ru, az, p.sx, p.sy) else null
+            if (p.forwardDot > 0.04 && abs(p.sx) <= 1.85 && abs(p.sy) <= 2.75) SkyAtlasCompassPoint(en, ru, az, p.sx, p.sy) else null
         }
         val moonH = moonHorizontal(epochMillis, latDeg, lonDeg, lstDeg)
         val moonP = projectToCamera(moonH.altDeg, moonH.azDeg, cam)
@@ -201,16 +201,27 @@ object SkyDomeMath {
         )
     }
 
+    fun projectHorizontalToAtlas(
+        altDeg: Double, azDeg: Double, viewAzDeg: Double, viewAltDeg: Double, fovDeg: Double,
+    ): Pair<Double, Double>? {
+        val cam = buildCameraBasis(viewAzDeg, viewAltDeg.coerceIn(-10.0, 89.5), fovDeg.coerceIn(42.0, 108.0))
+        val p = projectToCamera(altDeg, azDeg, cam)
+        return if (p.forwardDot > 0.02 && abs(p.sx) <= 1.95 && abs(p.sy) <= 2.95) p.sx to p.sy else null
+    }
+
     private fun projectMilkyWay(latDeg: Double, lstDeg: Double, cam: CameraBasis): List<SkyAtlasMilkyWayNode?> {
         val raw = StarAtlasCatalog.MILKY_WAY_GALACTIC_PLANE
-        val pts = ArrayList<SkyAtlasMilkyWayNode?>(raw.size * 2 + 1)
+        val pts = ArrayList<SkyAtlasMilkyWayNode?>(raw.size * 4 + 1)
         for (i in raw.indices) {
             val a = raw[i]; val b = raw[(i + 1) % raw.size]
             val ha = equatorialToHorizontal(a.raHours, a.decDeg, latDeg, lstDeg)
             val hb = equatorialToHorizontal(b.raHours, b.decDeg, latDeg, lstDeg)
             appendMwNode(ha.altDeg, ha.azDeg, a.brightness, cam, pts)
-            val mid = horizMidpoint(ha, hb)
-            appendMwNode(mid.altDeg, mid.azDeg, (a.brightness + b.brightness) * 0.5f, cam, pts)
+            for (step in 1..3) {
+                val t = step * 0.25
+                val sub = horizLerp(ha, hb, t)
+                appendMwNode(sub.altDeg, sub.azDeg, a.brightness + (b.brightness - a.brightness) * t.toFloat(), cam, pts)
+            }
         }
         val first = raw.first()
         val h0 = equatorialToHorizontal(first.raHours, first.decDeg, latDeg, lstDeg)
@@ -220,15 +231,15 @@ object SkyDomeMath {
 
     private fun appendMwNode(altDeg: Double, azDeg: Double, brightness: Float, cam: CameraBasis, out: MutableList<SkyAtlasMilkyWayNode?>) {
         val p = projectToCamera(altDeg, azDeg, cam)
-        if (p.forwardDot > 0.08 && altDeg >= -18.0 && hypot(p.sx, p.sy) <= 2.3) out.add(SkyAtlasMilkyWayNode(p.sx, p.sy, brightness, altDeg))
+        if (p.forwardDot > 0.02 && altDeg >= -18.0 && hypot(p.sx, p.sy) <= 3.6) out.add(SkyAtlasMilkyWayNode(p.sx, p.sy, brightness, altDeg))
         else if (out.isNotEmpty() && out.last() != null) out.add(null)
     }
 
-    private fun horizMidpoint(a: HorizontalCoord, b: HorizontalCoord): HorizontalCoord {
+    private fun horizLerp(a: HorizontalCoord, b: HorizontalCoord, t: Double): HorizontalCoord {
         val aAlt = a.altDeg * D2R; val aAz = a.azDeg * D2R; val bAlt = b.altDeg * D2R; val bAz = b.azDeg * D2R
-        val mx = cos(aAlt) * cos(aAz) + cos(bAlt) * cos(bAz)
-        val my = cos(aAlt) * sin(aAz) + cos(bAlt) * sin(bAz)
-        val mz = sin(aAlt) + sin(bAlt)
+        val ax = cos(aAlt) * cos(aAz); val ay = cos(aAlt) * sin(aAz); val az = sin(aAlt)
+        val bx = cos(bAlt) * cos(bAz); val by = cos(bAlt) * sin(bAz); val bz = sin(bAlt)
+        val mx = ax + (bx - ax) * t; val my = ay + (by - ay) * t; val mz = az + (bz - az) * t
         val len = sqrt(mx * mx + my * my + mz * mz).coerceAtLeast(1e-6)
         return HorizontalCoord(asin((mz / len).coerceIn(-1.0, 1.0)) / D2R, LunarDistanceAndEvents.normalizeDeg(atan2(my / len, mx / len) / D2R))
     }
@@ -238,7 +249,7 @@ object SkyDomeMath {
         var current = ArrayList<Pair<Double, Double>>()
         for (azStep in 0..72) {
             val p = projectToCamera(0.0, azStep * 5.0, cam)
-            if (p.forwardDot > 0.08 && hypot(p.sx, p.sy) <= 2.2) current.add(p.sx to p.sy)
+            if (p.forwardDot > 0.02 && hypot(p.sx, p.sy) <= 3.6) current.add(p.sx to p.sy)
             else { if (current.size >= 2) runs.add(current); current = ArrayList() }
         }
         if (current.size >= 2) runs.add(current)

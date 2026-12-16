@@ -29,8 +29,9 @@ private val MW_RIFT_DARK = Color(0xFF03050C)
 private val MW_STAR_TINTS = arrayOf(Color(0xFFFFFFFF), Color(0xFFEEF3FF), Color(0xFFD4E2FF), Color(0xFFC4D8FF))
 
 private val SKY_DUST_GRAINS: List<DustGrain> = Random(7919).let { rng ->
-    List(260) { i ->
-        DustGrain(rng.nextFloat() * 360f, 2f + rng.nextFloat() * 86f, 0.50f + rng.nextFloat() * 0.80f, 0.24f + rng.nextFloat() * 0.46f, rng.nextFloat() * 6.283f, DUST_TINTS[i % DUST_TINTS.size])
+    List(380) { i ->
+        val altDeg = (asin(0.0175 + rng.nextDouble() * 0.9825) * 180.0 / PI).toFloat()
+        DustGrain(rng.nextFloat() * 360f, altDeg, 0.50f + rng.nextFloat() * 0.85f, 0.24f + rng.nextFloat() * 0.48f, rng.nextFloat() * 6.283f, DUST_TINTS[i % DUST_TINTS.size])
     }
 }
 
@@ -63,7 +64,7 @@ fun SkyAtlasFullScreenCanvas(
             .associate { (en, ru) -> en to textMeasurer.measure(if (isRu) ru else en, st) }
     }
     val constellationLayouts = remember(lang, density) {
-        val st = TextStyle(color = LunariumColors.AccentSilver.copy(alpha = 0.66f), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp)
+        val st = TextStyle(color = LunariumColors.AccentGold.copy(alpha = 0.82f), fontSize = 10.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.6.sp)
         StarAtlasCatalog.CONSTELLATIONS.associate { c -> c.id to textMeasurer.measure(if (isRu) c.nameRu else c.nameEn, st) }
     }
     val heroStarLayouts = remember(lang, density) {
@@ -73,6 +74,12 @@ fun SkyAtlasFullScreenCanvas(
     val moonLabelLayout = remember(frame.moon.altDeg.roundToInt(), isRu, density) {
         val label = if (isRu) "Луна · ${frame.moon.altDeg.roundToInt()}°" else "Moon · ${frame.moon.altDeg.roundToInt()}°"
         textMeasurer.measure(label, TextStyle(color = LunariumColors.ScrubGold, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold))
+    }
+    val projectedDust = remember(frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg) {
+        SKY_DUST_GRAINS.mapNotNull { g ->
+            SkyDomeMath.projectHorizontalToAtlas(g.altDeg.toDouble(), g.azDeg.toDouble(), frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg)
+                ?.let { (sx, sy) -> g to Offset(sx.toFloat(), sy.toFloat()) }
+        }
     }
 
     val currentPanZoom by rememberUpdatedState(onPanZoom)
@@ -111,13 +118,13 @@ fun SkyAtlasFullScreenCanvas(
         drawRect(Brush.radialGradient(listOf(Color(0xFF0D1B3D).copy(alpha = 0.42f), Color(0xFF060C1E).copy(alpha = 0.18f), Color.Transparent), Offset(cx, cy * 0.85f), max(size.width, size.height) * 0.85f))
         fun toPx(sx: Double, sy: Double): Offset = Offset(cx + sx.toFloat() * halfSpan, cy + sy.toFloat() * halfSpan)
 
-        drawBackgroundDust(frame, density, timeSec, reducedMotion, cx, cy, halfSpan)
+        drawBackgroundDust(projectedDust, density, timeSec, reducedMotion, cx, cy, halfSpan)
         drawMilkyWayRibbon(frame.milkyWayNodes, halfSpan, frame.fovDeg, density, ::toPx)
         drawHorizonAndGround(frame.horizonRuns, ::toPx)
 
         if (showConstellationLines) {
-            val lineColor = LunariumColors.AccentSilver.copy(alpha = 0.18f)
-            val lineW = 0.85.dp.toPx()
+            val lineColor = Color(0xFFE6ECF8).copy(alpha = 0.44f)
+            val lineW = 1.25.dp.toPx()
             for (seg in frame.segments) drawLine(lineColor, toPx(seg.sx1, seg.sy1), toPx(seg.sx2, seg.sy2), strokeWidth = lineW, cap = StrokeCap.Round)
         }
 
@@ -128,11 +135,13 @@ fun SkyAtlasFullScreenCanvas(
                 drawCatalogStar(star, pt, density, timeSec, reducedMotion, showHeroLabels, heroStarLayouts[star.id])
             }
         }
-        for (lbl in frame.constellationLabels) {
-            val layout = constellationLayouts[lbl.id] ?: continue
-            val pt = toPx(lbl.sx, lbl.sy)
-            if (pt.x in 16f..(size.width - 16f) && pt.y in 24f..(size.height - 24f)) {
-                drawText(layout, topLeft = Offset(pt.x - layout.size.width * 0.5f, pt.y - layout.size.height * 0.5f))
+        if (showConstellationLines) {
+            for (lbl in frame.constellationLabels) {
+                val layout = constellationLayouts[lbl.id] ?: continue
+                val pt = toPx(lbl.sx, lbl.sy)
+                if (pt.x in 16f..(size.width - 16f) && pt.y in 24f..(size.height - 24f)) {
+                    drawText(layout, topLeft = Offset(pt.x - layout.size.width * 0.5f, pt.y - layout.size.height * 0.5f))
+                }
             }
         }
         for (cp in frame.compassPoints) {
@@ -147,19 +156,13 @@ fun SkyAtlasFullScreenCanvas(
 }
 
 private fun DrawScope.drawBackgroundDust(
-    frame: SkyAtlasFrame, density: Float, timeSec: Float, reducedMotion: Boolean, cx: Float, cy: Float, halfSpan: Float,
+    dust: List<Pair<DustGrain, Offset>>, density: Float, timeSec: Float, reducedMotion: Boolean, cx: Float, cy: Float, halfSpan: Float,
 ) {
-    val fovScale = (78.0 / frame.fovDeg).toFloat()
-    val radPerDeg = (PI / 180.0).toFloat()
-    for (g in SKY_DUST_GRAINS) {
-        val dAz = ((g.azDeg - frame.viewAzDeg.toFloat() + 540f) % 360f) - 180f
-        val dAlt = g.altDeg - frame.viewAltDeg.toFloat()
-        if (abs(dAz) > frame.fovDeg * 0.95 || abs(dAlt) > frame.fovDeg * 0.95) continue
-        val px = cx + dAz * cos(g.altDeg * radPerDeg) * (fovScale / 38f) * halfSpan
-        val py = cy - dAlt * (fovScale / 38f) * halfSpan
+    for ((g, sxy) in dust) {
+        val px = cx + sxy.x * halfSpan; val py = cy + sxy.y * halfSpan
         if (px < -4f || px > size.width + 4f || py < -4f || py > size.height + 4f) continue
         val wave = if (reducedMotion) 1f else 0.78f + 0.22f * sin(timeSec * 0.9f + g.phase)
-        drawCircle(g.color.copy(alpha = (g.alpha * wave).coerceIn(0.16f, 0.74f)), g.rDp * density, Offset(px, py))
+        drawCircle(g.color.copy(alpha = (g.alpha * wave).coerceIn(0.16f, 0.76f)), g.rDp * density, Offset(px, py))
     }
 }
 
@@ -174,8 +177,25 @@ private fun DrawScope.drawSoftRadial(c: Offset, r: Float, col: Color, a0: Float,
 }
 
 private fun DrawScope.drawMilkyWayRibbon(nodes: List<SkyAtlasMilkyWayNode?>, halfSpan: Float, fovDeg: Double, density: Float, toPx: (Double, Double) -> Offset) {
-    val bandR = halfSpan * 0.24f * (78.0 / fovDeg).toFloat().coerceIn(0.65f, 1.85f); val cull = bandR * 1.55f
-    for (pass in 0..1) for (i in 0 until nodes.size - 1) {
+    val bandR = halfSpan * 0.24f * (78.0 / fovDeg).toFloat().coerceIn(0.65f, 1.85f); val cull = bandR * 1.6f
+    val runPts = ArrayList<Offset>(32)
+    fun flushRun() {
+        if (runPts.size >= 2) {
+            val path = Path().apply {
+                moveTo(runPts[0].x, runPts[0].y)
+                for (j in 1 until runPts.size - 1) quadraticTo(runPts[j].x, runPts[j].y, (runPts[j].x + runPts[j + 1].x) * 0.5f, (runPts[j].y + runPts[j + 1].y) * 0.5f)
+                lineTo(runPts.last().x, runPts.last().y)
+            }
+            drawPath(path, MW_CLOUD_ICE.copy(alpha = 0.046f), style = Stroke(bandR * 2.25f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, MW_CLOUD_WHITE.copy(alpha = 0.042f), style = Stroke(bandR * 1.25f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, MW_CLOUD_WHITE.copy(alpha = 0.026f), style = Stroke(bandR * 0.56f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, MW_RIFT_DARK.copy(alpha = 0.14f), style = Stroke(bandR * 0.22f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        runPts.clear()
+    }
+    for (n in nodes) if (n == null) flushRun() else runPts.add(toPx(n.sx, n.sy))
+    flushRun()
+    for (i in 0 until nodes.size - 1) {
         val a = nodes[i] ?: continue; val b = nodes[i + 1] ?: continue
         val p1 = toPx(a.sx, a.sy); val p2 = toPx(b.sx, b.sy)
         if ((p1.x < -cull && p2.x < -cull) || (p1.x > size.width + cull && p2.x > size.width + cull)) continue
@@ -183,29 +203,17 @@ private fun DrawScope.drawMilkyWayRibbon(nodes: List<SkyAtlasMilkyWayNode?>, hal
         val dx = p2.x - p1.x; val dy = p2.y - p1.y; val segLen = hypot(dx, dy); if (segLen < 1f) continue
         val tx = dx / segLen; val ty = dy / segLen; val nx = -ty; val ny = tx
         val bright = ((a.brightness + b.brightness) * 0.5f).coerceIn(0.30f, 1f)
-        val seed = ((a.brightness * 10007f).toInt() * 73856093) xor ((b.brightness * 19997f).toInt() * 19349663)
-        fun ptAt(t: Float, n: Float) = Offset(p1.x + tx * segLen * t + nx * n, p1.y + ty * segLen * t + ny * n)
-        if (pass == 0) {
-            val c0 = ptAt(0.22f + hash01(seed + 1) * 0.56f, (hash01(seed + 2) - 0.5f) * bandR * 0.55f)
-            val a0 = (0.028f + hash01(seed + 4) * 0.018f) * (0.55f + 0.45f * bright)
-            drawSoftRadial(c0, bandR * (0.88f + hash01(seed + 3) * 0.44f) * (0.75f + bright * 0.35f), MW_CLOUD_ICE, a0, a0 * 0.40f, 0.48f)
-            for (k in 0..1) {
-                val ck = ptAt(k * 0.48f + 0.12f + hash01(seed + 11 + k * 7) * 0.36f, (hash01(seed + 12 + k * 7) - 0.5f) * bandR * 0.48f)
-                val ak = (0.032f + hash01(seed + 14 + k * 7) * 0.023f) * (0.50f + 0.50f * bright)
-                drawSoftRadial(ck, bandR * (0.52f + hash01(seed + 13 + k * 7) * 0.42f) * (0.72f + bright * 0.38f), MW_CLOUD_WHITE, ak, ak * 0.42f)
-                val cr = ptAt(k * 0.52f + 0.14f + hash01(seed + 31 + k * 5) * 0.30f, (hash01(seed + 32 + k * 5) - 0.5f) * bandR * 0.18f)
-                val ar = (0.18f + hash01(seed + 34 + k * 5) * 0.10f) * (0.68f + 0.32f * bright)
-                drawSoftRadial(cr, bandR * (0.24f + hash01(seed + 33 + k * 5) * 0.18f), MW_RIFT_DARK, ar, ar * 0.38f, 0.55f)
-            }
-        } else {
-            val starCount = if (bright >= 0.76f) 5 else if (bright >= 0.54f) 4 else 2
-            for (k in 0 until starCount) {
-                val u1 = hash01(seed + 51 + k * 13).coerceAtLeast(0.001f); val u2 = hash01(seed + 52 + k * 13)
-                val pos = ptAt(hash01(seed + 53 + k * 13), (sqrt(-2f * ln(u1)) * cos(6.283185f * u2) * bandR * 0.38f).coerceIn(-bandR * 1.15f, bandR * 1.15f))
-                if (pos.x !in -4f..(size.width + 4f) || pos.y !in -4f..(size.height + 4f)) continue
-                val sa = ((0.22f + hash01(seed + 55 + k * 13) * 0.46f) * (0.74f + 0.26f * bright)).coerceIn(0.22f, 0.68f)
-                drawCircle(MW_STAR_TINTS[((seed + k) ushr 4) and 3].copy(alpha = sa), (0.45f + hash01(seed + 54 + k * 13) * 0.65f) * density, pos)
-            }
+        if (bright > 0.58f) drawSoftRadial(Offset((p1.x + p2.x) * 0.5f, (p1.y + p2.y) * 0.5f), bandR * (0.90f + 0.25f * bright), MW_CLOUD_WHITE, 0.015f * bright, 0.006f * bright, 0.45f)
+        val seed = (i * 73856093) xor ((a.brightness * 10007f).toInt() * 19349663)
+        val starCount = if (bright >= 0.76f) 3 else if (bright >= 0.52f) 2 else 1
+        for (k in 0 until starCount) {
+            val u1 = hash01(seed + 51 + k * 13).coerceAtLeast(0.001f); val u2 = hash01(seed + 52 + k * 13)
+            val lat = (sqrt(-2f * ln(u1)) * cos(6.283185f * u2) * bandR * 0.40f).coerceIn(-bandR * 1.15f, bandR * 1.15f)
+            val t = hash01(seed + 53 + k * 13)
+            val pos = Offset(p1.x + tx * segLen * t + nx * lat, p1.y + ty * segLen * t + ny * lat)
+            if (pos.x !in -4f..(size.width + 4f) || pos.y !in -4f..(size.height + 4f)) continue
+            val sa = ((0.20f + hash01(seed + 55 + k * 13) * 0.44f) * (0.74f + 0.26f * bright)).coerceIn(0.20f, 0.64f)
+            drawCircle(MW_STAR_TINTS[((seed + k) ushr 4) and 3].copy(alpha = sa), (0.42f + hash01(seed + 54 + k * 13) * 0.58f) * density, pos)
         }
     }
 }
@@ -213,13 +221,9 @@ private fun DrawScope.drawMilkyWayRibbon(nodes: List<SkyAtlasMilkyWayNode?>, hal
 private fun DrawScope.drawHorizonAndGround(runs: List<List<Pair<Double, Double>>>, toPx: (Double, Double) -> Offset) {
     for (run in runs) {
         if (run.size < 2) continue
-        val groundPath = Path(); val linePath = Path()
-        val first = toPx(run.first().first, run.first().second)
+        val groundPath = Path(); val linePath = Path(); val first = toPx(run.first().first, run.first().second)
         linePath.moveTo(first.x, first.y); groundPath.moveTo(first.x, first.y)
-        for (i in 1 until run.size) {
-            val pt = toPx(run[i].first, run[i].second)
-            linePath.lineTo(pt.x, pt.y); groundPath.lineTo(pt.x, pt.y)
-        }
+        for (i in 1 until run.size) { val pt = toPx(run[i].first, run[i].second); linePath.lineTo(pt.x, pt.y); groundPath.lineTo(pt.x, pt.y) }
         val last = toPx(run.last().first, run.last().second)
         groundPath.lineTo(last.x, size.height + 40f); groundPath.lineTo(first.x, size.height + 40f); groundPath.close()
         drawPath(groundPath, Color(0x9E020308))

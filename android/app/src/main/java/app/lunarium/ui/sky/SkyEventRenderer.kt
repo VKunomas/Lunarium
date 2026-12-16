@@ -24,6 +24,7 @@ const val SPUTNIK_MID_ARC_START = 0.45f
 const val SPUTNIK_MID_ARC_END = 0.62f
 const val STARTUP_METEOR_MORATORIUM_SEC = 2.5f
 const val STARTUP_SPUTNIK_MORATORIUM_SEC = 5.5f
+internal const val RARE_EVENT_SLOT_SEC = 46f
 
 fun canFireAmbientHaptic(
     isResumed: Boolean,
@@ -206,10 +207,11 @@ internal data class SputnikPass(
 internal fun sputnikPassAt(sessionSec: Float): SputnikPass? {
     if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
     val rel = sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC
-    val idx = (rel / 44f).toInt()
-    val inSlot = rel - idx * 44f
+    val idx = (rel / RARE_EVENT_SLOT_SEC).toInt()
+    if (idx % 2 != 0) return null
+    val inSlot = rel - idx * RARE_EVENT_SLOT_SEC
     val rng = Random(idx * 7919L + 104729L)
-    val dur = 15f + rng.nextFloat() * 10f
+    val dur = 15f + rng.nextFloat() * 7f
     if (inSlot >= dur) return null
     return SputnikPass(
         passId = idx + 1, elapsed = inSlot, dur = dur,

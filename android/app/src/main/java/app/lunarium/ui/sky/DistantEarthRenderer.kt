@@ -45,14 +45,14 @@ fun oppositeEarthIllum(moonIllum: Double): Double =
     (1.0 - moonIllum).coerceIn(0.0, 1.0)
 
 fun computeEarthOrbitPose(scrubOffsetDays: Double, moonPhase: Double, idleSec: Float): EarthOrbitPose {
-    val baseAngle = -0.56
-    val theta = baseAngle + scrubOffsetDays * 0.42
-    val x = (0.40 * cos(theta)).toFloat()
-    val y = (-0.26 + 0.14 * sin(theta)).toFloat()
+    val baseAngle = -0.96
+    val theta = baseAngle + scrubOffsetDays * 0.24
+    val x = (0.74 * cos(theta)).toFloat()
+    val y = (-0.12 + 0.14 * sin(theta)).toFloat()
     val depthZ = sin(theta).toFloat()
-    val scale = (0.97f + 0.25f * depthZ).coerceIn(0.72f, 1.22f)
+    val scale = (0.94f + 0.12f * depthZ).coerceIn(0.82f, 1.06f)
     val phaseMod = ((moonPhase % 1.0) + 1.0) % 1.0
-    val rawSpin = -18.0 + phaseMod * 12.0 + scrubOffsetDays * 38.0 + idleSec * 2.2
+    val rawSpin = -20.0 + phaseMod * 12.0 + scrubOffsetDays * 18.0 + idleSec * 1.6
     val spinLonDeg = ((rawSpin % 360.0) + 360.0) % 360.0
     return EarthOrbitPose(
         offsetXFrac = x,
@@ -60,7 +60,7 @@ fun computeEarthOrbitPose(scrubOffsetDays: Double, moonPhase: Double, idleSec: F
         depthZ = depthZ,
         scale = scale,
         spinLonDeg = spinLonDeg,
-        inFront = depthZ > 0.25f,
+        inFront = false,
     )
 }
 
@@ -170,7 +170,7 @@ private fun sampleBilinear(pixels: IntArray, w: Int, h: Int, u: Double, v: Doubl
 
 fun renderNasaEarthBitmap(
     context: Context,
-    sizePx: Int = 128,
+    sizePx: Int = 160,
     earthPhase: Double,
     spinLonDeg: Double,
     outPixels: IntArray? = null,
@@ -204,9 +204,12 @@ fun renderNasaEarthBitmap(
 
         val ndotl = nx * lx + ny * ly + nz * lz
         val lit = smoothstep(-0.08, 0.14, ndotl)
-        val lambert = (0.18 + 0.88 * sqrt(ndotl.coerceAtLeast(0.0))) * (0.76 + 0.24 * nz)
-        val isOcean = db > dr + 16.0 && db > dg + 6.0
-        val spec = if (isOcean && ndotl > 0.0) (nx * nhx + ny * nhy + nz * nhz).coerceAtLeast(0.0).pow(18.0) * 52.0 else 0.0
+        val lambert = (0.28 + 0.84 * sqrt(ndotl.coerceAtLeast(0.0))) * (0.80 + 0.20 * nz)
+        val isOcean = db > dr + 14.0 && db > dg + 4.0
+        val ldr = if (isOcean) (dr * 1.18).coerceAtMost(255.0) else ((dr / 255.0).pow(0.88) * 295.8).coerceAtMost(255.0)
+        val ldg = if (isOcean) (dg * 1.32 + 10.0).coerceAtMost(255.0) else ((dg / 255.0).pow(0.88) * 300.9).coerceAtMost(255.0)
+        val ldb = if (isOcean) (db * 1.56 + 16.0).coerceAtMost(255.0) else ((db / 255.0).pow(0.88) * 306.0).coerceAtMost(255.0)
+        val spec = if (isOcean && ndotl > 0.0) (nx * nhx + ny * nhy + nz * nhz).coerceAtLeast(0.0).pow(16.0) * 68.0 else 0.0
 
         val city = (max(nr, ng) / 255.0).pow(0.85) * 1.45
         val nightGlow = (1.0 - lit)
@@ -214,10 +217,10 @@ fun renderNasaEarthBitmap(
         val baseNightG = 8.0 + city * 205.0 * 0.95
         val baseNightB = 18.0 + city * 115.0 * 0.70
 
-        val rim = (1.0 - nz).coerceIn(0.0, 1.0).pow(3.2) * (0.16 + 0.84 * smoothstep(-0.22, 0.45, ndotl))
-        val r = (dr * lambert * lit + spec * lit + baseNightR * nightGlow + rim * 96.0).roundToInt().coerceIn(0, 255)
-        val g = (dg * lambert * lit + spec * 0.96 * lit + baseNightG * nightGlow + rim * 174.0).roundToInt().coerceIn(0, 255)
-        val b = (db * lambert * lit + spec * 0.92 * lit + baseNightB * nightGlow + rim * 255.0).roundToInt().coerceIn(0, 255)
+        val rim = (1.0 - nz).coerceIn(0.0, 1.0).pow(2.9) * (0.20 + 0.80 * smoothstep(-0.22, 0.45, ndotl))
+        val r = (ldr * lambert * lit + spec * lit + baseNightR * nightGlow + rim * 120.0).roundToInt().coerceIn(0, 255)
+        val g = (ldg * lambert * lit + spec * 0.98 * lit + baseNightG * nightGlow + rim * 196.0).roundToInt().coerceIn(0, 255)
+        val b = (ldb * lambert * lit + spec * 0.96 * lit + baseNightB * nightGlow + rim * 255.0).roundToInt().coerceIn(0, 255)
         val a = (lut.edgeAlpha[i] * 255f).roundToInt().coerceIn(0, 255)
         buf[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
     }
@@ -232,7 +235,7 @@ fun NasaEarthOrb(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val renderPx = 128
+    val renderPx = 160
     val earthPhase = oppositeEarthPhase(moonPhase)
     val phaseKey = ((earthPhase * 720.0).roundToInt()).coerceIn(0, 720)
     val spinKey = ((spinLonDeg * 1.25).roundToInt()).coerceIn(0, 450)
@@ -246,8 +249,8 @@ fun NasaEarthOrb(
             val haloR = size.minDimension * 0.66f
             drawCircle(
                 brush = Brush.radialGradient(
-                    0.50f to Color(0x407CC0FF),
-                    0.78f to Color(0x185BA6FF),
+                    0.50f to Color(0x5288CCFF),
+                    0.78f to Color(0x2060B2FF),
                     1.00f to Color.Transparent,
                     center = center,
                     radius = haloR,

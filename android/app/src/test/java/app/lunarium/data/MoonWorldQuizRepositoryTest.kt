@@ -1,10 +1,16 @@
 package app.lunarium.data
 
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MoonWorldQuizRepositoryTest {
+    private fun resolveRawFile(name: String): File = listOf(
+        File("src/main/res/raw/$name"),
+        File("android/app/src/main/res/raw/$name"),
+    ).firstOrNull { it.isFile }
+        ?: error("Could not locate raw resource $name from ${File(".").absolutePath}")
     @Test
     fun repositoryContains24ValidBilingualQuestions() {
         val questions = MoonWorldQuizRepository.allQuestions()
@@ -75,5 +81,33 @@ class MoonWorldQuizRepositoryTest {
                 "Полая Луна, гипотеза столкновения и необъяснимые аномалии НЛО волнуют исследователей.",
             ),
         )
+    }
+
+    @Test
+    fun rawFactDecksHaveBalancedCategoriesInBothLanguages() {
+        val ruFacts = resolveRawFile("moon_facts_ru.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() }
+        val enFacts = resolveRawFile("moon_facts_en.txt").readLines().map { it.trim() }.filter { it.isNotEmpty() }
+
+        assertEquals(ruFacts.size, enFacts.size)
+        assertTrue("Expected >= 320 pairs, got ${ruFacts.size}", ruFacts.size >= 320)
+
+        for ((lang, deck) in listOf("RU" to ruFacts, "EN" to enFacts)) {
+            val counts = deck.groupingBy { MoonWorldQuizRepository.classifyFactCategory(it) }.eachCount()
+            val total = deck.size.toDouble()
+            for (cat in LunarStoryCategory.entries) {
+                val ratio = (counts[cat] ?: 0) / total
+                assertTrue(
+                    "$lang $cat ratio $ratio out of 0.24..0.44 (${counts[cat]}/${deck.size})",
+                    ratio in 0.24..0.44,
+                )
+            }
+        }
+        ruFacts.indices.forEach { i ->
+            assertEquals(
+                "Category mismatch at line ${i + 1}: RU=${ruFacts[i]} | EN=${enFacts[i]}",
+                MoonWorldQuizRepository.classifyFactCategory(ruFacts[i]),
+                MoonWorldQuizRepository.classifyFactCategory(enFacts[i]),
+            )
+        }
     }
 }

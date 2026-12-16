@@ -41,8 +41,8 @@ private val STAR_LAYERS = listOf(
     StarLayer(290f, 76f, 0.42f, false, listOf(
         StarPt(60f, 120f, 1f, Color(0xFFFFFFFF)), StarPt(180f, 260f, 1f, Color(0xFFE8ECFF)), StarPt(250f, 60f, 1.8f, Color(0xF0FFFFFF)), StarPt(120f, 40f, 1f, Color(0xFFFFFFFF)),
     )),
-    StarLayer(340f, 112f, 0.90f, true, listOf(
-        StarPt(52f, 64f, 2.2f, Color(0xFFFFFFFF)), StarPt(196f, 44f, 1.55f, Color(0xFFD8E4FF)), StarPt(118f, 178f, 1.80f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 2.05f, Color(0xFFE6EEFF)), StarPt(236f, 278f, 1.65f, Color(0xFFFFFFFF)),
+    StarLayer(340f, 112f, 0.72f, true, listOf(
+        StarPt(52f, 64f, 1.6f, Color(0xFFFFFFFF)), StarPt(196f, 44f, 1.2f, Color(0xFFD8E4FF)), StarPt(118f, 178f, 1.38f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 1.52f, Color(0xFFE6EEFF)), StarPt(236f, 278f, 1.28f, Color(0xFFFFFFFF)),
     )),
 )
 
@@ -204,6 +204,7 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
         drawParallaxStars(effectiveParallax, timeSec, reducedMotion, engine)
         if (!reducedMotion) {
             drawMeteors(engine.meteors)
+            cometPassAt(SkySessionClock.sessionSec)?.let { drawCometPass(it) }
             if (drawSputnik) sputnikPassAt(SkySessionClock.sessionSec)?.let { drawSputnikPass(it, sputnikLabelLayout) }
         }
     }
@@ -259,7 +260,7 @@ private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, redu
                 if (layer.hero) {
                     val haloR = rPx * 3.1f
                     drawCircle(Brush.radialGradient(listOf(pt.color.copy(alpha = alpha * 0.22f), Color.Transparent), pos, haloR), haloR, pos)
-                    if (pt.r >= 1.95f) drawCrossGlint(pos, pt.color, alpha * 0.72f, rPx * 4.2f, max(1f, 0.75f * density))
+                    if (pt.r >= 1.45f) drawCrossGlint(pos, pt.color, alpha * 0.58f, rPx * 2.8f, max(1f, 0.68f * density))
                 }
                 drawCircle(pt.color.copy(alpha = alpha), rPx, pos)
             }

@@ -27,8 +27,8 @@ class MoonFactsRepositoryTest {
         val ruFacts = MoonFactsRepository.parseFacts(resolveRawFile("moon_facts_ru.txt").readText(Charsets.UTF_8))
         val enFacts = MoonFactsRepository.parseFacts(resolveRawFile("moon_facts_en.txt").readText(Charsets.UTF_8))
 
-        assertEquals("Expected exact 260 RU facts, got ${ruFacts.size}", 260, ruFacts.size)
-        assertEquals("Expected exact 260 EN facts, got ${enFacts.size}", 260, enFacts.size)
+        assertTrue("Expected >= 320 RU facts, got ${ruFacts.size}", ruFacts.size >= 320)
+        assertTrue("Expected >= 320 EN facts, got ${enFacts.size}", enFacts.size >= 320)
         assertEquals("RU and EN fact counts must match", ruFacts.size, enFacts.size)
 
         val numberPrefix = Regex("""^\d+\.""")

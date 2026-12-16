@@ -143,13 +143,12 @@ private fun FactsFace(strings: LunariumStrings, facts: List<String>, factIdx: In
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconButton(onClick = onPrev, modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)) {
-                Icon(LunariumIcons.ChevronLeft, contentDescription = strings.prevDayCd, tint = LunariumColors.Text, modifier = Modifier.size(16.dp))
-            }
-            Text("#${factIdx + 1} / ${facts.size}", color = LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        IconButton(onClick = onPrev, modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)) {
+            Icon(LunariumIcons.ChevronLeft, contentDescription = if (isRu) "Предыдущая история" else "Previous story", tint = LunariumColors.Text, modifier = Modifier.size(16.dp))
         }
-        ActionGoldPill(label = if (isRu) "Следующий факт" else "Next fact", onClick = onNext)
+        IconButton(onClick = onNext, modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)) {
+            Icon(LunariumIcons.ChevronRight, contentDescription = if (isRu) "Следующая история" else "Next story", tint = LunariumColors.AccentGold, modifier = Modifier.size(16.dp))
+        }
     }
 }
 

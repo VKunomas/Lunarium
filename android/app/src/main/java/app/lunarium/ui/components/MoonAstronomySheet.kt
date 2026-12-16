@@ -237,16 +237,20 @@ fun MoonAstronomySheet(
 
 @Composable
 private fun ConstellationTogglePill(active: Boolean, isRu: Boolean, onClick: () -> Unit) {
-    val border = if (active) LunariumColors.AccentGold.copy(alpha = 0.50f) else LunariumColors.Border
-    val bg = if (active) Color(0x30D9C89A) else Color(0x990A0E1A)
-    val fg = if (active) LunariumColors.AccentGold else LunariumColors.AccentSilver
+    val border = if (active) LunariumColors.AccentGold.copy(alpha = 0.82f) else LunariumColors.Border
+    val bg = if (active) LunariumColors.AccentGold.copy(alpha = 0.24f) else Color(0x880A0E1A)
+    val fg = if (active) LunariumColors.AccentGold else LunariumColors.Muted
     Row(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
-        modifier = Modifier.clip(CircleShape).background(bg).border(1.dp, border, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
+        modifier = Modifier.clip(CircleShape).background(bg).border(if (active) 1.2.dp else 1.dp, border, CircleShape)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
     ) {
         BigDipperIcon(color = fg, modifier = Modifier.size(13.dp))
-        Text(if (isRu) "Созвездия" else "Lines", color = fg, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(
+            if (isRu) "Созвездия" else "Constellations",
+            color = fg, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1, softWrap = false,
+        )
     }
 }
 

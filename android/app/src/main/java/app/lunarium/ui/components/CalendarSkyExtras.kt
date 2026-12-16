@@ -1,11 +1,16 @@
 package app.lunarium.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,16 +20,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
-import app.lunarium.ui.haptics.LunariumHaptics
-import app.lunarium.ui.i18n.AppLanguage
-import app.lunarium.ui.i18n.astroCopyFor
+import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
 import java.util.Locale
@@ -109,70 +110,65 @@ fun buildMonthSkyMarkers(
 }
 
 @Composable
-fun CalendarHeroActionRow(
-    lang: AppLanguage,
-    hasSkyEvent: Boolean,
-    onOpenSky: () -> Unit,
-    onOpenTelescope: () -> Unit,
-    onOpenMoonDance: () -> Unit,
+fun CalendarHeroAstronomySummary(
+    cell: CalendarDayCell,
+    marker: CalendarDaySkyMarker?,
+    strings: LunariumStrings,
     modifier: Modifier = Modifier,
 ) {
-    val view = LocalView.current
-    val isRu = lang == AppLanguage.RU
-    val skyCd = if (isRu) "Звёздное небо и события" else "Starry sky dome and events"
-    val scopeCd = if (isRu) "Телескоп" else "Telescope"
-    val danceCd = if (isRu) "Танец Луны" else "Moon Dance"
-
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ObservatoryCircleButton(
-            contentDescription = skyCd,
-            highlighted = hasSkyEvent,
-            onClick = { LunariumHaptics.tickSoftTap(view); onOpenSky() },
-        ) { tint ->
-            BigDipperIcon(color = tint, modifier = Modifier.size(19.dp))
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                formatNaturalDay(cell.noonMillis, strings.lang),
+                color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+            )
+            AnimatedContent(
+                targetState = cell.quarter,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "heroQuarterLabel",
+            ) { q ->
+                if (q != null) {
+                    Text(
+                        "· ${strings.quarters[q.index]}",
+                        color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        ObservatoryCircleButton(
-            contentDescription = scopeCd,
-            highlighted = false,
-            onClick = { LunariumHaptics.tickSoftTap(view); onOpenTelescope() },
-        ) { tint ->
-            TelescopeIcon(color = tint, modifier = Modifier.size(18.dp))
-        }
-        ObservatoryCircleButton(
-            contentDescription = danceCd,
-            highlighted = false,
-            onClick = { LunariumHaptics.tickSoftTap(view); onOpenMoonDance() },
-        ) { tint ->
-            MoonDanceOrbitalIcon(color = tint, modifier = Modifier.size(19.dp))
+        Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("${formatPercent(cell.moonInfo.illum)} · ${formatAgeDays(cell.moonInfo.age, strings)}", color = LunariumColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        marker?.summaryLabel?.let { summary ->
+            Text(summary, color = calendarHeroEventColor(marker), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun ObservatoryCircleButton(
-    contentDescription: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
-    icon: @Composable (Color) -> Unit,
+fun CalendarNextPhasesMiniRow(
+    nextNewMillis: Long,
+    nextFullMillis: Long,
+    strings: LunariumStrings,
+    modifier: Modifier = Modifier,
 ) {
-    val bg = if (highlighted) LunariumColors.AccentGold.copy(alpha = 0.14f) else Color(0x4D101524)
-    val border = if (highlighted) LunariumColors.AccentGold.copy(alpha = 0.56f) else Color(0x3CD2DAE8)
-    val tint = if (highlighted) LunariumColors.AccentGold else LunariumColors.Text.copy(alpha = 0.90f)
-    Box(
-        modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, border, CircleShape)
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0x0AFFFFFF))
+            .border(0.75.dp, LunariumColors.Border, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        icon(tint)
+        CalendarPhaseStatCell(strings.nextNew, formatCompactDateTime(nextNewMillis, strings.lang), Modifier.weight(1f))
+        CalendarPhaseStatCell(strings.nextFull, formatCompactDateTime(nextFullMillis, strings.lang), Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun CalendarPhaseStatCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(value, color = LunariumColors.Text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

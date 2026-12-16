@@ -1,6 +1,5 @@
 package app.lunarium.ui.screens
 
-import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -17,7 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,7 +24,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.CalendarDayCell
@@ -35,21 +32,15 @@ import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.ui.components.CalendarDaySkyMarker
 import app.lunarium.ui.components.CalendarEventLegend
-import app.lunarium.ui.components.CalendarHeroActionRow
+import app.lunarium.ui.components.CalendarHeroAstronomySummary
+import app.lunarium.ui.components.CalendarNextPhasesMiniRow
 import app.lunarium.ui.components.LunariumIcons
-import app.lunarium.ui.components.MoonAstronomySheet
-import app.lunarium.ui.components.MoonBinocularsOverlay
-import app.lunarium.ui.components.MoonDanceDialog
 import app.lunarium.ui.components.QuarterDot
 import app.lunarium.ui.components.buildMonthSkyMarkers
 import app.lunarium.ui.components.calendarDayTintColor
-import app.lunarium.ui.components.calendarHeroEventColor
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
-import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatMonthYear
-import app.lunarium.ui.i18n.formatNaturalDay
-import app.lunarium.ui.i18n.formatPercent
 import app.lunarium.ui.moon.MiniMoonCanvas
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.sky.isSystemReducedMotion
@@ -58,6 +49,7 @@ import kotlinx.coroutines.delay
 import java.util.Calendar
 import kotlin.random.Random
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun CalendarScreen(
     strings: LunariumStrings,
@@ -80,9 +72,6 @@ fun CalendarScreen(
     var viewYear by remember { mutableIntStateOf(todayYear) }
     var viewMonth by remember { mutableIntStateOf(todayMonth) }
     var selectedDay by remember { mutableIntStateOf(todayDay) }
-    var showSkyEvents by remember { mutableStateOf(false) }
-    var showTelescope by remember { mutableStateOf(false) }
-    var showMoonDance by remember { mutableStateOf(false) }
     var popDay by remember { mutableStateOf<Int?>(null) }
     val popProgress = remember { Animatable(0f) }
 
@@ -117,12 +106,7 @@ fun CalendarScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            CalendarDayHero(
-                selectedCell, skyMarkers[selectedCell.dayOfMonth], strings, onPreviewOnMoon,
-                onOpenSky = { onOpenSkyAtlas?.invoke(selectedCell.noonMillis) ?: run { showSkyEvents = true } },
-                onOpenTelescope = { onOpenTelescope?.invoke(selectedCell.noonMillis) ?: run { showTelescope = true } },
-                onOpenMoonDance = { onOpenMoonDance?.invoke(selectedCell.noonMillis) ?: run { showMoonDance = true } },
-            )
+            CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], strings, onPreviewOnMoon)
             Spacer(Modifier.height(10.dp))
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -167,40 +151,27 @@ fun CalendarScreen(
             }
         }
     }
-    if (showSkyEvents) MoonAstronomySheet(selectedCell.noonMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
-    if (showTelescope) MoonBinocularsOverlay(shownMillis = selectedCell.noonMillis, lang = strings.lang, onDismiss = { showTelescope = false })
-    if (showMoonDance) MoonDanceDialog(anchorEpochMillis = selectedCell.noonMillis, lang = strings.lang, onDismiss = { showMoonDance = false })
 }
 
 @Composable
 private fun CalendarDayHero(
-    cell: CalendarDayCell, marker: CalendarDaySkyMarker?, strings: LunariumStrings,
-    onPreviewOnMoon: (Long) -> Unit, onOpenSky: () -> Unit, onOpenTelescope: () -> Unit, onOpenMoonDance: () -> Unit,
+    cell: CalendarDayCell,
+    marker: CalendarDaySkyMarker?,
+    strings: LunariumStrings,
+    onPreviewOnMoon: (Long) -> Unit,
 ) {
     GlassCard {
-        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
-                MoonDiskCanvas(
-                    phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 104.dp,
-                    accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
-                )
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(formatNaturalDay(cell.noonMillis, strings.lang), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text("${formatPercent(cell.moonInfo.illum)} · ${formatAgeDays(cell.moonInfo.age, strings)}", color = LunariumColors.Muted, fontSize = 12.sp)
-                Box(Modifier.height(16.dp), contentAlignment = Alignment.CenterStart) {
-                    AnimatedContent(targetState = cell.quarter, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) }, label = "heroQuarterLabel") { q ->
-                        if (q != null) Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        else Spacer(Modifier.height(16.dp))
-                    }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
+                    MoonDiskCanvas(
+                        phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 94.dp,
+                        accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
+                    )
                 }
-                marker?.summaryLabel?.let { summary ->
-                    Text(summary, color = calendarHeroEventColor(marker), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Spacer(Modifier.height(2.dp))
-                CalendarHeroActionRow(strings.lang, marker?.hasAnyDot == true, onOpenSky, onOpenTelescope, onOpenMoonDance)
+                CalendarHeroAstronomySummary(cell, marker, strings, Modifier.weight(1f))
             }
+            CalendarNextPhasesMiniRow(cell.moonInfo.nextNewMillis, cell.moonInfo.nextFullMillis, strings)
         }
     }
 }

@@ -24,26 +24,91 @@ data class LunarQuizItem(
 )
 
 object MoonWorldQuizRepository {
-    private val STRONG_MYSTERY = listOf(
-        "hollow", "ufo", "alien", "unexplained", "hypothesis", "theory", "anomal",
-        "hoax", "speculat", "transient", "two moons", "cavorite", "selenite",
-        "полый", "полом", "полая", "нло", "пришел", "инопланет", "необъясн",
-        "гипотез", "теори", "аномал", "мистификац", "умозрител", "две луны",
-        "кейворит", "селенит", "кратковременн",
+    private val SCIENCE_OVERRIDE = listOf(
+        "galileo galilei", "галилео галилей", "babylonian astronomers",
+        "вавилонские астрономы", "mary blagg", "мэри блэгг", "riccioli", "риччоли",
     )
-    private val MYTH_TOKENS = listOf(
-        "myth", "legend", "folklore", "goddess", "god ", "gods", "werewolf", "werewolves",
-        "deity", "fable", "proverb", "superstition", "omen", "charm", "folktale",
-        "миф", "легенд", "фольклор", "бог", "богин", "оборотн", "поверь",
-        "предан", "сказк", "поговорк", "пословиц", "примет", "проклят", "алхим",
+    private val STRONG_MYSTERY_RE = Regex(
+        "(?:^|[^a-zа-яё])(?:" +
+            "hollow moon|hollow, alien|rings? like a|ufo|aliens?|unexplained|hypothes\\w*|theor(?:y|ies)|anomal\\w*|" +
+            "hoax\\w*|speculat\\w*|transient|two moons|cavorite|selenite\\w*|paradox\\w*|coincidence\\w*|illusion\\w*|" +
+            "moonbow\\w*|spawning|mascons?|kreep|synestia|kozyrev|lunar rust|ghost craters?|nwa 032|telephoto|" +
+            "perspective compression|retroreflective|space weathering|callanish|standstill\\w*|pink floyd|" +
+            "moonlight sonata|starry night|beethoven|van gogh|verne|blue moon|black moon|antikythera|ishango|" +
+            "harriot|van eyck|17th-century thinkers|полая луна|полой лун[а-яё]*|полом искусствен[а-яё]*|" +
+            "звенит как|звенела как|звон[а-я]*\\s+колокол[а-яё]*|нло|пришельц[а-яё]*|инопланет[а-яё]*|" +
+            "необъясн[а-яё]*|гипотез[а-яё]*|теори[яией]+|аномал[а-яё]*|мистификац[а-яё]*|умозрител[а-яё]*|" +
+            "две луны|кейворит[а-яё]*|селенит[а-яё]*|кратковременн[а-яё]*|парадокс[а-яё]*|совпаден[а-яё]*|" +
+            "иллюзи[а-яё]*|лунн[а-я]*\\s+радуг[а-яё]*|нерест[а-яё]*|маскон[а-яё]*|синести[а-яё]*|козырев[а-яё]*|" +
+            "ржавчин[а-яё]*|кратеры-призраки|телеобъектив[а-яё]*|обратного рассеяния|космическое выветривание|" +
+            "калланиш[а-яё]*|луностоян[а-яё]*|лунн[а-я]*\\s+сонат[а-яё]*|звёздн[а-я]*\\s+ноч[а-яё]*|" +
+            "бетховен[а-яё]*|ван гог[а-яё]*|жюл[ья]\\s+верн[а-яё]*|голубой лун[а-яё]*|голубая луна|" +
+            "чёрной луной|антикитер[а-яё]*|ишанго|хэрриот[а-яё]*|ван эйк[а-яё]*|лунная радуга|кратковременных|мыслители xvii" +
+            ")(?:$|[^a-zа-яё])",
+        RegexOption.IGNORE_CASE,
     )
-    private val SOFT_MYSTERY = listOf("myster", "strange", "enigma", "ring like", "rings like", "тайн", "загад", "странн", "звенит как")
+    private val MYTH_RE = Regex(
+        "(?:^|[^a-zа-яё])(?:" +
+            "myth\\w*|legend\\w*|folklore|folk\\b|goddess\\w*|gods?|werewol\\w*|deit\\w*|fable\\w*|proverb\\w*|" +
+            "superstition\\w*|omens?|charms?|folktale\\w*|lore|rhyme\\w*|alchemist\\w*|tsukimi|mid-autumn|mooncake\\w*|" +
+            "fair(?:y|ies)|tale of|poet\\w*|poems?|haiku|divine comedy|lullab\\w*|goodnight moon|lunar society|" +
+            "columbus|nicias|anaxagoras|pareidolia|lunatic\\w*|mensis|almanac\\w*|moon-glade|hilal|ramadan|" +
+            "daeboreum|priests?|oracl\\w*|sacred|ritual\\w*|tradition\\w*|thousand and one nights|satire|romans?|" +
+            "shakespeare|ox bones|riddles?|pindar|olympic|wilde|salomé|grimm|arab star|caravans|chuseok|purnama|" +
+            "karwa|sharad|kupala|kalevala|mahina|sina|yemoja|māh|lusin|mtvare|zuhra|buganda|dante|calvino|" +
+            "lorca|pushkin|bulgakov|li bai|bashō|verlaine|kepler|lucian|cyrano|méliès|sailors|wooden-ship|" +
+            "woodcutters|babylonian royal|celtic|slavic|norse|aztec|maya|inca|inuit|polynesi\\w*|maori|māori|" +
+            "yolngu|egyptian\\w*|hindu|baltic|welsh|korean|mexican|navajo|lakota|ojibwe|cherokee|scottish|irish|" +
+            "african|moon-blindness|garden folklore|tibetan|farmers|frost moon|миф[а-яё]*|легенд[а-яё]*|фольклор[а-яё]*|" +
+            "бог[аиу]?|богин[яиюей]*|оборотн[яейи]*|поверь[яей]*|предан[ияей]*|сказк[аиуе]*|поговорк[аиуе]*|" +
+            "пословиц[аы]*|примет[аыу]*|проклят[а-яё]*|алхим[а-яё]*|цукими|середины осени|лунные пряник[иа]*|" +
+            "поэт(?!ому)[а-яё]*|стих[аиоув]*|хайку|божественной комеди[ия]|колыбельн[а-яё]*|баюшки-луна|" +
+            "лунное общество|колумб[а-яё]*|никий|анаксагор[а-яё]*|парейдол[а-яё]*|лунатик[а-яё]*|альманах[а-яё]*|" +
+            "хиляль|рамадан|тэборым|жрец[а-яё]*|оракул[а-яё]*|священ[а-яё]*|обряд[а-яё]*|традиц[а-яё]*|" +
+            "тысячи и одной ночи|сатир[аеы]*|римлян[а-яё]*|шекспир[а-яё]*|гадательных костях|мастер и маргарит[ае]|" +
+            "праздник[а-яё]*|подношен[ияей]*|подставного царя|загадках|пинда[рл]|олимпийск[а-яё]*|уайльд[а-яё]*|" +
+            "саломе[яи]|гримм|стоянки|чусок|пурнама|карва|шарад|купальск[а-яё]*|калевал[ае]|махина|" +
+            "сине и угре|йоруба|мах|лусин|мтваре|зухра|буганда|данте|кальвино|лорк[аи]|пушкин[а-яё]*|" +
+            "ли бо|басё|верлен[а]*|кеплер|лукиан|сирано|мельес[а-яё]*|моряк[а-яё]*|парусник[а-яё]*|" +
+            "садовод[а-яё]*|садовый календарь|лесоруб[а-яё]*|вавилонск[а-яё]*|кельт[а-яё]*|славян[а-яё]*|" +
+            "скандинав[а-яё]*|ацтек[а-яё]*|майя|инк(?:ов|и|ам|ах|ами)?|инуит[а-яё]*|полинези[а-яё]*|маори|" +
+            "йолнгу|егип[а-яё]*|индуист[а-яё]*|балтийск[а-яё]*|валлийск[а-яё]*|корейск[а-яё]*|мексикан[а-яё]*|" +
+            "навахо|лакота|оджибве|шотланд[а-яё]*|ирланд[а-яё]*|африкан[а-яё]*|якутск[а-яё]*|татарск[а-яё]*|" +
+            "башкирск[а-яё]*|карпатск[а-яё]*|перси[а-яё]*|анатоли[а-яё]*|балийск[а-яё]*|волшебн[а-яё]*|" +
+            "народов сан|народн[а-яё]*|серебряную монету|монетк[ау]|небесного ягуара|запрещали|детский стишок|" +
+            "травниках|су ши|мароккан[а-яё]*|лунную слепоту|лунный просвет|воображен[а-яё]*|повести о старике такэтори|тибетск[а-яё]*" +
+            ")(?:$|[^a-zа-яё])",
+        RegexOption.IGNORE_CASE,
+    )
+    private val SOFT_MYSTERY_RE = Regex(
+        "(?:^|[^a-zа-яё])(?:" +
+            "myster\\w*|puzzl\\w*|enigma\\w*|eerie|uncann\\w*|prophetic|unsolved|levitat\\w*|cosmic-ray|heinlein|" +
+            "mistook|misread\\w*|misconception|missing slow-scan|late veneer|cold traps|horizon glow|lava tubes|" +
+            "magma ocean|round instead|orbit tilts|sink endlessly|swallow landers|rewinding|dark side|" +
+            "hidden atmosphere|lush valleys|wet.? and .?dry|occultations|owls and nightjars|curved shadow|" +
+            "fleeting atmosphere|doughnut|century later|flat:|stabilize earth|swarms of lunar insects|sixty-second|" +
+            "echo\\w* for nearly|acoustic|center of mass offset|lunar clocks?|daytime surprise|surprise called|" +
+            "plasma wake|opposition surge|titanium|creak|javelin|blaze like|curiously|тайн[а-яё]*|загад[а-яё]*|" +
+            "головолом[а-яё]*|неразгадан[а-яё]*|пророческ[а-яё]*|жутковат[а-яё]*|парящ[а-яё]*|парить|" +
+            "космических лучей|хайнлайн[а-яё]*|ошибоч[а-яё]*|ошибка в журнале|приняли тёмные|исчезнувш[а-яё]*|" +
+            "поздней бомбардиров[а-яё]*|холодные ловушки|пылевая дымка|пылевую дымку|лавовые туннели|" +
+            "лавовые трубки|океан[а-яё]*\\s+магмы|круглой формы|наклонена примерно|утонут|всосёт модуль|" +
+            "сближение луны|тёмной стороны|скрытую атмосферу|цветущие долины|сухого.? и .?мокрого|покрытия планет|" +
+            "сов и козодоев|по тени затмения|древней атмосферы|бублика|разделяет целый век|плоским диском|" +
+            "стабилизировать наклон|пугающе|озадач[а-яё]*|удивительн[а-яё]*|лунных насекомых|" +
+            "цент[а-яё]* масс луны смещён|дрожали в сухом резонансе|потрескивает|видимости|скрытую подземную|" +
+            "магнитный хвост|титана|обратного пика|лунных молний|шорти|клавий|аномалия декарта|как копьё|" +
+            "морщинистые гряды|груйтуйзен[а-яё]*|черви палоло" +
+            ")(?:$|[^a-zа-яё])",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun classifyFactCategory(factText: String): LunarStoryCategory {
         val lower = factText.lowercase()
-        if (STRONG_MYSTERY.any { it in lower }) return LunarStoryCategory.MYSTERY
-        if (MYTH_TOKENS.any { it in lower }) return LunarStoryCategory.MYTH
-        if (SOFT_MYSTERY.any { it in lower }) return LunarStoryCategory.MYSTERY
+        if (SCIENCE_OVERRIDE.any { it in lower }) return LunarStoryCategory.SCIENCE
+        if (STRONG_MYSTERY_RE.containsMatchIn(factText)) return LunarStoryCategory.MYSTERY
+        if (MYTH_RE.containsMatchIn(factText)) return LunarStoryCategory.MYTH
+        if (SOFT_MYSTERY_RE.containsMatchIn(factText)) return LunarStoryCategory.MYSTERY
         return LunarStoryCategory.SCIENCE
     }
 

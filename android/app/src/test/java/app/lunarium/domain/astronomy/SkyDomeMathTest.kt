@@ -122,4 +122,20 @@ class SkyDomeMathTest {
         assertEquals(180.0, low.azDeg, 1e-6)
         assertEquals(42.0, low.altDeg, 1e-6)
     }
+
+    @Test
+    fun skyAtlasIncludesUpperPortraitThirdStarsAndMilkyWay() {
+        val frame = SkyDomeMath.projectSkyAtlas(
+            epochMillis = sampleEpochMillis, latDeg = 50.0, lonDeg = 15.0,
+            viewAzDeg = 180.0, viewAltDeg = 42.0, fovDeg = 78.0,
+        )
+        assertTrue(
+            "Upper portrait third (sy in -2.1..-1.35) must contain stars",
+            frame.stars.any { it.sy in -2.1..-1.35 },
+        )
+        val dustPt = SkyDomeMath.projectHorizontalToAtlas(
+            altDeg = 60.0, azDeg = 0.0, viewAzDeg = 180.0, viewAltDeg = 58.0, fovDeg = 78.0,
+        )
+        assertTrue("Dust helper must project upper portrait point", dustPt != null && dustPt.second in -2.1..-1.35)
+    }
 }
