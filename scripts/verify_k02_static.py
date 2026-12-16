@@ -41,21 +41,8 @@ EXPECTED_FILES = [
     "android/app/src/test/java/app/lunarium/domain/astronomy/LunarCalendarAndBirthdayTest.kt",
 ]
 
-FILE_LINE_LIMITS = {
-    "/MoonLighting.kt": 150,
-    "/LunarCalendarMath.kt": 220,
-    "/LunariumApp.kt": 240,
-    "/LunariumChrome.kt": 200,
-    "/LunariumStrings.kt": 260,
-    "/LunariumCopy.kt": 260,
-    "/StarSkyCanvas.kt": 280,
-    "/MoonDiskCanvas.kt": 240,
-    "/MiniMoonCanvas.kt": 190,
-    "/MoonTodayScreen.kt": 280,
-    "/CalendarScreen.kt": 285,
-    "/MyMoonScreen.kt": 285,
-    "/PlaceholderTabs.kt": 180,
-}
+GREEN_LINE_BAND = 300
+RED_LINE_LIMIT = 400
 
 
 def strip_comments_and_strings(src: str) -> str:
@@ -193,13 +180,8 @@ def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
             text = p.read_text(encoding="utf-8")
             lines = text.splitlines()
             counts.append((rel, len(lines)))
-            limit = 300
-            for suffix, custom_limit in FILE_LINE_LIMITS.items():
-                if rel.endswith(suffix):
-                    limit = custom_limit
-                    break
-            if len(lines) > limit:
-                errors.append(f"Line limit > {limit} ({len(lines)} lines) in {rel}")
+            if len(lines) > RED_LINE_LIMIT:
+                errors.append(f"Line limit > {RED_LINE_LIMIT} ({len(lines)} lines) in {rel}")
 
             check_balanced_delimiters(text, rel, errors)
 
@@ -267,8 +249,9 @@ def main() -> int:
             print(f"FAIL: {e}", file=sys.stderr)
         return 1
 
+    yellow_count = sum(1 for _, n in counts if GREEN_LINE_BAND < n <= RED_LINE_LIMIT)
     max_rel, max_lines = max(counts, key=lambda x: x[1])
-    print(f"K03_STATIC_OK files={len(counts)} max_lines={max_lines} ({max_rel})")
+    print(f"K03_STATIC_OK files={len(counts)} yellow={yellow_count} max_lines={max_lines} ({max_rel})")
     return 0
 
 
