@@ -24,9 +24,12 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.*
+import kotlin.random.Random
 
 private const val PREFS_NAME = "lunarium_prefs"
 private const val KEY_QUIZ_DISCOVERED = "moon_world_quiz_discovered"
+private const val KEY_QUIZ_CORRECT_IDS = "moon_world_quiz_correct_ids"
+private const val KEY_REWARD_QUIZ_CORRECT = "reward_quiz_correct"
 private val SILVER_TEXT = Color(0xFFD2D8E4)
 private val PEARL_WHITE = Color(0xFFF0F2F7)
 
@@ -48,60 +51,96 @@ fun MoonWorldFlipCard(
     val quizDeck = remember { MoonWorldQuizRepository.allQuestions().shuffled() }
     var quizStep by remember { mutableIntStateOf(0) }
     val quizItem = quizDeck[((quizStep % quizDeck.size) + quizDeck.size) % quizDeck.size]
-    var selectedOption by remember(quizStep) { mutableStateOf<Int?>(null) }
-
-    val celebrationAnim = remember(quizStep) { Animatable(0f) }
-    val shakeAnim = remember(quizStep) { Animatable(0f) }
-    LaunchedEffect(quizStep, selectedOption) {
-        val chosen = selectedOption ?: return@LaunchedEffect
-        if (reducedMotion) return@LaunchedEffect
-        if (chosen == quizItem.correctIndex) { celebrationAnim.snapTo(0f); celebrationAnim.animateTo(1f, tween(850, easing = LinearEasing)) }
-        else { shakeAnim.snapTo(0f); shakeAnim.animateTo(1f, tween(360, easing = LinearEasing)) }
-    }
 
     val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
-    var discoveredIds by remember { mutableStateOf(loadDiscoveredIds(prefs)) }
+    var discoveredIds by remember { mutableStateOf(loadIdSet(prefs, KEY_QUIZ_DISCOVERED)) }
+    var correctIds by remember { mutableStateOf(loadIdSet(prefs, KEY_QUIZ_CORRECT_IDS)) }
     var isQuizMode by remember { mutableStateOf(false) }
+    var flipSeq by remember { mutableIntStateOf(0) }
+    var isFlipping by remember { mutableStateOf(false) }
+    var celebrationSeq by remember { mutableIntStateOf(0) }
+    val tokenTwistAngle = remember { Animatable(0f) }
+    val cardFlipAngle = remember { Animatable(0f) }
 
-    val flipAngle by animateFloatAsState(
-        targetValue = if (isQuizMode) 180f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(500, easing = FastOutSlowInEasing),
-        label = "world_coin_flip",
-    )
+    LaunchedEffect(flipSeq) {
+        if (flipSeq == 0) return@LaunchedEffect
+        val toQuiz = isQuizMode
+        if (reducedMotion) { tokenTwistAngle.snapTo(0f); cardFlipAngle.snapTo(if (toQuiz) 180f else 0f); return@LaunchedEffect }
+        isFlipping = true
+        try {
+            tokenTwistAngle.snapTo(0f)
+            tokenTwistAngle.animateTo(if (toQuiz) -180f else 180f, tween(180, easing = FastOutSlowInEasing))
+            tokenTwistAngle.snapTo(0f)
+            cardFlipAngle.animateTo(if (toQuiz) 180f else 0f, tween(440, easing = FastOutSlowInEasing))
+        } finally { tokenTwistAngle.snapTo(0f); isFlipping = false }
+    }
+
+    val flipAngle = cardFlipAngle.value
     val showQuizFace = flipAngle >= 90f
     val displayRotation = if (showQuizFace) flipAngle - 180f else flipAngle
+    val rawTokenAngle = tokenTwistAngle.value
+    val displayTokenRotation = if (abs(rawTokenAngle) >= 90f) rawTokenAngle - sign(rawTokenAngle) * 180f else rawTokenAngle
     val activeCategory = if (showQuizFace) quizItem.category else MoonWorldQuizRepository.classifyFactCategory(facts[factIdx])
 
     Surface(
         color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border),
-        modifier = modifier.fillMaxWidth().graphicsLayer { rotationY = displayRotation; cameraDistance = 12f * density },
+        modifier = modifier.fillMaxWidth()
+            .animateContentSize(if (reducedMotion) snap() else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow))
+            .graphicsLayer { rotationY = displayRotation; cameraDistance = 12f * density },
     ) {
-        Box(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    CategoryPill(category = activeCategory, isRu = isRu)
-                    CoinFlipToken(showQuizFace, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz") { playCoinFlipHaptic(view); isQuizMode = !isQuizMode }
-                }
-                Spacer(Modifier.height(10.dp))
-                if (!showQuizFace) {
-                    FactsFace(strings, facts, factIdx, reducedMotion, { LunariumHaptics.tickSoftTap(view); factStep-- }, { LunariumHaptics.tickSoftTap(view); factStep++ })
-                } else {
-                    QuizFace(
-                        isRu, quizItem, selectedOption, discoveredIds.size, quizDeck.size,
-                        celebrationAnim.value, shakeAnim.value, reducedMotion,
-                        onSelectOption = { idx ->
-                            if (selectedOption == null) {
-                                selectedOption = idx
-                                if (idx == quizItem.correctIndex) playQuizCorrectHaptic(view) else playQuizWrongHaptic(view)
-                                if (quizItem.id !in discoveredIds) (discoveredIds + quizItem.id).let { discoveredIds = it; saveDiscoveredIds(prefs, it) }
-                            }
-                        },
-                        onNextQuestion = { LunariumHaptics.tickSoftTap(view); quizStep++ },
-                    )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                CategoryPill(category = activeCategory, isRu = isRu)
+                CoinFlipToken(showQuizFace, displayTokenRotation, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz") {
+                    if (!isFlipping) { playCoinFlipHaptic(view); isQuizMode = !isQuizMode; flipSeq++ }
                 }
             }
-            if (showQuizFace && !reducedMotion && celebrationAnim.value > 0f && celebrationAnim.value < 1f) {
-                QuizCelebrationOverlay(celebrationAnim.value, Modifier.matchParentSize())
+            Spacer(Modifier.height(10.dp))
+            if (!showQuizFace) {
+                FactsFace(strings, facts, factIdx, reducedMotion, { LunariumHaptics.tickSoftTap(view); factStep-- }, { LunariumHaptics.tickSoftTap(view); factStep++ })
+            } else {
+                AnimatedContent(
+                    targetState = quizStep,
+                    transitionSpec = {
+                        if (reducedMotion) fadeIn(snap()) togetherWith fadeOut(snap())
+                        else (fadeIn(tween(280, delayMillis = 60)) + slideInVertically(tween(300, easing = FastOutSlowInEasing)) { it / 12 })
+                            .togetherWith(fadeOut(tween(200)) + slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it / 14 })
+                    },
+                    label = "quiz_step_transition",
+                ) { step ->
+                    val stepItem = quizDeck[((step % quizDeck.size) + quizDeck.size) % quizDeck.size]
+                    var selectedOption by remember(step) { mutableStateOf<Int?>(null) }
+                    val celebrationAnim = remember(step) { Animatable(0f) }
+                    val shakeAnim = remember(step) { Animatable(0f) }
+                    LaunchedEffect(step, selectedOption) {
+                        val chosen = selectedOption ?: return@LaunchedEffect
+                        if (reducedMotion) return@LaunchedEffect
+                        if (chosen == stepItem.correctIndex) { celebrationAnim.snapTo(0f); celebrationAnim.animateTo(1f, tween(920, easing = LinearEasing)) }
+                        else { shakeAnim.snapTo(0f); shakeAnim.animateTo(1f, tween(360, easing = LinearEasing)) }
+                    }
+                    Box(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth()) {
+                            QuizFace(
+                                isRu, stepItem, selectedOption, discoveredIds.size, quizDeck.size,
+                                celebrationAnim.value, shakeAnim.value, reducedMotion,
+                                onSelectOption = { idx ->
+                                    if (selectedOption == null) {
+                                        selectedOption = idx
+                                        if (idx == stepItem.correctIndex) {
+                                            celebrationSeq++; playQuizCorrectHaptic(view)
+                                            if (stepItem.id !in correctIds) (correctIds + stepItem.id).let { correctIds = it; recordQuizCorrectReward(prefs, it) }
+                                        } else playQuizWrongHaptic(view)
+                                        if (stepItem.id !in discoveredIds) (discoveredIds + stepItem.id).let { discoveredIds = it; saveIdSet(prefs, KEY_QUIZ_DISCOVERED, it) }
+                                    }
+                                },
+                                onNextQuestion = { LunariumHaptics.tickSoftTap(view); quizStep++ },
+                            )
+                        }
+                        if (!reducedMotion && celebrationAnim.value > 0f && celebrationAnim.value < 1f) {
+                            QuizCelebrationOverlay(celebrationAnim.value, step * 31 + celebrationSeq, Modifier.matchParentSize())
+                        }
+                    }
+                }
             }
         }
     }
@@ -120,31 +159,29 @@ private fun CategoryPill(category: LunarStoryCategory, isRu: Boolean) {
 }
 
 @Composable
-private fun CoinFlipToken(isQuizFace: Boolean, cd: String, onClick: () -> Unit) {
-    val rimColor = if (isQuizFace) LunariumColors.AccentGold else SILVER_TEXT.copy(alpha = 0.65f)
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier.size(34.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated)
-            .border(1.2.dp, rimColor, CircleShape).semantics { contentDescription = cd }.clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Text(if (isQuizFace) "✦" else "?", color = if (isQuizFace) LunariumColors.AccentGold else PEARL_WHITE, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
+private fun CoinFlipToken(isQuizFace: Boolean, rotationYDeg: Float, cd: String, onClick: () -> Unit) = Box(
+    contentAlignment = Alignment.Center,
+    modifier = Modifier.size(34.dp).graphicsLayer { rotationY = rotationYDeg; cameraDistance = 8f * density }
+        .clip(CircleShape).background(LunariumColors.SurfaceElevated)
+        .border(1.2.dp, LunariumColors.AccentGold, CircleShape).semantics { contentDescription = cd }.clickable(role = Role.Button, onClick = onClick),
+) { Text(if (isQuizFace) "✦" else "?", color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
 
 @Composable
 private fun FactsFace(strings: LunariumStrings, facts: List<String>, factIdx: Int, reducedMotion: Boolean, onPrev: () -> Unit, onNext: () -> Unit) {
     val isRu = strings.lang == AppLanguage.RU
     Text(strings.factTitle, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(8.dp))
-    Box(Modifier.fillMaxWidth().heightIn(min = 128.dp).clickable(role = Role.Button, onClick = onNext), contentAlignment = Alignment.CenterStart) {
-        Crossfade(targetState = factIdx, modifier = Modifier.fillMaxWidth(), animationSpec = if (reducedMotion) snap() else tween(420), label = "story_fade") { idx ->
-            Box(Modifier.fillMaxWidth().heightIn(min = 128.dp), contentAlignment = Alignment.CenterStart) { Text(facts[idx], color = LunariumColors.Text, fontSize = 14.5.sp, lineHeight = 20.sp) }
+    Box(Modifier.fillMaxWidth().height(148.dp).clickable(role = Role.Button, onClick = onNext), contentAlignment = Alignment.CenterStart) {
+        Crossfade(targetState = factIdx, modifier = Modifier.fillMaxSize(), animationSpec = if (reducedMotion) snap() else tween(420), label = "story_fade") { idx ->
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.CenterStart) {
+                Text(facts[idx], color = LunariumColors.Text, fontSize = 14.5.sp, lineHeight = 20.5.sp)
+            }
         }
     }
     Spacer(Modifier.height(10.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = onPrev, modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)) {
-            Icon(LunariumIcons.ChevronLeft, contentDescription = if (isRu) "Предыдущая история" else "Previous story", tint = LunariumColors.Text, modifier = Modifier.size(16.dp))
+            Icon(LunariumIcons.ChevronLeft, contentDescription = if (isRu) "Предыдущая история" else "Previous story", tint = LunariumColors.AccentGold, modifier = Modifier.size(16.dp))
         }
         IconButton(onClick = onNext, modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)) {
             Icon(LunariumIcons.ChevronRight, contentDescription = if (isRu) "Следующая история" else "Next story", tint = LunariumColors.AccentGold, modifier = Modifier.size(16.dp))
@@ -199,7 +236,11 @@ private fun QuizFace(
             }
         }
     }
-    AnimatedVisibility(visible = selectedOption != null, enter = fadeIn()) {
+    AnimatedVisibility(
+        visible = selectedOption != null,
+        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(240)) + expandVertically(tween(260, easing = FastOutSlowInEasing)),
+        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(180)) + shrinkVertically(tween(200)),
+    ) {
         Column {
             Spacer(Modifier.height(12.dp))
             Text(if (isRu) item.explanationRu else item.explanationEn, color = SILVER_TEXT, fontSize = 13.sp, lineHeight = 19.sp)
@@ -211,53 +252,80 @@ private fun QuizFace(
     }
 }
 
+private data class SparkleArc(
+    val delay: Float, val duration: Float, val sx: Float, val sy: Float, val cx: Float, val cy: Float,
+    val ex: Float, val ey: Float, val scale: Float, val freq: Float, val phase: Float, val warmGold: Boolean,
+)
+
 @Composable
-private fun QuizCelebrationOverlay(progress: Float, modifier: Modifier = Modifier) {
+private fun QuizCelebrationOverlay(progress: Float, seed: Int, modifier: Modifier = Modifier) {
+    val arcs = remember(seed) {
+        val rng = Random(seed)
+        List(2 + rng.nextInt(2)) { idx ->
+            val sx = 0.08f + rng.nextFloat() * 0.84f; val sy = 0.62f + rng.nextFloat() * 0.28f
+            val dir = if (sx < 0.5f) 1f else -1f
+            val ex = (sx + dir * (0.24f + rng.nextFloat() * 0.48f)).coerceIn(0.06f, 0.94f)
+            val ey = 0.06f + rng.nextFloat() * 0.28f
+            val cx = ((sx + ex) * 0.5f + (rng.nextFloat() - 0.5f) * 0.40f).coerceIn(0.04f, 0.96f)
+            val cy = (min(sy, ey) - 0.14f - rng.nextFloat() * 0.22f).coerceIn(0.02f, 0.78f)
+            SparkleArc(idx * 0.11f + rng.nextFloat() * 0.07f, 0.54f + rng.nextFloat() * 0.18f, sx, sy, cx, cy, ex, ey,
+                0.80f + rng.nextFloat() * 0.52f, 11f + rng.nextFloat() * 7f, rng.nextFloat() * (2f * PI.toFloat()), rng.nextBoolean())
+        }
+    }
     Canvas(modifier = modifier) {
         val w = size.width; val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
-        fun arcPt(u: Float): Offset {
-            val inv = 1f - u
-            return Offset(inv * inv * w * 0.06f + 2f * inv * u * w * 0.46f + u * u * w * 0.94f, inv * inv * h * 0.78f + 2f * inv * u * h * 0.12f + u * u * h * 0.24f)
-        }
-        val t = (progress / 0.72f).coerceIn(0f, 1f)
-        val meteorFade = 1f - ((progress - 0.5f) / 0.5f).coerceIn(0f, 1f)
-        if (meteorFade > 0.01f && t > 0.02f) {
-            val startU = max(0f, t - 0.28f)
-            for (s in 0 until 10) {
-                val f0 = s / 10f; val f1 = (s + 1) / 10f
-                drawLine(Color(0xFFFFE599).copy(alpha = f1 * 0.9f * meteorFade), arcPt(startU + (t - startU) * f0), arcPt(startU + (t - startU) * f1), (0.8f + 2.1f * f1) * density, StrokeCap.Round)
+        val starPath = Path()
+        for (arc in arcs) {
+            val u = (progress - arc.delay) / arc.duration
+            if (u <= 0f || u >= 1f) continue
+            val env = sin(u * PI.toFloat())
+            fun pt(t: Float): Offset {
+                val inv = 1f - t
+                return Offset((inv * inv * arc.sx + 2f * inv * t * arc.cx + t * t * arc.ex) * w, (inv * inv * arc.sy + 2f * inv * t * arc.cy + t * t * arc.ey) * h)
             }
-            val head = arcPt(t); val glowR = 14f * density
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF8DF).copy(alpha = 0.95f * meteorFade), Color(0xFFFFD878).copy(alpha = 0.4f * meteorFade), Color.Transparent), head, glowR), glowR, head)
-        }
-        for (i in 0 until 12) {
-            val origin = arcPt((0.12f + i * 0.072f).coerceIn(0.08f, 0.92f))
-            val ang = i * 2.39996f; val drift = (14f + (i % 4) * 8f) * density * progress
-            val pos = Offset(origin.x + cos(ang) * drift, origin.y + sin(ang) * drift - 8f * density * progress)
-            val alpha = (sin(progress * PI.toFloat()) * (0.55f + 0.45f * sin(progress * 14f + i * 1.3f))).coerceIn(0f, 1f)
-            val col = if (i % 2 == 0) Color(0xFFFFD878) else Color(0xFFFFF7E2)
-            drawCircle(col.copy(alpha = alpha * 0.3f), 5.5f * density, pos)
-            drawCircle(col.copy(alpha = alpha), (1.4f + (i % 3) * 0.45f) * density, pos)
+            val startU = max(0f, u - 0.28f)
+            val tailCol = if (arc.warmGold) Color(0xFFFFDF88) else Color(0xFFFFECB3)
+            for (s in 0 until 8) {
+                val f0 = s / 8f; val f1 = (s + 1) / 8f
+                drawLine(tailCol.copy(alpha = f1 * 0.85f * env), pt(startU + (u - startU) * f0), pt(startU + (u - startU) * f1), (0.7f + 1.8f * f1) * arc.scale * density, StrokeCap.Round)
+            }
+            for (m in 0 until 4) {
+                val mu = (u - 0.05f - m * 0.065f).coerceIn(0f, 1f)
+                if (mu <= 0.01f) continue
+                val tw = 0.45f + 0.55f * sin(progress * arc.freq + arc.phase + m * 1.9f)
+                drawCircle(Color(0xFFFFF4D2).copy(alpha = env * tw * (0.75f - m * 0.14f)), (1.1f + (1 - m % 2) * 0.5f) * arc.scale * density, pt(mu))
+            }
+            val head = pt(u); val twinkle = 0.72f + 0.28f * sin(progress * arc.freq + arc.phase)
+            val arm = 8.5f * arc.scale * twinkle * density; val waist = arm * 0.22f; val glowR = 13f * arc.scale * density
+            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF8E2).copy(alpha = 0.92f * env), Color(0xFFFFD878).copy(alpha = 0.42f * env), Color.Transparent), head, glowR), glowR, head)
+            starPath.reset()
+            starPath.moveTo(head.x, head.y - arm); starPath.lineTo(head.x + waist, head.y - waist)
+            starPath.lineTo(head.x + arm, head.y); starPath.lineTo(head.x + waist, head.y + waist)
+            starPath.lineTo(head.x, head.y + arm); starPath.lineTo(head.x - waist, head.y + waist)
+            starPath.lineTo(head.x - arm, head.y); starPath.lineTo(head.x - waist, head.y - waist)
+            starPath.close()
+            drawPath(starPath, Color(0xFFFFF6D6).copy(alpha = 0.95f * env))
         }
     }
 }
 
 @Composable
-private fun ActionGoldPill(label: String, onClick: () -> Unit) {
-    Surface(
-        color = LunariumColors.AccentGold.copy(alpha = 0.14f), shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
-        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick),
-    ) { Text(label, color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
-}
+private fun ActionGoldPill(label: String, onClick: () -> Unit) = Surface(
+    color = LunariumColors.AccentGold.copy(alpha = 0.14f), shape = RoundedCornerShape(999.dp),
+    border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
+    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick),
+) { Text(label, color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
 
-private fun loadDiscoveredIds(prefs: SharedPreferences): Set<String> =
-    prefs.getString(KEY_QUIZ_DISCOVERED, "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+private fun loadIdSet(prefs: SharedPreferences, key: String): Set<String> =
+    prefs.getString(key, "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
-private fun saveDiscoveredIds(prefs: SharedPreferences, ids: Set<String>) {
-    prefs.edit().putString(KEY_QUIZ_DISCOVERED, ids.sorted().joinToString(",")).apply()
-}
+private fun saveIdSet(prefs: SharedPreferences, key: String, ids: Set<String>) =
+    prefs.edit().putString(key, ids.sorted().joinToString(",")).apply()
+
+private fun recordQuizCorrectReward(prefs: SharedPreferences, correctIds: Set<String>) =
+    prefs.edit().putString(KEY_QUIZ_CORRECT_IDS, correctIds.sorted().joinToString(","))
+        .putInt(KEY_REWARD_QUIZ_CORRECT, prefs.getInt(KEY_REWARD_QUIZ_CORRECT, 0) + 1).apply()
 
 private fun playCoinFlipHaptic(view: View) { if (!vibrateDirect(view, longArrayOf(0L, 14L, 40L, 10L), intArrayOf(0, 165, 0, 110))) LunariumHaptics.tickLensDetent(view) }
 private fun playQuizCorrectHaptic(view: View) { if (!vibrateDirect(view, longArrayOf(0L, 18L, 48L, 26L), intArrayOf(0, 145, 0, 210))) LunariumHaptics.accentMilestone(view) }

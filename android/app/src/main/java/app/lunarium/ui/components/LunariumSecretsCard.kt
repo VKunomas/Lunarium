@@ -2,16 +2,22 @@ package app.lunarium.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -48,21 +55,38 @@ private val PANEL_GLASS = Color(0xF0080C18)
 
 private data class StarlightGlint(
     val xFrac: Float,
-    val yDp: Float,
+    val yFrac: Float,
     val delayFrac: Float,
     val maxRadiusDp: Float,
+    val driftYDp: Float,
     val isGold: Boolean,
 )
 
-private val STARLIGHT_GLINTS = listOf(
-    StarlightGlint(0.08f, 20f, 0.00f, 9.5f, false),
-    StarlightGlint(0.21f, 12f, 0.11f, 7.5f, true),
-    StarlightGlint(0.37f, 26f, 0.22f, 6.5f, false),
-    StarlightGlint(0.53f, 14f, 0.34f, 8.5f, true),
-    StarlightGlint(0.70f, 22f, 0.46f, 7.0f, false),
-    StarlightGlint(0.86f, 15f, 0.58f, 9.0f, true),
-    StarlightGlint(0.93f, 44f, 0.67f, 6.5f, false),
-    StarlightGlint(0.11f, 56f, 0.75f, 7.5f, true),
+private val STARLIGHT_GLINTS: List<StarlightGlint> = listOf(
+    StarlightGlint(0.08f, 0.05f, 0.00f, 9.5f, 10f, false),
+    StarlightGlint(0.24f, 0.08f, 0.06f, 7.5f, 12f, true),
+    StarlightGlint(0.52f, 0.04f, 0.10f, 8.5f, 11f, true),
+    StarlightGlint(0.84f, 0.07f, 0.14f, 9.0f, 13f, false),
+    StarlightGlint(0.14f, 0.19f, 0.18f, 7.0f, 14f, true),
+    StarlightGlint(0.41f, 0.16f, 0.21f, 6.5f, 11f, false),
+    StarlightGlint(0.71f, 0.21f, 0.24f, 8.5f, 15f, true),
+    StarlightGlint(0.92f, 0.17f, 0.27f, 6.8f, 12f, false),
+    StarlightGlint(0.07f, 0.36f, 0.30f, 8.0f, 14f, false),
+    StarlightGlint(0.32f, 0.33f, 0.33f, 9.5f, 16f, true),
+    StarlightGlint(0.61f, 0.38f, 0.36f, 7.2f, 13f, false),
+    StarlightGlint(0.87f, 0.34f, 0.39f, 8.2f, 15f, true),
+    StarlightGlint(0.19f, 0.51f, 0.41f, 7.5f, 14f, true),
+    StarlightGlint(0.48f, 0.49f, 0.43f, 9.8f, 17f, false),
+    StarlightGlint(0.76f, 0.54f, 0.45f, 7.4f, 13f, true),
+    StarlightGlint(0.93f, 0.58f, 0.47f, 6.8f, 12f, false),
+    StarlightGlint(0.10f, 0.69f, 0.49f, 8.8f, 16f, false),
+    StarlightGlint(0.36f, 0.67f, 0.51f, 7.0f, 14f, true),
+    StarlightGlint(0.64f, 0.72f, 0.53f, 9.2f, 16f, false),
+    StarlightGlint(0.86f, 0.74f, 0.55f, 7.6f, 15f, true),
+    StarlightGlint(0.16f, 0.87f, 0.57f, 8.4f, 15f, true),
+    StarlightGlint(0.45f, 0.84f, 0.59f, 7.2f, 14f, false),
+    StarlightGlint(0.72f, 0.91f, 0.61f, 9.0f, 16f, true),
+    StarlightGlint(0.90f, 0.88f, 0.63f, 7.0f, 13f, false),
 )
 
 @Composable
@@ -86,7 +110,7 @@ fun LunariumSecretsTriggerCard(
         },
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 15.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -121,25 +145,30 @@ fun LunariumSecretsUpwardOverlay(
     BackHandler(enabled = visible) { LunariumHaptics.tickSoftTap(view); onDismiss() }
 
     val sparkleAnim = remember { Animatable(0f) }
+    val sparkleFade by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(360, easing = FastOutSlowInEasing),
+        label = "secrets_sparkle_fade",
+    )
     LaunchedEffect(visible, reducedMotion) {
         if (visible && !reducedMotion) {
             sparkleAnim.snapTo(0f)
-            sparkleAnim.animateTo(1f, tween(1400, easing = LinearEasing))
-        } else {
-            sparkleAnim.snapTo(0f)
+            sparkleAnim.animateTo(1f, tween(1500, easing = LinearEasing))
         }
     }
 
     val tips = remember(isRu) {
         if (isRu) listOf(
             "Проведите по Луне влево или вправо на главном экране — она плавно пройдёт сквозь дни и фазы.",
-            "По небу пролетает Спутник-1 со своим радиопульсом, а яркие метеоры оставляют лёгкий тактильный отклик.",
-            "Три значка обсерватории вверху Календаря открывают живое Звёздное небо, Телескоп кратеров и Танец Луны.",
+            "Коснитесь пролетающей кометы — её хвост вспыхнет золотистым шлейфом и подарит небу редкое небесное сияние.",
+            "Поймайте Спутник-1 прямо в полёте: лёгкое касание отзовётся его радиосигналом «бип-бип» и украсит контур золотым ободком.",
+            "Яркие метеоры оставляют лёгкий тактильный отклик, а три значка обсерватории вверху открывают Звёздное небо, Телескоп кратеров и Танец Луны.",
             "Вынесите Луну на рабочий стол: удержите пустое место на экране телефона → Виджеты → Лунариум.",
         ) else listOf(
             "Scrub the Moon left or right on the main screen to glide smoothly through days and phases.",
-            "Sputnik-1 glides across the sky with its radio pulse, and bright meteors leave a gentle tactile ripple.",
-            "The 3 observatory icons at the top of Calendar open the live Starry Sky Dome, crater Telescope, and Moon Dance.",
+            "Tap a passing comet as it drifts by — its tail will flare up and awaken a rare celestial glow across the sky.",
+            "Catch Sputnik-1 in flight with a quick tap — it answers with its classic radio beep-beep and earns a golden rim.",
+            "Bright meteors leave a gentle tactile ripple, and the 3 observatory icons at the top open the Starry Sky Dome, crater Telescope, and Moon Dance.",
             "Put the Moon on your home screen: long-press an empty spot → Widgets → Lunarium.",
         )
     }
@@ -156,44 +185,63 @@ fun LunariumSecretsUpwardOverlay(
     AnimatedVisibility(
         visible = visible,
         modifier = modifier.fillMaxSize(),
-        enter = if (reducedMotion) fadeIn(snap()) else {
-            slideInVertically(tween(560, easing = FastOutSlowInEasing)) { (it * 0.45f).roundToInt() } +
-                fadeIn(tween(480, easing = FastOutSlowInEasing))
-        },
-        exit = if (reducedMotion) fadeOut(snap()) else {
-            slideOutVertically(tween(440, easing = FastOutSlowInEasing)) { (it * 0.45f).roundToInt() } +
-                fadeOut(tween(380))
-        },
+        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(400, easing = FastOutSlowInEasing)),
+        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(460, easing = FastOutSlowInEasing)),
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x9903050C))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    LunariumHaptics.tickSoftTap(view)
+                    onDismiss()
+                }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
             Surface(
                 color = PANEL_GLASS,
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), LunariumColors.Border))),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateEnterExit(
+                        enter = if (reducedMotion) EnterTransition.None else {
+                            slideInVertically(tween(480, easing = FastOutSlowInEasing)) { (it * 0.55f).roundToInt() } +
+                                scaleIn(tween(480, easing = FastOutSlowInEasing), initialScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 0.96f))
+                        },
+                        exit = if (reducedMotion) ExitTransition.None else {
+                            slideOutVertically(tween(460, easing = FastOutSlowInEasing)) { (it * 0.55f).roundToInt() } +
+                                scaleOut(tween(460, easing = FastOutSlowInEasing), targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 0.96f))
+                        },
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    ),
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(if (isRu) "Секреты Лунариума" else "Secrets of Lunarium", color = LunariumColors.AccentGold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.height(2.dp))
                                 Text(if (isRu) "Пасхалки, жесты и виджеты" else "Easter eggs, gestures & widgets", color = LunariumColors.Muted, fontSize = 12.sp)
                             }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(start = 12.dp).size(34.dp).clip(CircleShape)
-                                    .background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape)
-                                    .semantics { contentDescription = strings.close }
-                                    .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onDismiss() },
-                            ) {
-                                Text("⌄", color = LunariumColors.AccentGold, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                            }
+                            GlassCloseCircleButton(
+                                onClick = onDismiss,
+                                contentDescription = strings.close,
+                                modifier = Modifier.padding(start = 12.dp),
+                            )
                         }
                         Spacer(Modifier.height(12.dp))
                         Box(Modifier.fillMaxWidth().height(1.dp).background(LunariumColors.Border.copy(alpha = 0.55f)))
                         Spacer(Modifier.height(12.dp))
-                        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(if (isRu) "Знаете ли вы?" else "Did you know?", color = LUNAR_WHITE, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                             tips.forEach { tip ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -212,8 +260,8 @@ fun LunariumSecretsUpwardOverlay(
                             Spacer(Modifier.height(8.dp))
                         }
                     }
-                    if (!reducedMotion && sparkleAnim.value > 0f && sparkleAnim.value < 1f) {
-                        StarlightRevealCanvas(progress = sparkleAnim.value, modifier = Modifier.matchParentSize())
+                    if (!reducedMotion && sparkleFade > 0.01f && sparkleAnim.value > 0f && sparkleAnim.value < 1f) {
+                        StarlightRevealCanvas(progress = sparkleAnim.value, masterAlpha = sparkleFade, modifier = Modifier.matchParentSize())
                     }
                 }
             }
@@ -222,19 +270,43 @@ fun LunariumSecretsUpwardOverlay(
 }
 
 @Composable
-private fun StarlightRevealCanvas(progress: Float, modifier: Modifier = Modifier) {
+internal fun GlassCloseCircleButton(
+    onClick: () -> Unit,
+    contentDescription: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    val view = LocalView.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(LunariumColors.SurfaceGlass)
+            .border(1.dp, LunariumColors.Border, CircleShape)
+            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
+            .clickable(role = Role.Button) {
+                LunariumHaptics.tickSoftTap(view)
+                onClick()
+            },
+    ) {
+        Text("✕", color = LunariumColors.Text, fontSize = 14.sp)
+    }
+}
+
+@Composable
+private fun StarlightRevealCanvas(progress: Float, masterAlpha: Float, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val w = size.width
-        if (w <= 0f) return@Canvas
+        val w = size.width; val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
         val starPath = Path()
         for (glint in STARLIGHT_GLINTS) {
-            val u = (progress - glint.delayFrac) / 0.36f
+            val u = (progress - glint.delayFrac) / 0.37f
             if (u <= 0f || u >= 1f) continue
-            val env = sin(u * PI.toFloat())
-            val center = Offset(w * glint.xFrac, glint.yDp * density)
-            val arm = glint.maxRadiusDp * density * (0.35f + 0.65f * env)
+            val env = sin(u * PI.toFloat()) * masterAlpha
+            val center = Offset(w * glint.xFrac, h * glint.yFrac - glint.driftYDp * density * u)
+            val arm = glint.maxRadiusDp * density * (0.35f + 0.65f * sin(u * PI.toFloat()))
             val waist = arm * 0.18f
-            val glowR = arm * 1.95f
+            val glowR = arm * 2.0f
             val col = if (glint.isGold) LunariumColors.AccentGold else LUNAR_WHITE
 
             drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f * env), Color.Transparent), center, glowR), glowR, center)

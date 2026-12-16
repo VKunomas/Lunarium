@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.LunarReminderConfig
@@ -133,18 +134,29 @@ fun SettingsDialog(
     val hapticsSummary = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
     val updatesSummary = "v${updateState.version}" + if (updateState.available) " · ${strings.updateAvailable}" else ""
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, LunariumColors.Border),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(strings.settingsTitle, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(strings.settingsTitle, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    LunariumCloseCircleButton(strings.close, onDismiss)
+                }
+                Column(
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
 
                 SettingsAccordionCard(
                     title = if (isRu) "Персональное" else "Personal",
@@ -266,10 +278,8 @@ fun SettingsDialog(
                     UpdateSection(strings = strings, updateCopy = updateCopy, updateState = updateState, downloadState = downloadState, actions = updateActions)
                 }
 
-                Text(strings.offlineNote, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(strings.credit, color = LunariumColors.Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text(strings.close, color = LunariumColors.AccentGold, fontWeight = FontWeight.SemiBold) }
+                    Text(strings.offlineNote, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(strings.credit, color = LunariumColors.Muted, fontSize = 11.sp)
                 }
             }
         }

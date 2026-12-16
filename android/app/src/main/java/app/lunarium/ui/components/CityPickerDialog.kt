@@ -15,9 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
 import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
@@ -42,7 +44,10 @@ fun CityPickerDialog(
         OfflineCityMath.search(cities, query, isRussian = isRu, limit = 60)
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(20.dp),
@@ -51,11 +56,14 @@ fun CityPickerDialog(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    if (selectedCityId != null) {
-                        TextButton(onClick = { onSelectCity(null); onDismiss() }) {
-                            Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp)
+                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (selectedCityId != null) {
+                            TextButton(onClick = { onSelectCity(null); onDismiss() }) {
+                                Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp)
+                            }
                         }
+                        LunariumCloseCircleButton(copy.closeLabel, onDismiss)
                     }
                 }
                 OutlinedTextField(
@@ -119,9 +127,6 @@ fun CityPickerDialog(
                             }
                         }
                     }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(copy.closeLabel, color = LunariumColors.AccentGold) }
                 }
             }
         }

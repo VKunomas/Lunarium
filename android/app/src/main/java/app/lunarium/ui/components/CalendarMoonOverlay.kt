@@ -94,9 +94,13 @@ fun CalendarMoonOverlay(
                     .clickable(interactionSource = cardInteraction, indication = null, onClick = {}),
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 20.dp),
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        LunariumCloseCircleButton(strings.close, onDismiss)
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -149,10 +153,6 @@ fun CalendarMoonOverlay(
                                 if (q != null) Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    TextButton(onClick = onDismiss) {
-                        Text(strings.close, color = LunariumColors.AccentGold, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }

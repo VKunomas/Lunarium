@@ -138,4 +138,27 @@ class SkyDomeMathTest {
         )
         assertTrue("Dust helper must project upper portrait point", dustPt != null && dustPt.second in -2.1..-1.35)
     }
+
+    @Test
+    fun clampsAtlasFovAndFormatsCompassHeadingAndProjectsEcliptic() {
+        assertEquals(42.0, SkyDomeMath.clampAtlasFov(18.0), 1e-6)
+        assertEquals(86.0, SkyDomeMath.clampAtlasFov(115.0), 1e-6)
+        assertEquals(64.0, SkyDomeMath.clampAtlasFov(64.0), 1e-6)
+
+        val wideFrame = SkyDomeMath.projectSkyAtlas(
+            epochMillis = sampleEpochMillis, latDeg = 50.0, lonDeg = 15.0,
+            viewAzDeg = 142.0, viewAltDeg = 42.0, fovDeg = 110.0,
+        )
+        assertEquals(86.0, wideFrame.fovDeg, 1e-6)
+        assertTrue("Ecliptic arc should project in southern sky", wideFrame.eclipticRuns.any { it.size >= 2 })
+        assertTrue(
+            "Milky Way nodes should expose finite galactic longitude",
+            wideFrame.milkyWayNodes.filterNotNull().all { it.galLonDeg in 0f..360f },
+        )
+
+        assertEquals("ЮВ · 142° · высота 42°", SkyDomeMath.formatCompassHeading(142.0, 42.0, isRu = true))
+        assertEquals("SE · 142° · alt 42°", SkyDomeMath.formatCompassHeading(142.0, 42.0, isRu = false))
+        assertEquals("С", SkyDomeMath.compassCardinalLabel(359.0, isRu = true))
+        assertEquals("N", SkyDomeMath.compassCardinalLabel(0.0, isRu = false))
+    }
 }

@@ -3,25 +3,33 @@ package app.lunarium.ui.haptics
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 enum class MoonScrubHapticKind {
     NONE,
+    SUB_DAY_TICK,
     DAY_TICK,
+    TODAY_DETENT,
+    QUARTER_PHASE,
     MAJOR_PHASE,
 }
 
 object MoonScrubHapticMath {
+    private const val SUB_DAY_STEPS_PER_DAY = 4.0
+
     fun evaluateStep(
         prevOffsetDays: Double,
         nextOffsetDays: Double,
@@ -30,10 +38,20 @@ object MoonScrubHapticMath {
     ): MoonScrubHapticKind {
         if (prevOffsetDays == nextOffsetDays && prevPhase == nextPhase) return MoonScrubHapticKind.NONE
         val crossedNew = (prevPhase > 0.85 && nextPhase < 0.15) || (prevPhase in 1e-9..0.15 && nextPhase > 0.85)
-        val crossedFull = !crossedNew && abs(nextPhase - prevPhase) < 0.5 &&
+        val noWrap = !crossedNew && abs(nextPhase - prevPhase) < 0.5
+        val crossedFull = noWrap &&
             ((prevPhase < 0.5 && nextPhase >= 0.5) || (prevPhase > 0.5 && nextPhase <= 0.5))
         if (crossedFull || crossedNew) return MoonScrubHapticKind.MAJOR_PHASE
+        val crossedToday = (prevOffsetDays < 0.0 && nextOffsetDays >= 0.0) ||
+            (prevOffsetDays > 0.0 && nextOffsetDays <= 0.0)
+        if (crossedToday) return MoonScrubHapticKind.TODAY_DETENT
+        val crossedQ1 = noWrap && ((prevPhase < 0.25 && nextPhase >= 0.25) || (prevPhase > 0.25 && nextPhase <= 0.25))
+        val crossedQ3 = noWrap && ((prevPhase < 0.75 && nextPhase >= 0.75) || (prevPhase > 0.75 && nextPhase <= 0.75))
+        if (crossedQ1 || crossedQ3) return MoonScrubHapticKind.QUARTER_PHASE
         if (floor(prevOffsetDays).toInt() != floor(nextOffsetDays).toInt()) return MoonScrubHapticKind.DAY_TICK
+        if (floor(prevOffsetDays * SUB_DAY_STEPS_PER_DAY).toInt() != floor(nextOffsetDays * SUB_DAY_STEPS_PER_DAY).toInt()) {
+            return MoonScrubHapticKind.SUB_DAY_TICK
+        }
         return MoonScrubHapticKind.NONE
     }
 }
@@ -42,6 +60,7 @@ class MoonScrubHapticTracker {
     private var lastOffsetDays = 0.0
     private var lastPhase = 0.0
     private var lastTickElapsedMs = 0L
+    private var lastSubTickElapsedMs = 0L
 
     fun reset(offsetDays: Double, phase: Double) {
         lastOffsetDays = offsetDays
@@ -52,13 +71,30 @@ class MoonScrubHapticTracker {
         val kind = MoonScrubHapticMath.evaluateStep(lastOffsetDays, offsetDays, lastPhase, phase)
         lastOffsetDays = offsetDays
         lastPhase = phase
+        val now = SystemClock.elapsedRealtime()
         when (kind) {
             MoonScrubHapticKind.MAJOR_PHASE -> LunariumHaptics.accentMajorPhase(view)
+            MoonScrubHapticKind.TODAY_DETENT -> {
+                lastTickElapsedMs = now
+                lastSubTickElapsedMs = now
+                LunariumHaptics.accentTodayDetent(view)
+            }
+            MoonScrubHapticKind.QUARTER_PHASE -> {
+                lastTickElapsedMs = now
+                lastSubTickElapsedMs = now
+                LunariumHaptics.accentQuarterPhase(view)
+            }
             MoonScrubHapticKind.DAY_TICK -> {
-                val now = SystemClock.elapsedRealtime()
                 if (now - lastTickElapsedMs >= 36L) {
                     lastTickElapsedMs = now
+                    lastSubTickElapsedMs = now
                     LunariumHaptics.tickDay(view)
+                }
+            }
+            MoonScrubHapticKind.SUB_DAY_TICK -> {
+                if (now - lastSubTickElapsedMs >= 55L && now - lastTickElapsedMs >= 45L) {
+                    lastSubTickElapsedMs = now
+                    LunariumHaptics.tickSubDay(view)
                 }
             }
             MoonScrubHapticKind.NONE -> Unit
@@ -73,6 +109,8 @@ object LunariumHaptics {
     @Volatile
     var enabled: Boolean = true
     private val skyAmbientMuteDepth = AtomicInteger(0)
+    private var lastWelcomePulseElapsedMs = -1L
+    private var cachedTouchAttrs: Any? = null
 
     val isSkyAmbientAllowed: Boolean get() = skyAmbientMuteDepth.get() <= 0
     fun pushSkyAmbientMute() { skyAmbientMuteDepth.incrementAndGet() }
@@ -99,47 +137,61 @@ object LunariumHaptics {
 
     private fun performTick(view: View, code: Int, fallbackMs: Long, fallbackAmp: Int) {
         if (!enabled) return
-        val ok = runCatching {
+        val ok = view.isAttachedToWindow && view.hasWindowFocus() && runCatching {
             view.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
         }.getOrDefault(false)
         if (!ok) vibrateOneShot(view.context, fallbackMs, fallbackAmp)
     }
 
-    fun tickDay(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 34) {
-            HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
+    fun tickSubDay(view: View) {
+        if (enabled && !vibrateOneShot(view.context, 5L, 42)) {
+            performTick(view, HapticFeedbackConstants.CLOCK_TICK, fallbackMs = 5L, fallbackAmp = 42)
         }
+    }
+
+    fun tickDay(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
         performTick(view, code, fallbackMs = 8L, fallbackAmp = 72)
+    }
+
+    fun accentQuarterPhase(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
+        performTick(view, code, fallbackMs = 12L, fallbackAmp = 96)
+    }
+
+    fun accentTodayDetent(view: View) {
+        if (!enabled) return
+        if (!vibrateWaveform(view.context, longArrayOf(0L, 11L, 38L, 7L), intArrayOf(0, 128, 0, 74))) {
+            accentMilestone(view)
+        }
+    }
+
+    fun tickScrubRelease(view: View) {
+        if (enabled && !vibrateOneShot(view.context, 7L, 58)) tickSoftTap(view)
+    }
+
+    fun tickReturnSweep(view: View, progress: Float) {
+        if (!enabled) return
+        val amp = (64f * (1f - 0.6f * progress.coerceIn(0f, 1f))).roundToInt().coerceIn(22, 68)
+        if (!vibrateOneShot(view.context, 5L, amp)) {
+            performTick(view, HapticFeedbackConstants.CLOCK_TICK, fallbackMs = 5L, fallbackAmp = amp)
+        }
     }
 
     fun accentMajorPhase(view: View) = accentMilestone(view)
 
     fun accentMilestone(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 30) {
-            HapticFeedbackConstants.CONFIRM
-        } else {
-            HapticFeedbackConstants.CONTEXT_CLICK
-        }
+        val code = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
         performTick(view, code, fallbackMs = 16L, fallbackAmp = 115)
     }
 
     fun tickMoonGrab(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 30) {
-            HapticFeedbackConstants.GESTURE_START
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
+        val code = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.CLOCK_TICK
         performTick(view, code, fallbackMs = 12L, fallbackAmp = 88)
     }
 
     fun tickReturn(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 30) {
-            HapticFeedbackConstants.GESTURE_END
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
+        val code = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.GESTURE_END else HapticFeedbackConstants.CLOCK_TICK
         performTick(view, code, fallbackMs = 12L, fallbackAmp = 82)
     }
 
@@ -148,11 +200,7 @@ object LunariumHaptics {
     }
 
     fun tickTabSwitch(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 34) {
-            HapticFeedbackConstants.SEGMENT_TICK
-        } else {
-            HapticFeedbackConstants.CLOCK_TICK
-        }
+        val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
         performTick(view, code, fallbackMs = 10L, fallbackAmp = 84)
     }
 
@@ -166,19 +214,16 @@ object LunariumHaptics {
 
     suspend fun playWelcomePulse(view: View, reducedMotion: Boolean) {
         if (!enabled) return
-        delay(500L)
+        delay(320L)
         if (!enabled) return
+        val now = SystemClock.elapsedRealtime()
+        if (lastWelcomePulseElapsedMs >= 0L && now - lastWelcomePulseElapsedMs < 2500L) return
+        lastWelcomePulseElapsedMs = now
         if (reducedMotion) {
-            if (!vibrateOneShot(view.context, 34L, 105)) {
-                tickSoftTap(view)
-            }
+            if (!vibrateOneShot(view.context, 34L, 105)) tickSoftTap(view)
             return
         }
-        val sent = vibrateWaveform(
-            view.context,
-            longArrayOf(0L, 38L, 170L, 52L),
-            intArrayOf(0, 120, 0, 185),
-        )
+        val sent = vibrateWaveform(view.context, longArrayOf(0L, 38L, 170L, 52L), intArrayOf(0, 120, 0, 185))
         if (!sent) {
             tickSoftTap(view)
             delay(170L)
@@ -229,31 +274,42 @@ object LunariumHaptics {
         }
     }
 
-    @Suppress("DEPRECATION")
-    private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        val vib = resolveVibrator(context) ?: return false
-        return runCatching {
+    private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int): Boolean =
+        vibrateEffect(context) { vib ->
             val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
-            vib.vibrate(VibrationEffect.createOneShot(durationMs, amp))
-            true
-        }.getOrDefault(false)
-    }
+            VibrationEffect.createOneShot(durationMs, amp)
+        }
 
-    @Suppress("DEPRECATION")
-    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-        val vib = resolveVibrator(context) ?: return false
-        return runCatching {
-            val effect = if (vib.hasAmplitudeControl()) {
+    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray): Boolean =
+        vibrateEffect(context) { vib ->
+            if (vib.hasAmplitudeControl()) {
                 VibrationEffect.createWaveform(timings, amplitudes, -1)
             } else {
                 VibrationEffect.createWaveform(timings, -1)
             }
-            vib.vibrate(effect)
+        }
+
+    @Suppress("DEPRECATION")
+    private fun vibrateEffect(context: Context, buildEffect: (Vibrator) -> VibrationEffect): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val vib = resolveVibrator(context) ?: return false
+        return runCatching {
+            val effect = buildEffect(vib)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                vib.vibrate(effect, touchVibrationAttributes())
+            } else {
+                vib.vibrate(effect)
+            }
             true
         }.getOrDefault(false)
     }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun touchVibrationAttributes(): VibrationAttributes =
+        (cachedTouchAttrs as? VibrationAttributes) ?: VibrationAttributes.Builder()
+            .setUsage(VibrationAttributes.USAGE_TOUCH)
+            .build()
+            .also { cachedTouchAttrs = it }
 
     private fun resolveVibrator(context: Context): Vibrator? =
         resolveVibratorFrom(context)

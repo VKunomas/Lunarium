@@ -38,6 +38,7 @@
 ## Phase 3 — Astronomy+, Visuals & Night Stargazing
 - `✓` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
 - `✓` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
+- `■` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
 - `■` **K-08** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 2]`
 
 ## Phase 4 — "Moon World", "My Moon" & Release Polish

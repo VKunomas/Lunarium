@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +41,6 @@ private const val DANCE_FRAME_COUNT = 60
 private const val DANCE_TEX_PX = 256
 private const val LOOP_DURATION_MS = 5500L
 private const val CROSSFADE_START = 0.88f
-private const val DEG_TO_RAD = PI / 180.0
 
 private enum class DanceLandmark { PERIGEE, FULL, APOGEE, NEW }
 
@@ -55,6 +53,11 @@ private fun landmarkTitle(landmark: DanceLandmark, isRu: Boolean): String = when
 
 private fun crossedFrame(idx: Int, prev: Int, next: Int): Boolean =
     if (next > prev) idx in (prev + 1)..next else idx > prev || idx <= next
+
+private fun circularFrameDist(a: Int, b: Int, count: Int): Int {
+    val d = abs(a - b)
+    return min(d, count - d)
+}
 
 @Composable fun MoonDanceDialog(anchorEpochMillis: Long, strings: LunariumStrings, onDismiss: () -> Unit) = MoonDanceDialog(anchorEpochMillis, strings.lang, onDismiss)
 
@@ -125,18 +128,37 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
         }
     }
 
-    val frameIndex = (loopProgress * DANCE_FRAME_COUNT).toInt().coerceIn(0, DANCE_FRAME_COUNT - 1)
+    val scaled = loopProgress * DANCE_FRAME_COUNT
+    val frameIndex = scaled.toInt().coerceIn(0, DANCE_FRAME_COUNT - 1)
+    val nextFrameIndex = (frameIndex + 1) % DANCE_FRAME_COUNT
+    val subFrac = (scaled - frameIndex).coerceIn(0f, 1f)
     val blend = if (isPlaying && bitmaps.isNotEmpty() && loopProgress >= CROSSFADE_START) {
         val t = ((loopProgress - CROSSFADE_START) / (1f - CROSSFADE_START)).coerceIn(0f, 1f); t * t * (3f - 2f * t)
     } else 0f
-    val frame = orderedFrames[frameIndex]; val frame0 = orderedFrames.first()
+    val frame = orderedFrames[frameIndex]; val nextFrame = orderedFrames[nextFrameIndex]; val frame0 = orderedFrames.first()
     val frameBmp = bitmaps.getOrNull(frameIndex) ?: anchorBitmap
     val startBmp = bitmaps.firstOrNull() ?: anchorBitmap
-    val curScale = (frame.scaleFactor + (frame0.scaleFactor - frame.scaleFactor) * blend).toFloat()
-    val curLibLon = frame.librationLonDeg + (frame0.librationLonDeg - frame.librationLonDeg) * blend
-    val curLibLat = frame.librationLatDeg + (frame0.librationLatDeg - frame.librationLatDeg) * blend
-    val curAxis = frame.axisAngleDeg + (frame0.axisAngleDeg - frame.axisAngleDeg) * blend
-    val curIllum = frame.illum + (frame0.illum - frame.illum) * blend
+    val stepScale = frame.scaleFactor + (nextFrame.scaleFactor - frame.scaleFactor) * subFrac
+    val stepLibLon = frame.librationLonDeg + (nextFrame.librationLonDeg - frame.librationLonDeg) * subFrac
+    val stepLibLat = frame.librationLatDeg + (nextFrame.librationLatDeg - frame.librationLatDeg) * subFrac
+    val stepIllum = frame.illum + (nextFrame.illum - frame.illum) * subFrac
+    val stepPhase = LunariumOrreryMath.lerpPhase(frame.phase, nextFrame.phase, subFrac.toDouble())
+    val curScale = (stepScale + (frame0.scaleFactor - stepScale) * blend).toFloat()
+    val curLibLon = stepLibLon + (frame0.librationLonDeg - stepLibLon) * blend
+    val curLibLat = stepLibLat + (frame0.librationLatDeg - stepLibLat) * blend
+    val curIllum = stepIllum + (frame0.illum - stepIllum) * blend
+    val curPhase = LunariumOrreryMath.lerpPhase(stepPhase, frame0.phase, blend.toDouble())
+    val perigeePhase = remember(orderedFrames, perigeeIndex) { orderedFrames[perigeeIndex].phase }
+    val scrubLandmark = when {
+        isPlaying -> null
+        circularFrameDist(frameIndex, perigeeIndex, DANCE_FRAME_COUNT) <= 1 -> DanceLandmark.PERIGEE
+        circularFrameDist(frameIndex, fullIndex, DANCE_FRAME_COUNT) <= 1 -> DanceLandmark.FULL
+        circularFrameDist(frameIndex, apogeeIndex, DANCE_FRAME_COUNT) <= 1 -> DanceLandmark.APOGEE
+        circularFrameDist(frameIndex, newIndex, DANCE_FRAME_COUNT) <= 1 -> DanceLandmark.NEW
+        else -> null
+    }
+    val shownLandmark = if (isPlaying) activeLandmark else scrubLandmark
+    val shownLandmarkAlpha = if (isPlaying) whisperAlpha.value else if (scrubLandmark != null) 0.9f else 0f
     val shiftMaxPx = 6f * density
 
     Box(Modifier.fillMaxSize().background(Color(0xFF05070D)).pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }) {
@@ -154,45 +176,51 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
                             .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); showHelp = !showHelp },
                         contentAlignment = Alignment.Center,
                     ) { Text("?", color = if (showHelp) LunariumColors.AccentGold else LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-                    Box(
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(LunariumColors.SurfaceGlass)
-                            .border(1.dp, LunariumColors.Border, CircleShape).clickable(role = Role.Button, onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", color = LunariumColors.Text, fontSize = 14.sp) }
+                    GlassCloseCircleButton(
+                        onClick = onDismiss,
+                        contentDescription = if (copy.isRu) "Закрыть" else "Close",
+                    )
                 }
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                val diskSize = min(maxWidth, maxHeight) * 0.68f
+                val orreryHeight = (maxHeight * 0.45f)
+                    .coerceIn(148.dp, 184.dp)
+                    .coerceAtMost((maxHeight - 128.dp).coerceAtLeast(116.dp))
+                val topTierHeight = (maxHeight - orreryHeight - 8.dp).coerceAtLeast(116.dp)
+                val diskSize = min(maxWidth * 0.78f, topTierHeight * 0.84f)
                 val moonBoxSize = diskSize * 1.14f
-                val topPad = ((maxHeight - moonBoxSize) * 0.20f).coerceAtLeast(0.dp)
-                Box(modifier = Modifier.align(Alignment.TopCenter).padding(top = topPad).size(moonBoxSize), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        val refRadius = (diskSize.toPx() * 0.5f) * MoonLighting.DISK_RADIUS_RATIO.toFloat()
-                        drawCircle(LunariumColors.AccentSilver.copy(alpha = 0.28f), refRadius, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))))
-                    }
-                    Canvas(
-                        modifier = Modifier.size(diskSize).graphicsLayer {
-                            compositingStrategy = CompositingStrategy.Offscreen; scaleX = curScale; scaleY = curScale
-                            translationX = ((curLibLon / 8.0) * shiftMaxPx).toFloat(); translationY = ((-curLibLat / 8.0) * shiftMaxPx).toFloat()
-                        },
-                    ) {
-                        val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
-                        drawImage(frameBmp, dstSize = dst, alpha = 1f - blend, filterQuality = FilterQuality.High)
-                        if (blend > 0.001f) drawImage(startBmp, dstSize = dst, alpha = blend, blendMode = BlendMode.Plus, filterQuality = FilterQuality.High)
-                    }
-                }
 
-                Row(modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Canvas(Modifier.size(84.dp)) { draw3DLibrationGlobe(curLibLon, curLibLat, curAxis, curScale) }
-                    val lm = activeLandmark
-                    if (lm != null && whisperAlpha.value > 0.01f) {
-                        Text(
-                            text = landmarkTitle(lm, copy.isRu), color = LunariumColors.AccentGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.graphicsLayer { alpha = whisperAlpha.value }.clip(CircleShape).background(Color(0xCC11131B))
-                                .border(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f), CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(modifier = Modifier.fillMaxWidth().height(topTierHeight), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(moonBoxSize), contentAlignment = Alignment.Center) {
+                            Canvas(Modifier.fillMaxSize()) {
+                                val refRadius = (diskSize.toPx() * 0.5f) * MoonLighting.DISK_RADIUS_RATIO.toFloat()
+                                drawCircle(LunariumColors.AccentSilver.copy(alpha = 0.28f), refRadius, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))))
+                            }
+                            Canvas(
+                                modifier = Modifier.size(diskSize).graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen; scaleX = curScale; scaleY = curScale
+                                    translationX = ((curLibLon / 8.0) * shiftMaxPx).toFloat(); translationY = ((-curLibLat / 8.0) * shiftMaxPx).toFloat()
+                                },
+                            ) {
+                                val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
+                                drawImage(frameBmp, dstSize = dst, alpha = 1f - blend, filterQuality = FilterQuality.High)
+                                if (blend > 0.001f) drawImage(startBmp, dstSize = dst, alpha = blend, blendMode = BlendMode.Plus, filterQuality = FilterQuality.High)
+                            }
+                        }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    LunariumOrreryCard(
+                        phase = curPhase,
+                        perigeePhase = perigeePhase,
+                        scaleFactor = curScale,
+                        reducedMotion = reducedMotion,
+                        isRu = copy.isRu,
+                        activeLandmarkLabel = shownLandmark?.let { landmarkTitle(it, copy.isRu) },
+                        landmarkAlpha = shownLandmarkAlpha,
+                        modifier = Modifier.fillMaxWidth().height(orreryHeight),
+                    )
                 }
 
                 androidx.compose.animation.AnimatedVisibility(
@@ -232,48 +260,6 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
             }
         }
     }
-}
-
-private fun DrawScope.draw3DLibrationGlobe(libLonDeg: Double, libLatDeg: Double, axisDeg: Double, scaleFactor: Float) {
-    val r = size.minDimension * 0.37f
-    val rotLon = libLonDeg * 2.5 * DEG_TO_RAD; val rotLat = libLatDeg * 2.5 * DEG_TO_RAD; val tilt = (axisDeg * 0.35) * DEG_TO_RAD
-    val cosLon = cos(rotLon); val sinLon = sin(rotLon); val cosLat = cos(rotLat); val sinLat = sin(rotLat); val cosTilt = cos(tilt); val sinTilt = sin(tilt)
-
-    fun proj(latDeg: Double, lonDeg: Double): Triple<Float, Float, Float> {
-        val la = latDeg * DEG_TO_RAD; val lo = lonDeg * DEG_TO_RAD
-        val x0 = cos(la) * sin(lo); val y0 = sin(la); val z0 = cos(la) * cos(lo)
-        val x1 = x0 * cosLon + z0 * sinLon; val z1 = -x0 * sinLon + z0 * cosLon
-        val y2 = y0 * cosLat - z1 * sinLat; val z2 = y0 * sinLat + z1 * cosLat
-        val x3 = x1 * cosTilt + y2 * sinTilt; val y3 = -x1 * sinTilt + y2 * cosTilt
-        return Triple(center.x + (x3 * r).toFloat(), center.y - (y3 * r).toFloat(), z2.toFloat())
-    }
-
-    val breathR = (r * (1.13f + (scaleFactor - 1f) * 1.4f)).coerceIn(r * 1.04f, size.minDimension * 0.48f)
-    drawCircle(LunariumColors.AccentSilver.copy(alpha = 0.22f), r * 1.13f, style = Stroke(0.8.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 4f))))
-    drawCircle(LunariumColors.AccentGold.copy(alpha = 0.48f), breathR, style = Stroke(1.1.dp.toPx()))
-    drawCircle(Brush.radialGradient(listOf(Color(0x8027314A), Color(0xCC0A0D15)), Offset(center.x - r * 0.3f, center.y - r * 0.3f), r * 1.35f), r)
-    drawCircle(LunariumColors.AccentSilver.copy(alpha = 0.45f), r, style = Stroke(1.dp.toPx()))
-
-    fun drawCurve(pts: List<Triple<Float, Float, Float>>, isMain: Boolean) {
-        val frontColor = LunariumColors.AccentSilver.copy(alpha = if (isMain) 0.48f else 0.28f)
-        val backColor = LunariumColors.AccentSilver.copy(alpha = if (isMain) 0.14f else 0.08f)
-        val w = (if (isMain) 1.0f else 0.7f).dp.toPx()
-        for (i in 0 until pts.size - 1) {
-            val a = pts[i]; val b = pts[i + 1]
-            drawLine(if (a.third + b.third >= 0f) frontColor else backColor, Offset(a.first, a.second), Offset(b.first, b.second), w)
-        }
-    }
-
-    for (lon in intArrayOf(-60, -30, 0, 30, 60)) drawCurve((-90..90 step 10).map { lat -> proj(lat.toDouble(), lon.toDouble()) }, lon == 0)
-    for (lat in intArrayOf(-60, -30, 0, 30, 60)) drawCurve((-180..180 step 12).map { lon -> proj(lat.toDouble(), lon.toDouble()) }, lat == 0)
-
-    val np = proj(90.0, 0.0); val sp = proj(-90.0, 0.0)
-    val axDx = (np.first - sp.first) * 0.14f; val axDy = (np.second - sp.second) * 0.14f
-    drawLine(LunariumColors.AccentSilver.copy(alpha = 0.42f), Offset(sp.first - axDx, sp.second - axDy), Offset(np.first + axDx, np.second + axDy), 0.9.dp.toPx())
-
-    val dot = proj(0.0, 0.0); val dotPt = Offset(dot.first, dot.second)
-    drawCircle(Brush.radialGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.78f), Color.Transparent), dotPt, 10.dp.toPx()), 10.dp.toPx(), dotPt)
-    drawCircle(Color(0xFFFFF5DC), 2.8.dp.toPx(), dotPt)
 }
 
 @Composable

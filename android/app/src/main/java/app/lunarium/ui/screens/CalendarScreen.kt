@@ -103,7 +103,7 @@ fun CalendarScreen(
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
         Column(
-            modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], strings, onPreviewOnMoon)

@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.lunarium.ui.LunariumApp
@@ -33,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private var updateState by mutableStateOf(UpdateUiState())
     private var downloadState by mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
     private var requestedTab by mutableStateOf<LunariumTab?>(null)
+    private var moonResetSignal by mutableIntStateOf(0)
+    private var stoppedInBackground = false
+    private var hasExplicitNewIntentTab = false
 
     private var activeDownloadCancel: AtomicBoolean? = null
     private var pendingInstallVersion: String? = null
@@ -92,9 +96,26 @@ class MainActivity : ComponentActivity() {
                 downloadState = downloadState,
                 updateActions = actions,
                 requestedTab = requestedTab,
+                moonResetSignal = moonResetSignal,
                 onConsumeRequestedTab = { requestedTab = null },
             )
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (stoppedInBackground) {
+            stoppedInBackground = false
+            if (!hasExplicitNewIntentTab) {
+                moonResetSignal++
+            }
+        }
+        hasExplicitNewIntentTab = false
+    }
+
+    override fun onStop() {
+        stoppedInBackground = true
+        super.onStop()
     }
 
     override fun onResume() {
@@ -118,7 +139,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        resolveTab(intent)?.let { requestedTab = it }
+        stoppedInBackground = false
+        val tab = resolveTab(intent)
+        if (tab != null) {
+            hasExplicitNewIntentTab = true
+            requestedTab = tab
+        } else {
+            hasExplicitNewIntentTab = false
+            requestedTab = null
+            moonResetSignal++
+        }
     }
 
     private fun startInAppUpdate() {

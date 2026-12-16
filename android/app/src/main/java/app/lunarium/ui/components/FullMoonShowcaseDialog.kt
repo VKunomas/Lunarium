@@ -18,7 +18,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatCountdown
 import app.lunarium.ui.i18n.formatDateTime
@@ -54,24 +54,30 @@ fun FullMoonShowcaseDialog(
     }
     val (moonTitle, moonDesc) = polish.monthlyFullMoons[monthIdx]
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+    ) {
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(22.dp),
             border = BorderStroke(1.dp, LunariumColors.ScrubGold.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = polish.showcaseEyebrow,
-                    color = LunariumColors.ScrubGold,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.2.sp,
-                )
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = polish.showcaseEyebrow,
+                        color = LunariumColors.ScrubGold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.2.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 42.dp, vertical = 4.dp),
+                    )
                 Spacer(Modifier.height(10.dp))
                 MoonDiskCanvas(
                     phase = 0.5,
@@ -121,30 +127,33 @@ fun FullMoonShowcaseDialog(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            onDismiss()
-                            onOpenReminders()
-                        },
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f)),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = LunariumColors.AccentGold.copy(alpha = 0.14f),
-                            contentColor = LunariumColors.AccentGold,
-                        ),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(polish.remindersBtn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    TextButton(onClick = onDismiss) {
-                        Text(polish.closeBtn, color = LunariumColors.AccentGold, fontSize = 13.sp)
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenReminders()
+                            },
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f)),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = LunariumColors.AccentGold.copy(alpha = 0.14f),
+                                contentColor = LunariumColors.AccentGold,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Text(polish.remindersBtn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
+                LunariumCloseCircleButton(
+                    contentDescription = polish.closeBtn,
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
+                )
             }
         }
     }

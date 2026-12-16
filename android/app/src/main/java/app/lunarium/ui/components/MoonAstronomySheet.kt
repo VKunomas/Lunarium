@@ -5,6 +5,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,11 +20,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +43,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -61,9 +69,9 @@ fun MoonAstronomySheet(
     }
     var viewAzDeg by remember(defaultPose) { mutableDoubleStateOf(defaultPose.azDeg) }
     var viewAltDeg by remember(defaultPose) { mutableDoubleStateOf(defaultPose.altDeg) }
-    var fovDeg by remember { mutableDoubleStateOf(78.0) }
+    var fovDeg by remember { mutableDoubleStateOf(SkyDomeMath.DEFAULT_ATLAS_FOV_DEG) }
     var resetJob by remember { mutableStateOf<Job?>(null) }
-    var showConstellationLines by remember { mutableStateOf(true) }
+    var showConstellationLines by remember { mutableStateOf(false) }
     var eventsExpanded by remember { mutableStateOf(false) }
 
     BackHandler { if (eventsExpanded) eventsExpanded = false else onDismiss() }
@@ -97,19 +105,19 @@ fun MoonAstronomySheet(
                 resetJob?.cancel()
                 viewAzDeg = LunarDistanceAndEvents.normalizeDeg(viewAzDeg + dAz)
                 viewAltDeg = (viewAltDeg + dAlt).coerceIn(5.0, 88.0)
-                fovDeg = (fovDeg / zoom.toDouble()).coerceIn(42.0, 108.0)
+                fovDeg = SkyDomeMath.clampAtlasFov(fovDeg / zoom.toDouble())
             },
             onDoubleTapReset = {
                 LunariumHaptics.tickSoftTap(view)
                 resetJob?.cancel()
                 val startAz = viewAzDeg; val dAz = ((defaultPose.azDeg - startAz + 540.0) % 360.0) - 180.0
                 val startAlt = viewAltDeg; val dAlt = defaultPose.altDeg - startAlt
-                val startFov = fovDeg; val dFov = 78.0 - startFov
+                val startFov = fovDeg; val dFov = SkyDomeMath.DEFAULT_ATLAS_FOV_DEG - startFov
                 resetJob = scope.launch {
                     Animatable(0f).animateTo(1f, tween(420, easing = FastOutSlowInEasing)) {
                         viewAzDeg = LunarDistanceAndEvents.normalizeDeg(startAz + dAz * value)
                         viewAltDeg = (startAlt + dAlt * value).coerceIn(5.0, 88.0)
-                        fovDeg = (startFov + dFov * value).coerceIn(42.0, 108.0)
+                        fovDeg = SkyDomeMath.clampAtlasFov(startFov + dFov * value)
                     }
                 }
             },
@@ -131,11 +139,7 @@ fun MoonAstronomySheet(
             }
             Spacer(Modifier.weight(1f))
             ConstellationTogglePill(showConstellationLines, isRu) { LunariumHaptics.tickSoftTap(view); showConstellationLines = !showConstellationLines }
-            Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x990A0E1A)).border(1.dp, LunariumColors.Border, CircleShape)
-                    .clickable(role = Role.Button, onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) { Text("✕", color = LunariumColors.Text, fontSize = 14.sp) }
+            GlassCloseCircleButton(onClick = onDismiss, contentDescription = copy.closeLabel)
         }
 
         Column(
@@ -143,7 +147,9 @@ fun MoonAstronomySheet(
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
                 .padding(horizontal = 14.dp).padding(bottom = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            SkyOrientationHud(viewAzDeg = skyFrame.viewAzDeg, viewAltDeg = skyFrame.viewAltDeg, isRu = isRu)
             AnimatedVisibility(
                 visible = eventsExpanded,
                 enter = fadeIn(tween(220)) + expandVertically(expandFrom = Alignment.Bottom),
@@ -179,7 +185,7 @@ fun MoonAstronomySheet(
 ) {
     val isRu = lang == AppLanguage.RU
     Column(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 370.dp).clip(RoundedCornerShape(20.dp))
+        modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp).clip(RoundedCornerShape(20.dp))
             .background(Color(0xDE0B0E18)).border(1.dp, LunariumColors.Border, RoundedCornerShape(20.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -275,6 +281,49 @@ private fun formatMoonReadout(moon: SkyAtlasMoon, isRu: Boolean): String {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(dateText, color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp))
         Text(title, color = LunariumColors.Text, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun SkyOrientationHud(viewAzDeg: Double, viewAltDeg: Double, isRu: Boolean) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current.density
+    val compassLayouts = remember(isRu, density) {
+        val st = TextStyle(color = Color(0xFFD0D8E8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
+        SkyDomeMath.compassCardinals().map { (en, ru, az) -> az to textMeasurer.measure(if (isRu) ru else en, st) }
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(
+            modifier = Modifier.clip(CircleShape).background(Color(0x88070B16))
+                .border(0.75.dp, LunariumColors.Border, CircleShape).padding(horizontal = 11.dp, vertical = 4.dp),
+        ) {
+            Text(SkyDomeMath.formatCompassHeading(viewAzDeg, viewAltDeg, isRu), color = LunariumColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        }
+        Canvas(
+            modifier = Modifier.widthIn(min = 210.dp, max = 250.dp).height(24.dp).clip(CircleShape)
+                .background(Color(0x78070B16)).border(0.75.dp, LunariumColors.Border.copy(alpha = 0.7f), CircleShape),
+        ) {
+            val cx = size.width * 0.5f; val cy = size.height * 0.5f; val halfSpanDeg = 76.0
+            val pxPerDeg = (size.width * 0.5f / halfSpanDeg).toFloat()
+            for (step in 0 until 24) {
+                val az = step * 15.0
+                val delta = ((az - viewAzDeg + 540.0) % 360.0) - 180.0
+                if (abs(delta) > halfSpanDeg) continue
+                val x = cx + delta.toFloat() * pxPerDeg
+                val fade = (1f - (abs(delta) / halfSpanDeg).toFloat().let { it * it }).coerceIn(0f, 1f)
+                val major = step % 3 == 0
+                drawLine(Color(0xFFD0D8E8).copy(alpha = (if (major) 0.45f else 0.22f) * fade), Offset(x, size.height - (if (major) 5f else 3.5f) * density), Offset(x, size.height), 1.dp.toPx())
+            }
+            for ((az, layout) in compassLayouts) {
+                val delta = ((az - viewAzDeg + 540.0) % 360.0) - 180.0
+                if (abs(delta) > halfSpanDeg - 8.0) continue
+                val x = cx + delta.toFloat() * pxPerDeg
+                val fade = (1f - (abs(delta) / (halfSpanDeg - 6.0)).toFloat().let { it * it }).coerceIn(0f, 1f)
+                drawText(layout, alpha = 0.9f * fade, topLeft = Offset(x - layout.size.width * 0.5f, cy - layout.size.height * 0.52f))
+            }
+            drawLine(LunariumColors.AccentGold, Offset(cx, 0f), Offset(cx, 5.5.dp.toPx()), 1.8.dp.toPx(), StrokeCap.Round)
+            drawCircle(LunariumColors.AccentGold, 1.8.dp.toPx(), Offset(cx, size.height - 2.dp.toPx()))
+        }
     }
 }
 

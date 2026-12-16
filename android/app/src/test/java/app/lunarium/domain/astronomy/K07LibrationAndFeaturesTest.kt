@@ -1,6 +1,8 @@
 package app.lunarium.domain.astronomy
 
+import app.lunarium.ui.components.LunariumOrreryMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -129,5 +131,43 @@ class K07LibrationAndFeaturesTest {
         val crisiumLq = projLq.first { it.feature.id == "mare_crisium" }
         assertTrue("Expected Mare Crisium sunlit at FQ", crisiumFq.solarAltDeg > 15.0)
         assertTrue("Expected Mare Crisium in night at LQ", crisiumLq.solarAltDeg < -15.0)
+    }
+
+    @Test
+    fun lunariumOrreryMathMatchesSunLeft3dOrbitAndApsisDistances() {
+        val perigeePhases = listOf(0.0, 0.20, 0.50, 0.73)
+        for (pPhase in perigeePhases) {
+            val newMoon = LunariumOrreryMath.orbitPoint(phase = 0.0, perigeePhase = pPhase)
+            assertTrue("New Moon must be toward left Sun (x < 0), got ${newMoon.x}", newMoon.x < 0f)
+            assertEquals(0f, newMoon.z, 1e-5f)
+
+            val fullMoon = LunariumOrreryMath.orbitPoint(phase = 0.5, perigeePhase = pPhase)
+            assertTrue("Full Moon must be opposite Sun (x > 0), got ${fullMoon.x}", fullMoon.x > 0f)
+            assertEquals(0f, fullMoon.z, 1e-5f)
+
+            val firstQuarter = LunariumOrreryMath.orbitPoint(phase = 0.25, perigeePhase = pPhase)
+            assertTrue("First Quarter must be in front (z > 0), got ${firstQuarter.z}", firstQuarter.z > 0f)
+            assertTrue(firstQuarter.inFront)
+            assertTrue("Expected larger perspective scale in front, got ${firstQuarter.perspectiveScale}", firstQuarter.perspectiveScale > 1.0f)
+
+            val lastQuarter = LunariumOrreryMath.orbitPoint(phase = 0.75, perigeePhase = pPhase)
+            assertTrue("Last Quarter must be behind (z < 0), got ${lastQuarter.z}", lastQuarter.z < 0f)
+            assertFalse(lastQuarter.inFront)
+            assertTrue("Expected smaller perspective scale behind, got ${lastQuarter.perspectiveScale}", lastQuarter.perspectiveScale < 1.0f)
+
+            val atPerigee = LunariumOrreryMath.orbitPoint(phase = pPhase, perigeePhase = pPhase)
+            val apogeePhase = (pPhase + 0.5) % 1.0
+            val atApogee = LunariumOrreryMath.orbitPoint(phase = apogeePhase, perigeePhase = pPhase)
+            val perigeeDist3d = kotlin.math.sqrt(atPerigee.x * atPerigee.x + atPerigee.y * atPerigee.y + atPerigee.z * atPerigee.z)
+            val apogeeDist3d = kotlin.math.sqrt(atApogee.x * atApogee.x + atApogee.y * atApogee.y + atApogee.z * atApogee.z)
+            assertTrue("Perigee radius ${atPerigee.radius} must be < Apogee radius ${atApogee.radius}", atPerigee.radius < atApogee.radius)
+            assertTrue("3D Perigee dist $perigeeDist3d must be < Apogee dist $apogeeDist3d", perigeeDist3d < apogeeDist3d)
+        }
+
+        // Verify wraparound phase interpolation never jumps backward across 0.99 -> 0.01
+        val midWrap = LunariumOrreryMath.lerpPhase(0.99, 0.01, 0.5)
+        assertEquals(0.0, midWrap, 1e-6)
+        val quarterWrap = LunariumOrreryMath.lerpPhase(0.99, 0.01, 0.25)
+        assertEquals(0.995, quarterWrap, 1e-6)
     }
 }

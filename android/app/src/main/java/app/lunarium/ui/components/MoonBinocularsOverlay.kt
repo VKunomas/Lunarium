@@ -139,15 +139,10 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
                                 .padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(LunariumColors.SurfaceGlass)
-                            .border(1.dp, LunariumColors.Border, CircleShape)
-                            .clickable(role = Role.Button, onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("✕", color = LunariumColors.Text, fontSize = 14.sp) }
+                    GlassCloseCircleButton(
+                        onClick = onDismiss,
+                        contentDescription = if (lang == AppLanguage.RU) "Закрыть" else "Close",
+                    )
                 }
             }
 

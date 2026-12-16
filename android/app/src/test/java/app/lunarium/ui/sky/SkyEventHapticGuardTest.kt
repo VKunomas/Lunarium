@@ -99,4 +99,38 @@ class SkyEventHapticGuardTest {
         assertEquals(0f, sputnikLabelAlpha(1f), 1e-6f)
         assertEquals("СССР", SPUTNIK_LABEL)
     }
+
+    @Test
+    fun cometPeakWhisperTriggersOncePerPassWithinPeakWindowAndRespectsGuards() {
+        val gate = AmbientHapticGate()
+
+        assertFalse(gate.tryTriggerCometPeakWhisper(false, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.25f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.72f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = false, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = true, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = false, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = true))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = true))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false, isWindowFocused = false))
+
+        assertTrue(gate.tryTriggerCometPeakWhisper(true, 0.50f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(gate.tryTriggerCometPeakWhisper(true, 0.54f, 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertTrue(gate.tryTriggerCometPeakWhisper(true, 0.48f, 2, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+    }
+
+    @Test
+    fun resumeFromSleepRestoresAmbientHapticsWithoutStaleFocusBlock() {
+        val policy = SkySessionPolicy()
+        val gate = AmbientHapticGate()
+        policy.step(10f, isResumed = true, isWindowFocused = true)
+        policy.markBackgrounded()
+        assertFalse(canFireAmbientHaptic(isResumed = false, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+
+        assertTrue(policy.onLifecycleOrFocusChanged(isResumed = true, isWindowFocused = true))
+        gate.resetForNewSession()
+        assertTrue(canFireAmbientHaptic(isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertTrue(gate.tryStartSputnikPassBeep(true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertTrue(cometPassFade(0.5f) > 0.9f)
+    }
 }

@@ -36,24 +36,53 @@ data class EarthOrbitPose(
     val scale: Float,
     val spinLonDeg: Double,
     val inFront: Boolean,
+    val visible: Boolean = true,
+    val alpha: Float = 1f,
+    val moonBaryX: Float = 0f,
+    val moonBaryY: Float = 0f,
 )
 
+const val EARTH_SYNODIC_MONTH_DAYS = 29.530588
+private const val EARTH_VISIBLE_ARC = 0.76
+private const val EARTH_REST_U0 = 0.54
+
+private fun positiveMod(value: Double, modulus: Double): Double =
+    ((value % modulus) + modulus) % modulus
+
 fun oppositeEarthPhase(moonPhase: Double): Double =
-    ((moonPhase + 0.5) % 1.0 + 1.0) % 1.0
+    positiveMod(moonPhase + 0.5, 1.0)
 
 fun oppositeEarthIllum(moonIllum: Double): Double =
     (1.0 - moonIllum).coerceIn(0.0, 1.0)
 
 fun computeEarthOrbitPose(scrubOffsetDays: Double, moonPhase: Double, idleSec: Float): EarthOrbitPose {
-    val baseAngle = -0.96
-    val theta = baseAngle + scrubOffsetDays * 0.24
-    val x = (0.74 * cos(theta)).toFloat()
-    val y = (-0.12 + 0.14 * sin(theta)).toFloat()
-    val depthZ = sin(theta).toFloat()
-    val scale = (0.94f + 0.12f * depthZ).coerceIn(0.82f, 1.06f)
-    val phaseMod = ((moonPhase % 1.0) + 1.0) % 1.0
-    val rawSpin = -20.0 + phaseMod * 12.0 + scrubOffsetDays * 18.0 + idleSec * 1.6
-    val spinLonDeg = ((rawSpin % 360.0) + 360.0) % 360.0
+    val u = positiveMod(EARTH_REST_U0 + scrubOffsetDays / EARTH_SYNODIC_MONTH_DAYS, 1.0)
+    val phaseMod = positiveMod(moonPhase, 1.0)
+    val spinLonDeg = positiveMod(-20.0 + phaseMod * 12.0 + scrubOffsetDays * 18.0 + idleSec * 1.6, 360.0)
+    if (u > EARTH_VISIBLE_ARC) {
+        return EarthOrbitPose(
+            offsetXFrac = if (u < 0.88) 0.66f else -0.66f,
+            offsetYFrac = -0.16f,
+            depthZ = -1f,
+            scale = 0.88f,
+            spinLonDeg = spinLonDeg,
+            inFront = false,
+            visible = false,
+            alpha = 0f,
+            moonBaryX = 0f,
+            moonBaryY = 0f,
+        )
+    }
+    val p = (u / EARTH_VISIBLE_ARC).coerceIn(0.0, 1.0)
+    val sweep = p - 0.08 * sin(2.0 * PI * p)
+    val x = (-0.64 + 1.28 * sweep).toFloat()
+    val arcSin = sin(PI * p)
+    val y = (-0.16 - 0.10 * arcSin + 0.06 * (2.0 * p - 1.0)).toFloat()
+    val depthZ = arcSin.toFloat()
+    val scale = (0.88 + 0.16 * arcSin).toFloat().coerceIn(0.88f, 1.04f)
+    val alpha = (smoothstep(0.0, 0.10, p) * smoothstep(0.0, 0.10, 1.0 - p)).toFloat()
+    val baryX = (sin(2.0 * PI * p) * arcSin).toFloat()
+    val baryY = (arcSin * arcSin).toFloat()
     return EarthOrbitPose(
         offsetXFrac = x,
         offsetYFrac = y,
@@ -61,6 +90,10 @@ fun computeEarthOrbitPose(scrubOffsetDays: Double, moonPhase: Double, idleSec: F
         scale = scale,
         spinLonDeg = spinLonDeg,
         inFront = false,
+        visible = true,
+        alpha = alpha,
+        moonBaryX = baryX,
+        moonBaryY = baryY,
     )
 }
 
@@ -233,15 +266,17 @@ fun NasaEarthOrb(
     spinLonDeg: Double,
     orbSize: Dp,
     modifier: Modifier = Modifier,
+    fixedSunLeft: Boolean = false,
 ) {
     val context = LocalContext.current
     val renderPx = 160
-    val earthPhase = oppositeEarthPhase(moonPhase)
+    val earthPhase = if (fixedSunLeft) 0.75 else oppositeEarthPhase(moonPhase)
+    val normSpin = positiveMod(spinLonDeg, 360.0)
     val phaseKey = ((earthPhase * 720.0).roundToInt()).coerceIn(0, 720)
-    val spinKey = ((spinLonDeg * 1.25).roundToInt()).coerceIn(0, 450)
+    val spinKey = ((normSpin * 1.25).roundToInt()) % 450
     val workPixels = remember { IntArray(renderPx * renderPx) }
     val earthBmp = remember(context, phaseKey, spinKey) {
-        renderNasaEarthBitmap(context, renderPx, earthPhase, spinLonDeg, workPixels)
+        renderNasaEarthBitmap(context, renderPx, earthPhase, normSpin, workPixels)
     }
 
     Box(modifier = modifier.size(orbSize)) {
