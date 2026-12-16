@@ -1,6 +1,6 @@
 package app.lunarium.ui.components
 
-import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,16 +18,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
@@ -48,11 +45,17 @@ fun MoonBinocularsOverlay(shownMillis: Long, strings: LunariumStrings, onDismiss
 fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () -> Unit) {
     val view = LocalView.current
     SuppressSkyAmbientHaptics()
+    BackHandler(onBack = onDismiss)
+
     val copy = remember(lang) { exploreCopyFor(lang) }
     val info = remember(shownMillis / 60_000L) { MoonCalculator.info(shownMillis) }
     val libration = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.computeLibration(shownMillis) }
-    val projected = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.projectCatalog(shownMillis) }
-    val visibleToday = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.visibleInBinoculars(shownMillis, limit = 10) }
+    val projected = remember(shownMillis / 60_000L) {
+        LunarLibrationAndBinocularsMath.projectCatalogForStaticTexture(shownMillis)
+    }
+    val visibleToday = remember(shownMillis / 60_000L) {
+        LunarLibrationAndBinocularsMath.visibleInBinoculars(shownMillis, features = LunarFeaturesCatalog.ALL, limit = 14)
+    }
 
     var selectedId by remember { mutableStateOf<String?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -82,15 +85,22 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
         if (idx >= 0) listState.animateScrollToItem(idx)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF05070D))
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { it.consume() }
+                    }
+                }
+            },
     ) {
-        ConfigureFullscreenDialogWindow()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xFF05070D))
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             Row(
@@ -102,7 +112,7 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(copy.mapTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${formatNaturalDay(shownMillis, lang)} · ${copy.visibleToday}", color = LunariumColors.AccentBlue, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(formatNaturalDay(shownMillis, lang), color = LunariumColors.AccentSilver, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -155,20 +165,20 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
             )
 
             Surface(
-                color = Color(0xD90C1120),
+                color = Color(0xE60B0C10),
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                 border = BorderStroke(1.dp, LunariumColors.Border),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
-                    modifier = Modifier.padding(top = 10.dp, bottom = 24.dp),
+                    modifier = Modifier.padding(top = 10.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (selectedProj != null) {
                         val fc = copy.featureCopy(selectedProj.feature.id)
                         val isTerm = selectedProj.solarAltDeg in 1.0..18.0
                         val condText = if (isTerm) copy.terminatorShadows else copy.sunlitBasin
-                        val badgeColor = if (isTerm) LunariumColors.AccentGold else LunariumColors.AccentBlue
+                        val badgeColor = if (isTerm) LunariumColors.AccentGold else LunariumColors.AccentSilver
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(fc.name, color = LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -188,12 +198,12 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
                             items(listItems, key = { it.feature.id }) { item ->
                                 val selected = item.feature.id == selectedId
                                 val fc = copy.featureCopy(item.feature.id)
-                                val badgeColor = if (item.isTerminator) LunariumColors.AccentGold else LunariumColors.AccentBlue
+                                val badgeColor = if (item.isTerminator) LunariumColors.AccentGold else LunariumColors.AccentSilver
                                 Column(
                                     modifier = Modifier
                                         .widthIn(min = 124.dp)
                                         .clip(RoundedCornerShape(12.dp))
-                                        .background(if (selected) Color(0x2869C3FF) else LunariumColors.SurfaceGlass)
+                                        .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.16f) else Color(0x6616171C))
                                         .border(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border, RoundedCornerShape(12.dp))
                                         .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); selectedId = item.feature.id }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -207,21 +217,6 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun ConfigureFullscreenDialogWindow() {
-    val view = LocalView.current
-    val window = (view.parent as? DialogWindowProvider)?.window ?: return
-    SideEffect {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
-        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-        window.setDimAmount(0f)
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
         }
     }
 }

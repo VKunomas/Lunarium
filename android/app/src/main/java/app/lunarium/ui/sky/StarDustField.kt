@@ -53,21 +53,21 @@ object StarDustField {
     private val FAR_PALETTE = arrayOf(
         Color(0xFFF4F6FF),
         Color(0xFFC8D7FF),
-        Color(0xFFF6E7C8),
+        Color(0xFFE4E8F0),
     )
 
     private val MID_PALETTE = arrayOf(
         Color(0xFFFFFFFF),
         Color(0xFFC9DBFF),
-        Color(0xFFF4E4C6),
-        Color(0xFFE3DCFF),
+        Color(0xFFE8ECF4),
+        Color(0xFFD8DEE8),
     )
 
     private val GALACTIC_PALETTE = arrayOf(
-        Color(0xFFBBD0FF),
-        Color(0xFFEEF3FF),
-        Color(0xFFF7E6C4),
-        Color(0xFFD6E2FF),
+        Color(0xFFFFFFFF),
+        Color(0xFFE8ECF4),
+        Color(0xFFD8DEE8),
+        Color(0xFFF2F4F8),
     )
 
     private val FAR_STARS: Array<DeepStar> = buildStars(
@@ -81,14 +81,14 @@ object StarDustField {
     private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 290)
 
     private val GALACTIC_CLOUDS = arrayOf(
-        VeilPatch(-0.56f, -0.05f, 0.26f, 0.11f, Color(0xFF7A9BE8).copy(alpha = 0.092f), -6f),
-        VeilPatch(-0.34f, 0.04f, 0.24f, 0.13f, Color(0xFFF4DFB8).copy(alpha = 0.145f), 5f),
-        VeilPatch(-0.14f, -0.03f, 0.18f, 0.09f, Color(0xFF8E92E4).copy(alpha = 0.072f), -4f),
-        VeilPatch(0.06f, 0.015f, 0.30f, 0.14f, Color(0xFFF4DFB8).copy(alpha = 0.176f), 3f),
-        VeilPatch(0.18f, -0.055f, 0.22f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.116f), -7f),
-        VeilPatch(0.36f, 0.05f, 0.25f, 0.12f, Color(0xFF8E92E4).copy(alpha = 0.096f), 6f),
-        VeilPatch(0.49f, -0.02f, 0.20f, 0.11f, Color(0xFFF4DFB8).copy(alpha = 0.128f), -3f),
-        VeilPatch(0.68f, 0.035f, 0.24f, 0.10f, Color(0xFF7A9BE8).copy(alpha = 0.064f), 4f),
+        VeilPatch(-0.56f, -0.05f, 0.26f, 0.11f, Color(0xFFD8DEE8).copy(alpha = 0.045f), -6f),
+        VeilPatch(-0.34f, 0.04f, 0.24f, 0.13f, Color(0xFFF2F4F8).copy(alpha = 0.078f), 5f),
+        VeilPatch(-0.14f, -0.03f, 0.18f, 0.09f, Color(0xFFE4E8F0).copy(alpha = 0.042f), -4f),
+        VeilPatch(0.06f, 0.015f, 0.30f, 0.14f, Color(0xFFF2F4F8).copy(alpha = 0.092f), 3f),
+        VeilPatch(0.18f, -0.055f, 0.22f, 0.10f, Color(0xFFE4E8F0).copy(alpha = 0.056f), -7f),
+        VeilPatch(0.36f, 0.05f, 0.25f, 0.12f, Color(0xFFD8DEE8).copy(alpha = 0.048f), 6f),
+        VeilPatch(0.49f, -0.02f, 0.20f, 0.11f, Color(0xFFF2F4F8).copy(alpha = 0.068f), -3f),
+        VeilPatch(0.68f, 0.035f, 0.24f, 0.10f, Color(0xFFE4E8F0).copy(alpha = 0.036f), 4f),
     )
 
     private val DUST_RIFTS = arrayOf(
@@ -127,9 +127,9 @@ object StarDustField {
             drawRect(
                 brush = Brush.verticalGradient(
                     0f to Color.Transparent,
-                    0.28f to Color(0xFF4C68B4).copy(alpha = 0.026f),
-                    0.50f to Color(0xFF7B98E2).copy(alpha = 0.058f),
-                    0.72f to Color(0xFF4C68B4).copy(alpha = 0.026f),
+                    0.28f to Color(0xFFD8DEE8).copy(alpha = 0.030f),
+                    0.50f to Color(0xFFF2F4F8).copy(alpha = 0.054f),
+                    0.72f to Color(0xFFD8DEE8).copy(alpha = 0.030f),
                     1f to Color.Transparent,
                     startY = -veilHalfW,
                     endY = veilHalfW,

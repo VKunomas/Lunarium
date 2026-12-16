@@ -121,7 +121,7 @@ fun CityPickerDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text(copy.closeLabel, color = LunariumColors.AccentBlue) }
+                    TextButton(onClick = onDismiss) { Text(copy.closeLabel, color = LunariumColors.AccentGold) }
                 }
             }
         }

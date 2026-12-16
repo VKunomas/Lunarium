@@ -42,7 +42,7 @@ fun MyMoonInsightsCard(
     val polish = remember(strings.lang) { polishCopyFor(strings.lang) }
 
     GlassCard {
-        Text(polish.insightsTitle, color = LunariumColors.AccentBlue, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(polish.insightsTitle, color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         if (evaluation == null) {
             Text(polish.insightsEmptyBody, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 19.sp)
@@ -95,7 +95,7 @@ fun MyMoonInsightsCard(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = whisper,
-                color = Color(0xFFD6DEEF),
+                color = LunariumColors.AccentSilver,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
             )

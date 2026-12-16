@@ -1,29 +1,30 @@
 package app.lunarium.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
+import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.astroCopyFor
-import app.lunarium.ui.i18n.formatLocalTime
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
 import java.util.Locale
@@ -47,8 +48,16 @@ fun calendarDayTintColor(marker: CalendarDaySkyMarker?): Color? = when {
     marker.hasBloodMoon -> Color(0x3AD9533F)
     marker.hasSupermoon -> Color(0x2EF5C869)
     marker.hasBlueMoon -> Color(0x3069C3FF)
-    marker.hasEclipse || marker.hasMeteorPeak || marker.hasConjunction -> Color(0x287E97E8)
+    marker.hasEclipse || marker.hasMeteorPeak || marker.hasConjunction -> Color(0x28D8C89E)
     else -> null
+}
+
+fun calendarHeroEventColor(marker: CalendarDaySkyMarker?): Color = when {
+    marker?.hasBloodMoon == true -> Color(0xFFE05A47)
+    marker?.hasSupermoon == true -> Color(0xFFF5C869)
+    marker?.hasBlueMoon == true -> Color(0xFF69C3FF)
+    marker?.hasAnyDot == true -> LunariumColors.AccentGold
+    else -> LunariumColors.Muted
 }
 
 fun buildMonthSkyMarkers(
@@ -100,92 +109,101 @@ fun buildMonthSkyMarkers(
 }
 
 @Composable
-fun CalendarSkyStrip(
-    dayMillis: Long,
-    marker: CalendarDaySkyMarker?,
-    selectedCity: OfflineCity?,
+fun CalendarHeroActionRow(
     lang: AppLanguage,
-    onOpenCityPicker: () -> Unit = {},
-    onOpenSkyEvents: () -> Unit,
+    hasSkyEvent: Boolean,
+    onOpenSky: () -> Unit,
+    onOpenTelescope: () -> Unit,
+    onOpenMoonDance: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val copy = remember(lang) { astroCopyFor(lang) }
+    val view = LocalView.current
     val isRu = lang == AppLanguage.RU
-    val cityTz = remember(selectedCity) { selectedCity?.let { TimeZone.getTimeZone(it.timeZoneId) } }
-    val schedule = remember(dayMillis, selectedCity) {
-        if (selectedCity != null && cityTz != null) {
-            RiseSetSunMoonMath.computeDaySchedule(selectedCity.latDeg, selectedCity.lonDeg, dayMillis, cityTz)
-        } else null
-    }
+    val skyCd = if (isRu) "Звёздное небо и события" else "Starry sky dome and events"
+    val scopeCd = if (isRu) "Телескоп" else "Telescope"
+    val danceCd = if (isRu) "Танец Луны" else "Moon Dance"
 
-    val accentColor = when {
-        marker?.hasBloodMoon == true -> Color(0xFFE05A47)
-        marker?.hasSupermoon == true -> Color(0xFFF5C869)
-        marker?.hasBlueMoon == true -> Color(0xFF69C3FF)
-        marker?.hasAnyDot == true -> LunariumColors.AccentBlue
-        else -> LunariumColors.Muted
-    }
-
-    Surface(
-        color = LunariumColors.SurfaceGlass,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, LunariumColors.Border),
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                val leftSummary = marker?.summaryLabel
-                if (leftSummary != null) {
-                    Text(
-                        text = leftSummary,
-                        color = accentColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                } else if (selectedCity != null && cityTz != null && schedule != null) {
-                    Text(
-                        text = "${selectedCity.displayName(isRu)}: ↑${formatLocalTime(schedule.moonriseMillis, cityTz)} ↓${formatLocalTime(schedule.moonsetMillis, cityTz)}",
-                        color = LunariumColors.Text,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                } else {
-                    Text(
-                        text = copy.skyEventsTitle,
-                        color = LunariumColors.Muted,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                }
-                Text(
-                    text = if (isRu) "Небо ›" else "Sky ›",
-                    color = LunariumColors.AccentGold,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(LunariumColors.AccentGold.copy(alpha = 0.12f))
-                        .border(1.dp, LunariumColors.AccentGold.copy(alpha = 0.35f), CircleShape)
-                        .clickable(role = Role.Button, onClick = onOpenSkyEvents)
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
-                )
-            }
-            if (marker?.summaryLabel != null && selectedCity != null && cityTz != null && schedule != null) {
-                Text(
-                    text = "${selectedCity.displayName(isRu)}: ↑${formatLocalTime(schedule.moonriseMillis, cityTz)} ↓${formatLocalTime(schedule.moonsetMillis, cityTz)}",
-                    color = LunariumColors.Muted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+        ObservatoryCircleButton(
+            contentDescription = skyCd,
+            highlighted = hasSkyEvent,
+            onClick = { LunariumHaptics.tickSoftTap(view); onOpenSky() },
+        ) { tint ->
+            BigDipperIcon(color = tint, modifier = Modifier.size(19.dp))
+        }
+        ObservatoryCircleButton(
+            contentDescription = scopeCd,
+            highlighted = false,
+            onClick = { LunariumHaptics.tickSoftTap(view); onOpenTelescope() },
+        ) { tint ->
+            TelescopeIcon(color = tint, modifier = Modifier.size(18.dp))
+        }
+        ObservatoryCircleButton(
+            contentDescription = danceCd,
+            highlighted = false,
+            onClick = { LunariumHaptics.tickSoftTap(view); onOpenMoonDance() },
+        ) { tint ->
+            MoonDanceOrbitalIcon(color = tint, modifier = Modifier.size(19.dp))
+        }
+    }
+}
+
+@Composable
+private fun ObservatoryCircleButton(
+    contentDescription: String,
+    highlighted: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable (Color) -> Unit,
+) {
+    val bg = if (highlighted) LunariumColors.AccentGold.copy(alpha = 0.14f) else Color(0x4D101524)
+    val border = if (highlighted) LunariumColors.AccentGold.copy(alpha = 0.56f) else Color(0x3CD2DAE8)
+    val tint = if (highlighted) LunariumColors.AccentGold else LunariumColors.Text.copy(alpha = 0.90f)
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .border(1.dp, border, CircleShape)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        icon(tint)
+    }
+}
+
+@Composable
+fun CalendarEventLegend(lang: AppLanguage) {
+    val isRu = lang == AppLanguage.RU
+    val items = listOf(
+        CalendarDaySkyMarker(hasBloodMoon = true) to if (isRu) "Затмение" else "Eclipse",
+        CalendarDaySkyMarker(hasSupermoon = true) to if (isRu) "Суперлуние" else "Supermoon",
+        CalendarDaySkyMarker(hasBlueMoon = true) to if (isRu) "Голубая" else "Blue",
+        CalendarDaySkyMarker(hasEclipse = true) to if (isRu) "Событие" else "Event",
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        items.forEachIndexed { idx, (marker, label) ->
+            if (idx > 0) Text("·", color = LunariumColors.Muted, fontSize = 9.5.sp)
+            val tint = calendarDayTintColor(marker) ?: Color.Transparent
+            Box(Modifier.size(6.dp).clip(CircleShape).background(tint).border(0.75.dp, tint.copy(alpha = 0.72f), CircleShape))
+            Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+fun QuarterDot(quarter: MoonQuarter, sizeDp: Float, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(sizeDp.dp)) {
+        val r = size.minDimension / 2f; val dark = Color(0xFF1D2438); val lit = Color(0xFFF6EED0); val rim = Color(0xFFB4C0DC); val stroke = 1.25f * density
+        when (quarter) {
+            MoonQuarter.NEW -> { drawCircle(dark, r); drawCircle(rim, r, style = Stroke(stroke)) }
+            MoonQuarter.FIRST_QUARTER -> { drawCircle(dark, r); drawArc(lit, -90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(stroke)) }
+            MoonQuarter.FULL -> { drawCircle(Color(0xFFF6EED0), r); drawCircle(Color(0xFFFFFDF4), r, style = Stroke(0.9f * density)) }
+            MoonQuarter.LAST_QUARTER -> { drawCircle(dark, r); drawArc(lit, 90f, 180f, true, Offset.Zero, Size(r * 2f, r * 2f)); drawCircle(rim, r, style = Stroke(stroke)) }
         }
     }
 }

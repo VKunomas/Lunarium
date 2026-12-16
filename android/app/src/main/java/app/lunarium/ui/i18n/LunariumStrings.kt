@@ -41,6 +41,24 @@ fun formatDateTime(epochMillis: Long, lang: AppLanguage): String {
 fun formatNaturalDay(epochMillis: Long, lang: AppLanguage): String =
     formatNaturalDayMonth(epochMillis, lang)
 
+private val RU_MONTHS_SHORT = arrayOf(
+    "янв", "фев", "мар", "апр", "май", "июн",
+    "июл", "авг", "сен", "окт", "ноя", "дек",
+)
+private val EN_MONTHS_SHORT = arrayOf(
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+)
+
+fun formatCompactDateTime(epochMillis: Long, lang: AppLanguage): String {
+    val tz = TimeZone.getDefault()
+    val cal = Calendar.getInstance(tz).apply { timeInMillis = epochMillis }
+    val day = cal.get(Calendar.DAY_OF_MONTH)
+    val month = cal.get(Calendar.MONTH).coerceIn(0, 11)
+    val time = String.format(Locale.US, "%02d:%02d", cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
+    return if (lang == AppLanguage.RU) "$day ${RU_MONTHS_SHORT[month]} · $time" else "${EN_MONTHS_SHORT[month]} $day · $time"
+}
+
 fun formatNaturalDateTime(epochMillis: Long, lang: AppLanguage): String {
     val tz = TimeZone.getDefault()
     return "${formatNaturalDayMonth(epochMillis, lang, tz)} · ${formatLocalTime(epochMillis, tz)}"

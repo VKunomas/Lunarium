@@ -1,15 +1,10 @@
 package app.lunarium.ui.screens
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,20 +16,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import app.lunarium.domain.astronomy.LunarLibrationAndBinocularsMath
 import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.domain.astronomy.MoonEphemerisTables
@@ -42,19 +36,17 @@ import app.lunarium.domain.astronomy.MoonInfo
 import app.lunarium.domain.astronomy.MoonLighting
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.ui.components.LunariumIcons
-import app.lunarium.ui.components.MoonAstronomySheet
-import app.lunarium.ui.components.MoonBinocularsOverlay
-import app.lunarium.ui.components.MoonDanceDialog
-import app.lunarium.ui.components.MoonTodayExtras
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.haptics.MoonScrubHapticTracker
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatAgeDays
-import app.lunarium.ui.i18n.formatNaturalDateTime
+import app.lunarium.ui.i18n.formatCompactDateTime
 import app.lunarium.ui.i18n.formatNaturalEyebrowDate
-import app.lunarium.ui.i18n.polishCopyFor
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.sky.NasaEarthOrb
+import app.lunarium.ui.sky.SkyParallaxBridge
 import app.lunarium.ui.sky.SputnikPassOverlay
+import app.lunarium.ui.sky.computeEarthOrbitPose
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Job
@@ -74,47 +66,54 @@ fun MoonTodayScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val view = LocalView.current; val haptics = remember { MoonScrubHapticTracker() }
+    val view = LocalView.current
+    val haptics = remember { MoonScrubHapticTracker() }
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val scope = rememberCoroutineScope()
 
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var offsetDays by remember { mutableDoubleStateOf(0.0) }
     var isDragging by remember { mutableStateOf(false) }
-    var isReturning by remember { mutableStateOf(false) }
+    var earthIdleSec by remember { mutableFloatStateOf(0f) }
     var returnJob by remember { mutableStateOf<Job?>(null) }
-    var showSkyEvents by remember { mutableStateOf(false) }
-    var showBinoculars by remember { mutableStateOf(false) }
-    var showMoonDance by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { while (true) { delay(30_000L); nowMillis = System.currentTimeMillis() } }
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) return@LaunchedEffect
+        var lastNs = 0L
+        while (true) {
+            withFrameNanos { ns ->
+                val dt = if (lastNs == 0L) 0f else ((ns - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                lastNs = ns
+                earthIdleSec += dt
+            }
+        }
+    }
 
     val shownMillis = nowMillis + (offsetDays * MoonEphemerisTables.MS_PER_DAY).roundToLong()
     val info = MoonCalculator.info(shownMillis)
-    val subsolarLatDeg = remember(shownMillis / 60_000L) {
-        LunarLibrationAndBinocularsMath.computeLibration(shownMillis).subsolarLatDeg
-    }
+    val subsolarLatDeg = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.computeLibration(shownMillis).subsolarLatDeg }
     val isOffsetActive = abs(offsetDays) >= 0.05
     LaunchedEffect(offsetDays, isDragging) { if (isDragging) haptics.onStep(view, offsetDays, info.phase) }
+    LaunchedEffect(offsetDays) { SkyParallaxBridge.scrubShift = (offsetDays * 0.28).toFloat().coerceIn(-6f, 6f) }
+    DisposableEffect(Unit) { onDispose { SkyParallaxBridge.scrubShift = 0f } }
 
-    fun cancelReturn() { returnJob?.cancel(); returnJob = null; isReturning = false }
+    fun cancelReturn() { returnJob?.cancel(); returnJob = null }
 
     fun startReturnAnimation() {
         cancelReturn()
         if (abs(offsetDays) < 1e-4) { offsetDays = 0.0; return }
         returnJob = scope.launch {
-            isReturning = true
             delay(MoonLighting.SCRUB_HOLD_MS)
-            if (reducedMotion) { offsetDays = 0.0; isReturning = false; return@launch }
-            val fromDays = offsetDays
-            val startMs = withFrameMillis { it }
+            if (reducedMotion) { offsetDays = 0.0; return@launch }
+            val fromDays = offsetDays; val startMs = withFrameMillis { it }
             while (true) {
                 val elapsed = (withFrameMillis { it } - startMs).coerceAtLeast(0L)
                 val t = (elapsed.toDouble() / MoonLighting.SCRUB_RETURN_MS.toDouble()).coerceIn(0.0, 1.0)
                 offsetDays = fromDays * (1.0 - MoonLighting.cubicEaseInOut(t))
                 if (t >= 1.0) break
             }
-            offsetDays = 0.0; isReturning = false; returnJob = null; LunariumHaptics.tickReturn(view)
+            offsetDays = 0.0; returnJob = null; LunariumHaptics.tickReturn(view)
         }
     }
 
@@ -129,70 +128,71 @@ fun MoonTodayScreen(
     val onDragStart: () -> Unit = { cancelReturn(); isDragging = true; haptics.reset(offsetDays, info.phase); LunariumHaptics.tickMoonGrab(view) }
     val onDragEnd: () -> Unit = { isDragging = false; startReturnAnimation() }
 
-    val density = LocalDensity.current
-    var topBarPx by remember { mutableIntStateOf(0) }
-    var bottomPanelsPx by remember { mutableIntStateOf(0) }
-    var leftHeroPx by remember { mutableIntStateOf(0) }
-
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight && maxHeight < 520.dp
-        val diskSize = if (isLandscape) min(190.dp, maxHeight * 0.56f).coerceAtLeast(136.dp) else minOf(maxWidth * 0.58f, maxHeight * 0.36f).coerceIn(136.dp, 224.dp)
+        val diskSize = if (isLandscape) min(190.dp, maxHeight * 0.58f).coerceAtLeast(136.dp) else minOf(maxWidth * 0.56f, maxHeight * 0.42f).coerceIn(148.dp, 232.dp)
         Box(Modifier.fillMaxSize()) {
-            val moonPad = if (isLandscape) Modifier else Modifier.padding(top = with(density) { topBarPx.toDp() }, bottom = with(density) { bottomPanelsPx.toDp() })
-            Box(
-                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp).then(moonPad),
-                contentAlignment = if (isLandscape) Alignment.CenterStart else Alignment.Center,
-            ) {
-                Column(
-                    modifier = if (isLandscape) Modifier.fillMaxHeight().onSizeChanged { leftHeroPx = it.width } else Modifier,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    MoonHeroWithHint(info, subsolarLatDeg, diskSize, strings, isDragging, isReturning, reducedMotion, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange)
-                }
-            }
-            SputnikPassOverlay(Modifier.fillMaxSize())
             if (isLandscape) {
-                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Spacer(Modifier.width(with(density) { leftHeroPx.toDp() }))
+                Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    CosmosStage(info, subsolarLatDeg, diskSize, offsetDays, earthIdleSec, isDragging, true, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1.05f).fillMaxHeight())
                     Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
                         DateEyebrowRow(shownMillis, isOffsetActive, strings, stepDay, resetToday)
                         PhaseAndStatsBlock(info, strings, centered = false)
-                        MoonTodayExtras(shownMillis, strings.lang, { showSkyEvents = true }, { showBinoculars = true }, { showMoonDance = true })
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.onSizeChanged { topBarPx = it.height }) { DateEyebrowRow(shownMillis, isOffsetActive, strings, stepDay, resetToday) }
-                    Spacer(Modifier.weight(1f))
-                    Column(Modifier.onSizeChanged { bottomPanelsPx = it.height }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        PhaseAndStatsBlock(info, strings, centered = true)
-                        Spacer(Modifier.height(10.dp))
-                        MoonTodayExtras(shownMillis, strings.lang, { showSkyEvents = true }, { showBinoculars = true }, { showMoonDance = true })
-                    }
+                    DateEyebrowRow(shownMillis, isOffsetActive, strings, stepDay, resetToday)
+                    CosmosStage(info, subsolarLatDeg, diskSize, offsetDays, earthIdleSec, isDragging, false, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1f).fillMaxWidth())
+                    PhaseAndStatsBlock(info, strings, centered = true)
                 }
             }
+            SputnikPassOverlay(Modifier.fillMaxSize())
         }
     }
-
-    if (showSkyEvents) MoonAstronomySheet(shownMillis, selectedCity, strings.lang, onOpenCityPicker) { showSkyEvents = false }
-    if (showBinoculars) MoonBinocularsOverlay(shownMillis, strings.lang) { showBinoculars = false }
-    if (showMoonDance) MoonDanceDialog(shownMillis, strings.lang) { showMoonDance = false }
 }
 
 @Composable
-private fun MoonHeroWithHint(
-    info: MoonInfo, subsolarLatDeg: Double, diskSize: Dp, strings: LunariumStrings, isDragging: Boolean, isReturning: Boolean,
-    reducedMotion: Boolean, onDragStart: () -> Unit, onDragDeltaDays: (Double) -> Unit, onDragEnd: () -> Unit, onScrubActiveChange: (Boolean) -> Unit,
+private fun CosmosStage(
+    info: MoonInfo, subsolarLatDeg: Double, diskSize: Dp, offsetDays: Double, earthIdleSec: Float, isDragging: Boolean,
+    isLandscape: Boolean, strings: LunariumStrings, onDragStart: () -> Unit, onDragDeltaDays: (Double) -> Unit,
+    onDragEnd: () -> Unit, onScrubActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
-    MoonDiskCanvas(
-        phase = info.phase, illum = info.illum, diskSize = diskSize,
-        accessibilityLabel = "${strings.phases[info.nameIndex]}. ${strings.moonDiskCd}",
-        isDragging = isDragging, onDragStart = onDragStart, onDragDeltaDays = onDragDeltaDays, onDragEnd = onDragEnd,
-        onScrubActiveChange = onScrubActiveChange, subsolarLatDeg = subsolarLatDeg,
-    )
-    Spacer(Modifier.height(6.dp))
-    ShimmerSwipeHint(strings, isDragging, isReturning, reducedMotion)
+    val density = LocalDensity.current
+    val pxPerDay = with(density) { MoonLighting.PX_PER_DAY_DP.dp.toPx() }
+    var activeDrag by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(
+        modifier = modifier.pointerInput(pxPerDay) {
+            detectHorizontalDragGestures(
+                onDragStart = { activeDrag = true; onScrubActiveChange(true); onDragStart() },
+                onDragEnd = { if (activeDrag) { activeDrag = false; onScrubActiveChange(false); onDragEnd() } },
+                onDragCancel = { if (activeDrag) { activeDrag = false; onScrubActiveChange(false); onDragEnd() } },
+                onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+                    onDragDeltaDays(MoonLighting.dragDeltaToDays(dragAmount, pxPerDay))
+                },
+            )
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        val pose = computeEarthOrbitPose(offsetDays, info.phase, earthIdleSec)
+        val moonTxDp = (-offsetDays * 4.5).coerceIn(-18.0, 18.0).dp
+        val earthOx = (maxWidth * pose.offsetXFrac).coerceIn(-maxWidth * 0.41f, maxWidth * 0.41f)
+        val earthOy = (maxHeight * pose.offsetYFrac).coerceIn(-maxHeight * 0.39f, maxHeight * 0.39f)
+        val earthBaseDp = if (isLandscape) 44.dp else 50.dp
+
+        NasaEarthOrb(
+            moonPhase = info.phase, spinLonDeg = pose.spinLonDeg, orbSize = earthBaseDp * pose.scale,
+            modifier = Modifier.zIndex(if (pose.inFront) 1f else -1f).offset(x = earthOx, y = earthOy),
+        )
+        MoonDiskCanvas(
+            phase = info.phase, illum = info.illum, diskSize = diskSize,
+            accessibilityLabel = "${strings.phases[info.nameIndex]}. ${strings.moonDiskCd}",
+            isDragging = isDragging, interactive = false, subsolarLatDeg = subsolarLatDeg,
+            modifier = Modifier.zIndex(0f).offset(x = moonTxDp),
+        )
+    }
 }
 
 @Composable
@@ -201,7 +201,7 @@ private fun DateEyebrowRow(shownMillis: Long, isOffsetActive: Boolean, strings: 
         StepDayButton(LunariumIcons.ChevronLeft, strings.prevDayCd) { onStepDay(-1.0) }
         Text(
             text = formatNaturalEyebrowDate(shownMillis, strings.lang),
-            color = if (isOffsetActive) LunariumColors.ScrubGold else LunariumColors.AccentBlue,
+            color = LunariumColors.AccentSilver,
             fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.4.sp, textAlign = TextAlign.Center,
             modifier = Modifier.weight(1f, fill = false).clip(RoundedCornerShape(8.dp))
                 .clickable(enabled = isOffsetActive, onClick = onResetToday).padding(horizontal = 12.dp, vertical = 4.dp),
@@ -219,50 +219,19 @@ private fun StepDayButton(icon: ImageVector, cd: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ShimmerSwipeHint(strings: LunariumStrings, isDragging: Boolean, isReturning: Boolean, reducedMotion: Boolean) {
-    if (isDragging || isReturning) {
-        Text(if (isDragging) strings.swipeDragging else strings.swipeReturning, color = LunariumColors.ScrubGold, fontSize = 12.sp, textAlign = TextAlign.Center)
-        return
-    }
-    val polish = remember(strings.lang) { polishCopyFor(strings.lang) }
-    if (reducedMotion) {
-        Text("${polish.swipePrefix}${polish.swipeLeftWord}${polish.swipeMiddle}${polish.swipeRightWord}", color = LunariumColors.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-        return
-    }
-    var leftW by remember { mutableFloatStateOf(48f) }
-    var rightW by remember { mutableFloatStateOf(48f) }
-    val transition = rememberInfiniteTransition(label = "hint_shimmer")
-    val shift by transition.animateFloat(
-        initialValue = -0.35f, targetValue = 1.35f,
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "shimmer_shift",
-    )
-    val lx = (1f - shift) * leftW
-    val rx = shift * rightW
-    val colors = listOf(LunariumColors.Muted, LunariumColors.ScrubGold, LunariumColors.Text, LunariumColors.Muted)
-    val leftBrush = Brush.linearGradient(colors, Offset(lx - 0.35f * leftW, 0f), Offset(lx + 0.35f * leftW, 0f))
-    val rightBrush = Brush.linearGradient(colors, Offset(rx - 0.35f * rightW, 0f), Offset(rx + 0.35f * rightW, 0f))
-    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Text(polish.swipePrefix, color = LunariumColors.Muted, fontSize = 12.sp)
-        Text(polish.swipeLeftWord, style = TextStyle(brush = leftBrush, fontSize = 12.sp, fontWeight = FontWeight.Medium), modifier = Modifier.onSizeChanged { leftW = it.width.toFloat().coerceAtLeast(24f) })
-        Text(polish.swipeMiddle, color = LunariumColors.Muted, fontSize = 12.sp)
-        Text(polish.swipeRightWord, style = TextStyle(brush = rightBrush, fontSize = 12.sp, fontWeight = FontWeight.Medium), modifier = Modifier.onSizeChanged { rightW = it.width.toFloat().coerceAtLeast(24f) })
-    }
-}
-
-@Composable
 private fun PhaseAndStatsBlock(info: MoonInfo, strings: LunariumStrings, centered: Boolean) {
     Column(horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start, modifier = Modifier.fillMaxWidth()) {
-        Text(strings.phases[info.nameIndex], color = LunariumColors.Text, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, textAlign = if (centered) TextAlign.Center else TextAlign.Start)
-        Spacer(Modifier.height(8.dp))
+        Text(strings.phases[info.nameIndex], color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, textAlign = if (centered) TextAlign.Center else TextAlign.Start)
+        Spacer(Modifier.height(6.dp))
         Surface(color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatCell(strings.illum, "${(info.illum * 100.0).roundToInt()}%", Modifier.weight(1f))
                     StatCell(strings.age, formatAgeDays(info.age, strings), Modifier.weight(1f))
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatCell(strings.nextNew, formatNaturalDateTime(info.nextNewMillis, strings.lang), Modifier.weight(1f))
-                    StatCell(strings.nextFull, formatNaturalDateTime(info.nextFullMillis, strings.lang), Modifier.weight(1f))
+                    StatCell(strings.nextNew, formatCompactDateTime(info.nextNewMillis, strings.lang), Modifier.weight(1f))
+                    StatCell(strings.nextFull, formatCompactDateTime(info.nextFullMillis, strings.lang), Modifier.weight(1f))
                 }
             }
         }
@@ -271,6 +240,6 @@ private fun PhaseAndStatsBlock(info: MoonInfo, strings: LunariumStrings, centere
 
 @Composable
 private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) = Column(modifier = modifier) {
-    Text(label, color = LunariumColors.Muted, fontSize = 11.sp)
-    Text(value, color = LunariumColors.Text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    Text(label, color = LunariumColors.Muted, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+    Text(value, color = LunariumColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }

@@ -93,61 +93,67 @@ object LunariumHaptics {
             .apply()
     }
 
-    fun tickDay(view: View) {
+    fun cancelActive(context: Context) {
+        runCatching { resolveVibrator(context)?.cancel() }
+    }
+
+    private fun performTick(view: View, code: Int, fallbackMs: Long, fallbackAmp: Int) {
         if (!enabled) return
+        val ok = runCatching {
+            view.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
+        }.getOrDefault(false)
+        if (!ok) vibrateOneShot(view.context, fallbackMs, fallbackAmp)
+    }
+
+    fun tickDay(view: View) {
         val code = if (Build.VERSION.SDK_INT >= 34) {
             HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        performTick(view, code, fallbackMs = 8L, fallbackAmp = 72)
     }
 
     fun accentMajorPhase(view: View) = accentMilestone(view)
 
     fun accentMilestone(view: View) {
-        if (!enabled) return
         val code = if (Build.VERSION.SDK_INT >= 30) {
             HapticFeedbackConstants.CONFIRM
         } else {
             HapticFeedbackConstants.CONTEXT_CLICK
         }
-        view.performHapticFeedback(code)
+        performTick(view, code, fallbackMs = 16L, fallbackAmp = 115)
     }
 
     fun tickMoonGrab(view: View) {
-        if (!enabled) return
         val code = if (Build.VERSION.SDK_INT >= 30) {
             HapticFeedbackConstants.GESTURE_START
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        performTick(view, code, fallbackMs = 12L, fallbackAmp = 88)
     }
 
     fun tickReturn(view: View) {
-        if (!enabled) return
         val code = if (Build.VERSION.SDK_INT >= 30) {
             HapticFeedbackConstants.GESTURE_END
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        performTick(view, code, fallbackMs = 12L, fallbackAmp = 82)
     }
 
     fun tickSoftTap(view: View) {
-        if (!enabled) return
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        performTick(view, HapticFeedbackConstants.CLOCK_TICK, fallbackMs = 10L, fallbackAmp = 76)
     }
 
     fun tickTabSwitch(view: View) {
-        if (!enabled) return
         val code = if (Build.VERSION.SDK_INT >= 34) {
             HapticFeedbackConstants.SEGMENT_TICK
         } else {
             HapticFeedbackConstants.CLOCK_TICK
         }
-        view.performHapticFeedback(code)
+        performTick(view, code, fallbackMs = 10L, fallbackAmp = 84)
     }
 
     fun tickLensDetent(view: View) {
@@ -203,38 +209,42 @@ object LunariumHaptics {
 
     suspend fun playBrightMeteorPulse(view: View, canContinue: () -> Boolean = { true }) {
         if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
-        val sent = vibrateWaveform(view.context, longArrayOf(0L, 22L, 42L, 14L), intArrayOf(0, 120, 0, 52))
-        if (!sent) {
-            tickSoftTap(view)
-            delay(42L)
-            if (enabled && isSkyAmbientAllowed && canContinue()) tickDay(view)
+        if (!vibrateOneShot(view.context, 15L, 70)) {
+            tickDay(view)
         }
     }
 
     suspend fun playSputnikBeep(view: View, canContinue: () -> Boolean = { true }) {
-        for (pulse in 0 until 64) {
+        val timings = longArrayOf(0L, 38L, 130L, 32L)
+        val amplitudes = intArrayOf(0, 145, 0, 112)
+        for (beat in 0 until 48) {
             if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
-            if (!vibrateOneShot(view.context, 42L, 135)) tickSoftTap(view)
-            if (pulse < 63) delay(430L)
+            val sent = vibrateWaveform(view.context, timings, amplitudes)
+            if (!sent) {
+                tickSoftTap(view)
+                delay(130L)
+                if (enabled && isSkyAmbientAllowed && canContinue()) tickSoftTap(view)
+            }
+            if (beat < 47) delay(620L)
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val vib = resolveVibrator(context) ?: return false
         return runCatching {
-            if (!vib.hasVibrator()) return@runCatching false
             val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
             vib.vibrate(VibrationEffect.createOneShot(durationMs, amp))
             true
         }.getOrDefault(false)
     }
 
+    @Suppress("DEPRECATION")
     private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val vib = resolveVibrator(context) ?: return false
         return runCatching {
-            if (!vib.hasVibrator()) return@runCatching false
             val effect = if (vib.hasAmplitudeControl()) {
                 VibrationEffect.createWaveform(timings, amplitudes, -1)
             } else {
@@ -245,14 +255,18 @@ object LunariumHaptics {
         }.getOrDefault(false)
     }
 
+    private fun resolveVibrator(context: Context): Vibrator? =
+        resolveVibratorFrom(context)
+            ?: context.applicationContext?.takeIf { it !== context }?.let(::resolveVibratorFrom)
+
     @Suppress("DEPRECATION")
-    private fun resolveVibrator(context: Context): Vibrator? = runCatching {
-        val appCtx = context.applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            appCtx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+    private fun resolveVibratorFrom(ctx: Context): Vibrator? = runCatching {
+        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
         } else {
-            appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
+        vib?.takeIf { it.hasVibrator() }
     }.getOrNull()
 }
 

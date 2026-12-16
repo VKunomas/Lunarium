@@ -147,6 +147,15 @@ object LunarLibrationAndBinocularsMath {
         return features.map { projectFeature(it, lib, diskRadiusRatio) }
     }
 
+    fun projectCatalogForStaticTexture(
+        epochMillis: Long,
+        catalog: List<LunarFeature> = LunarFeaturesCatalog.ALL,
+    ): List<ProjectedLunarFeature> {
+        val lib = computeLibration(epochMillis)
+        val staticLib = lib.copy(librationLonDeg = 0.0, librationLatDeg = 0.0, axisAngleDeg = 0.0)
+        return catalog.map { projectFeature(it, staticLib, diskRadiusRatio = 1.0) }
+    }
+
     fun visibleInBinoculars(
         epochMillis: Long,
         features: List<LunarFeature> = LunarFeaturesCatalog.FEATURES,

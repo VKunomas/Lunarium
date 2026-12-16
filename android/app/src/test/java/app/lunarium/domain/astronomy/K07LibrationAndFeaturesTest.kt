@@ -96,4 +96,38 @@ class K07LibrationAndFeaturesTest {
         assertTrue("Expected breathing scale diff > 0.05, got ${maxScale - minScale}", maxScale - minScale > 0.05)
         assertTrue(frames.any { it.illum > 0.97 } && frames.any { it.illum < 0.03 })
     }
+
+    @Test
+    fun staticTextureProjectionLocksCoordinatesAcrossLibrationsWhileTrackingSolarPhase() {
+        val base = utcMs(2026, 4, 1)
+        val fqMs = MoonCalculator.nextPhase(base, MoonQuarter.FIRST_QUARTER)!!
+        val lqMs = MoonCalculator.nextPhase(fqMs, MoonQuarter.LAST_QUARTER)!!
+        val libFq = LunarLibrationAndBinocularsMath.computeLibration(fqMs)
+        val libLq = LunarLibrationAndBinocularsMath.computeLibration(lqMs)
+        assertTrue(abs(libFq.librationLonDeg - libLq.librationLonDeg) > 1.0)
+
+        val projFq = LunarLibrationAndBinocularsMath.projectCatalogForStaticTexture(fqMs)
+        val projLq = LunarLibrationAndBinocularsMath.projectCatalogForStaticTexture(lqMs)
+        assertEquals(LunarFeaturesCatalog.ALL.size, projFq.size)
+        assertEquals(projFq.size, projLq.size)
+
+        for (i in projFq.indices) {
+            val a = projFq[i]
+            val b = projLq[i]
+            assertEquals(a.feature.id, b.feature.id)
+            assertEquals(a.nx, b.nx, 1e-12)
+            assertEquals(a.ny, b.ny, 1e-12)
+            assertEquals(a.visibleZ, b.visibleZ, 1e-12)
+            val expectedNx = kotlin.math.cos(a.feature.latDeg * MoonEphemerisTables.D2R) *
+                kotlin.math.sin(a.feature.lonDeg * MoonEphemerisTables.D2R)
+            val expectedNy = -kotlin.math.sin(a.feature.latDeg * MoonEphemerisTables.D2R)
+            assertEquals(expectedNx, a.nx, 1e-12)
+            assertEquals(expectedNy, a.ny, 1e-12)
+        }
+
+        val crisiumFq = projFq.first { it.feature.id == "mare_crisium" }
+        val crisiumLq = projLq.first { it.feature.id == "mare_crisium" }
+        assertTrue("Expected Mare Crisium sunlit at FQ", crisiumFq.solarAltDeg > 15.0)
+        assertTrue("Expected Mare Crisium in night at LQ", crisiumLq.solarAltDeg < -15.0)
+    }
 }

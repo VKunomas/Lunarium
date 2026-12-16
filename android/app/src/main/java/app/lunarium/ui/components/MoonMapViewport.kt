@@ -1,59 +1,31 @@
 package app.lunarium.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import app.lunarium.domain.astronomy.LunarFeature
-import app.lunarium.domain.astronomy.LunarFeatureKind
-import app.lunarium.domain.astronomy.MoonLighting
+import androidx.compose.ui.unit.*
+import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.moon.MoonTextureCache
 import app.lunarium.ui.theme.LunariumColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import kotlinx.coroutines.*
+import kotlin.math.*
 
 data class MoonMapMarker(
     val feature: LunarFeature,
@@ -65,11 +37,23 @@ data class MoonMapMarker(
 
 private const val MOON_DIAMETER_KM = 3474f
 private val SCALE_CANDIDATES_KM = intArrayOf(1000, 500, 250, 200, 100, 50)
+private val LUNAR_WHITE = Color(0xFFF3F4F6)
+private val LUNAR_SILVER = Color(0xFFE2E6EE)
+private val LUNAR_GOLD_TEXT = Color(0xFFFFF4D6)
 
 private fun clampMapPan(pan: Offset, zoom: Float, halfSide: Float): Offset {
     if (halfSide <= 0f || zoom <= 1.01f) return Offset.Zero
     val maxPan = halfSide * zoom * 0.98f * ((zoom - 1f) / 0.15f).coerceIn(0f, 1f)
     return Offset(pan.x.coerceIn(-maxPan, maxPan), pan.y.coerceIn(-maxPan, maxPan))
+}
+
+private fun shouldShowMarkerAtZoom(m: MoonMapMarker, zoom: Float, isSelected: Boolean): Boolean {
+    if (isSelected) return true
+    if (zoom < 1.30f) return false
+    if (m.feature.kind == LunarFeatureKind.MARE || m.isPrimeTerminator) return true
+    if (zoom >= 3.8f) return true
+    if (zoom >= 3.2f) return m.feature.diameterKm >= 35
+    return zoom >= 2.0f && m.feature.diameterKm >= 80
 }
 
 @Composable
@@ -108,7 +92,12 @@ fun MoonMapViewport(
     val panAnim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     var lastZoomStep by remember { mutableIntStateOf(1) }
     val orderedMarkers = remember(markers, selectedFeatureId) {
-        if (selectedFeatureId == null) markers else markers.sortedByDescending { it.feature.id == selectedFeatureId }
+        markers.sortedWith(
+            compareByDescending<MoonMapMarker> { it.feature.id == selectedFeatureId }
+                .thenByDescending { it.isPrimeTerminator }
+                .thenByDescending { it.feature.kind == LunarFeatureKind.MARE }
+                .thenByDescending { it.feature.diameterKm },
+        )
     }
 
     LaunchedEffect(zoomAnim.value) {
@@ -124,7 +113,8 @@ fun MoonMapViewport(
         if (sidePx <= 0f) return@LaunchedEffect
         val tz = if (target.feature.kind == LunarFeatureKind.CRATER) 4.2f else 2.5f
         val half = sidePx * 0.5f
-        val tp = clampMapPan(Offset((-target.nx * half * tz).toFloat(), (-target.ny * half * tz).toFloat()), tz, half)
+        val diskHalf = half * MoonLighting.DISK_RADIUS_RATIO.toFloat()
+        val tp = clampMapPan(Offset((-target.nx * diskHalf * tz).toFloat(), (-target.ny * diskHalf * tz).toFloat()), tz, half)
         coroutineScope { launch { zoomAnim.animateTo(tz, tween(420)) }; launch { panAnim.animateTo(tp, tween(420)) } }
         if (target.feature.kind == LunarFeatureKind.CRATER) LunariumHaptics.tickLensDetent(view)
     }
@@ -141,7 +131,7 @@ fun MoonMapViewport(
                     scope.launch { zoomAnim.snapTo(newZ); panAnim.snapTo(clamped) }
                 }
             }
-            .pointerInput(markers, sidePx, vpW, vpH) {
+            .pointerInput(orderedMarkers, sidePx, vpW, vpH) {
                 detectTapGestures(
                     onDoubleTap = { tap ->
                         if (sidePx <= 0f) return@detectTapGestures
@@ -152,11 +142,11 @@ fun MoonMapViewport(
                     },
                     onTap = { tap ->
                         if (sidePx <= 0f) return@detectTapGestures
-                        val z = zoomAnim.value; val half = sidePx * 0.5f
+                        val z = zoomAnim.value; val diskHalf = sidePx * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
                         val center = Offset(vpW * 0.5f, vpH * 0.5f) + panAnim.value
                         var bestId: String? = null; var bestDist = 28f * density
-                        for (m in markers) {
-                            val d = hypot(tap.x - (center.x + (m.nx * half * z).toFloat()), tap.y - (center.y + (m.ny * half * z).toFloat()))
+                        for (m in orderedMarkers) {
+                            val d = hypot(tap.x - (center.x + (m.nx * diskHalf * z).toFloat()), tap.y - (center.y + (m.ny * diskHalf * z).toFloat()))
                             if (d <= bestDist) { bestDist = d; bestId = m.feature.id }
                         }
                         if (bestId != null) { LunariumHaptics.tickSoftTap(view); onSelectFeature(bestId) }
@@ -172,88 +162,110 @@ fun MoonMapViewport(
         }
         Canvas(Modifier.fillMaxSize()) {
             if (sidePx <= 0f) return@Canvas
-            val z = zoomAnim.value; val p = panAnim.value; val half = sidePx * 0.5f
+            val z = zoomAnim.value; val p = panAnim.value
+            val diskHalf = sidePx * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
             val center = Offset(size.width * 0.5f + p.x, size.height * 0.5f + p.y)
             val diskSide = (sidePx * z).roundToInt().coerceAtLeast(1)
             drawImage(bmp, dstOffset = IntOffset((center.x - diskSide * 0.5f).roundToInt(), (center.y - diskSide * 0.5f).roundToInt()), dstSize = IntSize(diskSide, diskSide), filterQuality = FilterQuality.High)
-            if (z >= 1.35f || selectedFeatureId != null) {
+            if (z >= 1.30f || selectedFeatureId != null) {
                 val occupied = ArrayList<Rect>()
                 for (m in orderedMarkers) {
                     val isSelected = m.feature.id == selectedFeatureId
-                    if (!isSelected && (z < 1.35f || (z < 1.5f && !m.isPrimeTerminator))) continue
-                    val pos = center + Offset((m.nx * half * z).toFloat(), (m.ny * half * z).toFloat())
-                    if (pos.x < -24f * density || pos.x > size.width + 24f * density || pos.y < -24f * density || pos.y > size.height + 24f * density) continue
-                    val pill = measureMarkerPill(textMeasurer, m.label, pos, density, isSelected)
-                    val guard = pill.rect.inflate(4f * density)
-                    if (!isSelected && occupied.any { it.overlaps(guard) }) continue
-                    occupied.add(guard)
-                    drawReticle(m, pos, z, density, isSelected)
-                    drawMarkerPill(pill, density, isSelected)
+                    if (!shouldShowMarkerAtZoom(m, z, isSelected)) continue
+                    val pos = center + Offset((m.nx * diskHalf * z).toFloat(), (m.ny * diskHalf * z).toFloat())
+                    val margin = if (m.feature.kind == LunarFeatureKind.MARE) 96f * density else 24f * density
+                    if (pos.x < -margin || pos.x > size.width + margin || pos.y < -margin || pos.y > size.height + margin) continue
+                    if (m.feature.kind == LunarFeatureKind.MARE) {
+                        drawMareLabel(textMeasurer, m.label, pos, density, isSelected, occupied)
+                    } else {
+                        drawCraterCallout(textMeasurer, m, pos, density, isSelected, occupied)
+                    }
                 }
             }
-            drawScaleBar(textMeasurer, sidePx * MoonLighting.DISK_RADIUS_RATIO.toFloat(), z, density, kmUnit)
+            drawScaleBar(textMeasurer, diskHalf * 2f, z, density, kmUnit)
         }
     }
 }
 
-private data class MarkerPill(val measured: TextLayoutResult, val rect: Rect, val padX: Float, val padY: Float)
-
-private fun DrawScope.measureMarkerPill(measurer: TextMeasurer, label: String, pos: Offset, density: Float, selected: Boolean): MarkerPill {
-    val measured = measurer.measure(label, TextStyle(color = if (selected) Color(0xFFFFF4D6) else Color(0xFFDCE6FA), fontSize = if (selected) 11.sp else 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium))
-    val padX = 7f * density; val padY = 3f * density
-    val boxW = measured.size.width + padX * 2f; val boxH = measured.size.height + padY * 2f
-    val left = (pos.x - boxW * 0.5f).coerceIn(6f * density, (size.width - boxW - 6f * density).coerceAtLeast(6f * density))
-    val top = (pos.y + 18f * density).coerceAtMost(size.height - boxH - 6f * density)
-    return MarkerPill(measured, Rect(left, top, left + boxW, top + boxH), padX, padY)
-}
-
-private fun DrawScope.drawMarkerPill(pill: MarkerPill, density: Float, selected: Boolean) {
-    val cr = CornerRadius(7f * density, 7f * density)
-    drawRoundRect(color = if (selected) Color(0xDE101522) else Color(0xB3070B16), topLeft = pill.rect.topLeft, size = pill.rect.size, cornerRadius = cr)
-    if (selected) drawRoundRect(color = LunariumColors.AccentGold.copy(alpha = 0.72f), topLeft = pill.rect.topLeft, size = pill.rect.size, cornerRadius = cr, style = Stroke(1.dp.toPx()))
-    drawText(pill.measured, topLeft = Offset(pill.rect.left + pill.padX, pill.rect.top + pill.padY))
-}
-
-private fun DrawScope.drawReticle(marker: MoonMapMarker, pos: Offset, zoom: Float, density: Float, selected: Boolean) {
-    val baseR = if (marker.feature.kind == LunarFeatureKind.CRATER) 6.5f else 9.5f
-    val r = (baseR * sqrt(zoom) * density).coerceIn(7f * density, 22f * density)
-    val color = if (selected) LunariumColors.AccentGold else Color(0xFFD6E2F8).copy(alpha = if (marker.isPrimeTerminator) 0.72f else 0.50f)
-    val stroke = (if (selected) 1.6f else 0.9f) * density
-    drawCircle(color = color, radius = r, center = pos, style = Stroke(stroke))
+private fun DrawScope.drawMareLabel(measurer: TextMeasurer, label: String, pos: Offset, density: Float, selected: Boolean, occupied: MutableList<Rect>) {
+    val atlasText = label.uppercase()
+    val shadow = Shadow(Color(0xEB05070D), Offset(0f, 1.2f * density), 4f * density)
+    val style = TextStyle(
+        color = if (selected) LUNAR_GOLD_TEXT else LUNAR_SILVER.copy(alpha = 0.84f),
+        fontSize = if (selected) 10.5.sp else 9.5.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        letterSpacing = 1.35.sp,
+        shadow = if (selected) null else shadow,
+    )
+    val measured = measurer.measure(atlasText, style)
+    val padX = 8f * density; val padY = 3.5f * density
+    val w = measured.size.width + padX * 2f; val h = measured.size.height + padY * 2f
+    val left = pos.x - w * 0.5f
+    val top = pos.y - h * 0.5f
+    val rect = Rect(left, top, left + w, top + h)
+    if (!selected && occupied.any { it.overlaps(rect.inflate(4f * density)) }) return
+    occupied.add(rect.inflate(4f * density))
     if (selected) {
-        val inner = r * 1.32f; val tick = 4f * density
-        drawLine(color, Offset(pos.x - inner - tick, pos.y), Offset(pos.x - inner, pos.y), stroke)
-        drawLine(color, Offset(pos.x + inner, pos.y), Offset(pos.x + inner + tick, pos.y), stroke)
-        drawLine(color, Offset(pos.x, pos.y - inner - tick), Offset(pos.x, pos.y - inner), stroke)
-        drawLine(color, Offset(pos.x, pos.y + inner), Offset(pos.x, pos.y + inner + tick), stroke)
+        val cr = CornerRadius(8f * density, 8f * density)
+        drawRoundRect(Color(0xB8090A0D), rect.topLeft, rect.size, cr)
+        drawRoundRect(LunariumColors.AccentGold.copy(alpha = 0.72f), rect.topLeft, rect.size, cr, style = Stroke(1.dp.toPx()))
     }
+    drawText(measured, topLeft = Offset(left + padX, top + padY))
+}
+
+private fun DrawScope.drawCraterCallout(measurer: TextMeasurer, marker: MoonMapMarker, pos: Offset, density: Float, selected: Boolean, occupied: MutableList<Rect>) {
+    val measured = measurer.measure(marker.label, TextStyle(color = if (selected) LUNAR_GOLD_TEXT else LUNAR_WHITE, fontSize = if (selected) 10.5.sp else 9.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium))
+    val padX = 6f * density; val padY = 2.5f * density
+    val boxW = measured.size.width + padX * 2f; val boxH = measured.size.height + padY * 2f
+    val sx0 = if (marker.nx >= 0.0) 1f else -1f
+    val sy0 = if (marker.ny >= 0.0) 1f else -1f
+    val dirs = arrayOf(Offset(sx0, sy0), Offset(sx0, -sy0), Offset(-sx0, sy0), Offset(-sx0, -sy0))
+    var chosenRect: Rect? = null; var chosenTip = Offset.Zero; var chosenElbow = Offset.Zero; var chosenU = Offset.Zero
+    for (d in dirs) {
+        val u = Offset(d.x * 0.76f, d.y * 0.65f)
+        val tip = pos + u * (4f * density); val elbow = tip + u * (15.5f * density)
+        val left = if (d.x > 0f) elbow.x else elbow.x - boxW
+        val rect = Rect(left, elbow.y - boxH * 0.5f, left + boxW, elbow.y + boxH * 0.5f)
+        if (rect.left >= 6f * density && rect.right <= size.width - 6f * density && rect.top >= 6f * density && rect.bottom <= size.height - 6f * density && !occupied.any { it.overlaps(rect.inflate(3f * density)) }) {
+            chosenRect = rect; chosenTip = tip; chosenElbow = elbow; chosenU = u; break
+        }
+    }
+    if (chosenRect == null) {
+        if (!selected) return
+        val u = Offset(sx0 * 0.76f, sy0 * 0.65f); chosenTip = pos + u * (4f * density); chosenElbow = chosenTip + u * (15.5f * density); chosenU = u
+        val left = (if (sx0 > 0f) chosenElbow.x else chosenElbow.x - boxW).coerceIn(6f * density, (size.width - boxW - 6f * density).coerceAtLeast(6f * density))
+        val top = (chosenElbow.y - boxH * 0.5f).coerceIn(6f * density, (size.height - boxH - 6f * density).coerceAtLeast(6f * density))
+        chosenRect = Rect(left, top, left + boxW, top + boxH)
+    }
+    occupied.add(chosenRect.inflate(3f * density))
+    drawCircle(Color(0xBF05070D), (if (selected) 3.7f else 2.9f) * density, pos)
+    drawCircle(if (selected) LunariumColors.AccentGold else LUNAR_SILVER, (if (selected) 2.8f else 2.1f) * density, pos)
+    val lineColor = if (selected) LunariumColors.AccentGold else LUNAR_SILVER.copy(alpha = 0.78f)
+    val stroke = (if (selected) 1.25f else 0.95f) * density
+    drawLine(lineColor, chosenTip, chosenElbow, stroke)
+    val perp = Offset(-chosenU.y, chosenU.x)
+    drawLine(lineColor, chosenTip, chosenTip + chosenU * (4.2f * density) + perp * (2.3f * density), stroke)
+    drawLine(lineColor, chosenTip, chosenTip + chosenU * (4.2f * density) - perp * (2.3f * density), stroke)
+    val cr = CornerRadius(6f * density, 6f * density)
+    drawRoundRect(if (selected) Color(0xDE101116) else Color(0xB8090A0E), chosenRect.topLeft, chosenRect.size, cr)
+    drawRoundRect(if (selected) LunariumColors.AccentGold.copy(alpha = 0.75f) else LUNAR_SILVER.copy(alpha = 0.25f), chosenRect.topLeft, chosenRect.size, cr, style = Stroke((if (selected) 0.9f else 0.6f) * density))
+    drawText(measured, topLeft = Offset(chosenRect.left + padX, chosenRect.top + padY))
 }
 
 private fun DrawScope.drawScaleBar(measurer: TextMeasurer, diskDiameterPx: Float, zoom: Float, density: Float, kmUnit: String) {
-    val pxPerKm = (diskDiameterPx * zoom) / MOON_DIAMETER_KM
-    if (pxPerKm <= 0f) return
+    val pxPerKm = (diskDiameterPx * zoom) / MOON_DIAMETER_KM; if (pxPerKm <= 0f) return
     val dpPerKm = pxPerKm / density
     val bestKm = SCALE_CANDIDATES_KM.firstOrNull { it * dpPerKm in 52f..112f } ?: SCALE_CANDIDATES_KM.minBy { abs(it * dpPerKm - 80f) }
     val barPx = bestKm * pxPerKm; val left = 16f * density; val bottom = size.height - 14f * density; val tickH = 6f * density
-    val measured = measurer.measure("$bestKm $kmUnit", TextStyle(color = Color(0xFFEAF0FF), fontSize = 11.sp, fontWeight = FontWeight.Medium))
+    val measured = measurer.measure("$bestKm $kmUnit", TextStyle(color = LUNAR_WHITE, fontSize = 11.sp, fontWeight = FontWeight.Medium))
     val labelY = bottom - tickH - measured.size.height - 4f * density
-    drawRoundRect(
-        color = Color(0x9E060A14), topLeft = Offset(left - 6f * density, labelY - 3f * density),
-        size = Size(max(barPx, measured.size.width.toFloat()) + 12f * density, measured.size.height + tickH + 11f * density),
-        cornerRadius = CornerRadius(7f * density, 7f * density),
-    )
+    drawRoundRect(Color(0x9908090D), Offset(left - 6f * density, labelY - 3f * density), Size(max(barPx, measured.size.width.toFloat()) + 12f * density, measured.size.height + tickH + 11f * density), CornerRadius(7f * density, 7f * density))
     drawText(measured, topLeft = Offset(left, labelY))
-    val barColor = Color(0xFFEAF0FF); val stroke = 1.6f * density
-    drawLine(barColor, Offset(left, bottom), Offset(left + barPx, bottom), stroke)
-    val subStroke = 1.15f * density
+    val stroke = 1.6f * density; val subStroke = 1.15f * density
+    drawLine(LUNAR_WHITE, Offset(left, bottom), Offset(left + barPx, bottom), stroke)
     for (i in 0..4) {
         val x = left + barPx * (i * 0.25f)
-        val h = when (i) {
-            0, 4 -> tickH
-            2 -> tickH * 0.72f
-            else -> tickH * 0.45f
-        }
-        val w = if (i == 0 || i == 4) stroke else subStroke
-        drawLine(barColor, Offset(x, bottom - h), Offset(x, bottom), w)
+        val h = when (i) { 0, 4 -> tickH; 2 -> tickH * 0.72f; else -> tickH * 0.45f }
+        drawLine(LUNAR_WHITE, Offset(x, bottom - h), Offset(x, bottom), if (i == 0 || i == 4) stroke else subStroke)
     }
 }

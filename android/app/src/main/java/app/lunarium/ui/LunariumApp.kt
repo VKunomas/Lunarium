@@ -19,6 +19,9 @@ import app.lunarium.ui.components.CalendarMoonOverlay
 import app.lunarium.ui.components.CityPickerDialog
 import app.lunarium.ui.components.LunariumBottomBar
 import app.lunarium.ui.components.LunariumTopBar
+import app.lunarium.ui.components.MoonAstronomySheet
+import app.lunarium.ui.components.MoonBinocularsOverlay
+import app.lunarium.ui.components.MoonDanceDialog
 import app.lunarium.ui.components.SettingsDialog
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
@@ -41,6 +44,7 @@ private const val PREFS_NAME = "lunarium_prefs"
 private const val KEY_LANG = "lang"
 
 enum class LunariumTab { MOON, CALENDAR, MY_MOON, MOON_WORLD }
+private enum class ExploreOverlayKind { SKY_ATLAS, TELESCOPE, MOON_DANCE }
 
 data class UpdateUiState(
     val version: String = "1.0.4",
@@ -73,6 +77,7 @@ fun LunariumApp(
     val scope = rememberCoroutineScope()
     var overlayEpochMillis by remember { mutableStateOf<Long?>(null) }
     var lastOverlayMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var exploreOverlay by remember { mutableStateOf<Pair<ExploreOverlayKind, Long>?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
     var userProfile by remember { mutableStateOf(UserProfilePrefs.load(context)) }
@@ -158,6 +163,9 @@ fun LunariumApp(
                             LunariumTab.CALENDAR -> CalendarScreen(
                                 strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
                                 onPreviewOnMoon = { millis -> lastOverlayMillis = millis; overlayEpochMillis = millis },
+                                onOpenSkyAtlas = { exploreOverlay = ExploreOverlayKind.SKY_ATLAS to it },
+                                onOpenTelescope = { exploreOverlay = ExploreOverlayKind.TELESCOPE to it },
+                                onOpenMoonDance = { exploreOverlay = ExploreOverlayKind.MOON_DANCE to it },
                             )
                             LunariumTab.MY_MOON -> MyMoonScreen(
                                 strings = strings, prefs = prefs, birthYmd = userProfile.birthYmd, profileName = userProfile.name,
@@ -183,6 +191,14 @@ fun LunariumApp(
                             if (programmaticTargetPage == target) programmaticTargetPage = null
                         }
                     }
+                }
+            }
+
+            exploreOverlay?.let { (kind, millis) ->
+                when (kind) {
+                    ExploreOverlayKind.SKY_ATLAS -> MoonAstronomySheet(millis, selectedCity, lang, { showCityPicker = true }) { exploreOverlay = null }
+                    ExploreOverlayKind.TELESCOPE -> MoonBinocularsOverlay(millis, lang) { exploreOverlay = null }
+                    ExploreOverlayKind.MOON_DANCE -> MoonDanceDialog(millis, lang) { exploreOverlay = null }
                 }
             }
 

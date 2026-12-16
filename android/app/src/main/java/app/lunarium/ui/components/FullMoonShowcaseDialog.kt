@@ -142,7 +142,7 @@ fun FullMoonShowcaseDialog(
                         Text(polish.remindersBtn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(onClick = onDismiss) {
-                        Text(polish.closeBtn, color = LunariumColors.AccentBlue, fontSize = 13.sp)
+                        Text(polish.closeBtn, color = LunariumColors.AccentGold, fontSize = 13.sp)
                     }
                 }
             }

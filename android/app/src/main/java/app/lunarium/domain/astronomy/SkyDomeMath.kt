@@ -1,0 +1,266 @@
+package app.lunarium.domain.astronomy
+
+import app.lunarium.domain.astronomy.MoonEphemerisTables.D2R
+import kotlin.math.*
+
+data class HorizontalCoord(val altDeg: Double, val azDeg: Double)
+data class ProjectedStar(
+    val id: String, val nameEn: String, val nameRu: String, val mag: Double,
+    val altDeg: Double, val azDeg: Double, val x: Double, val y: Double, val constellationId: String?,
+)
+data class ProjectedSegment(val constellationId: String, val x1: Double, val y1: Double, val x2: Double, val y2: Double)
+data class ProjectedConstellationLabel(
+    val id: String, val nameEn: String, val nameRu: String, val x: Double, val y: Double, val peakAltDeg: Double,
+)
+data class ProjectedMoon(
+    val altDeg: Double, val azDeg: Double, val x: Double, val y: Double,
+    val isAboveHorizon: Boolean, val phase: Double, val illum: Double,
+)
+data class SkyDomeSnapshot(
+    val epochMillis: Long, val latDeg: Double, val lonDeg: Double, val isDefaultLocation: Boolean, val lstHours: Double,
+    val stars: List<ProjectedStar>, val segments: List<ProjectedSegment>,
+    val constellationLabels: List<ProjectedConstellationLabel>, val moon: ProjectedMoon,
+)
+
+data class SkyViewPose(val azDeg: Double, val altDeg: Double)
+data class SkyAtlasStar(
+    val id: String, val nameEn: String, val nameRu: String, val mag: Double, val tint: StarSpectralTint,
+    val isHero: Boolean, val altDeg: Double, val azDeg: Double, val sx: Double, val sy: Double, val constellationId: String?,
+)
+data class SkyAtlasSegment(val constellationId: String, val sx1: Double, val sy1: Double, val sx2: Double, val sy2: Double)
+data class SkyAtlasLabel(val id: String, val nameEn: String, val nameRu: String, val sx: Double, val sy: Double, val peakAltDeg: Double)
+data class SkyAtlasMilkyWayNode(val sx: Double, val sy: Double, val brightness: Float, val altDeg: Double)
+data class SkyAtlasCompassPoint(val labelEn: String, val labelRu: String, val azDeg: Double, val sx: Double, val sy: Double)
+data class SkyAtlasMoon(
+    val altDeg: Double, val azDeg: Double, val sx: Double, val sy: Double, val inViewport: Boolean,
+    val isAboveHorizon: Boolean, val phase: Double, val illum: Double, val edgeAngleRad: Double,
+)
+data class SkyAtlasFrame(
+    val epochMillis: Long, val latDeg: Double, val lonDeg: Double, val isDefaultLocation: Boolean,
+    val viewAzDeg: Double, val viewAltDeg: Double, val fovDeg: Double,
+    val stars: List<SkyAtlasStar>, val segments: List<SkyAtlasSegment>, val constellationLabels: List<SkyAtlasLabel>,
+    val milkyWayNodes: List<SkyAtlasMilkyWayNode?>, val horizonRuns: List<List<Pair<Double, Double>>>,
+    val compassPoints: List<SkyAtlasCompassPoint>, val moon: SkyAtlasMoon,
+)
+
+private data class CameraBasis(
+    val fx: Double, val fy: Double, val fz: Double, val rx: Double, val ry: Double,
+    val ux: Double, val uy: Double, val uz: Double, val rHalf: Double,
+)
+private data class CameraProj(val sx: Double, val sy: Double, val forwardDot: Double, val rightDot: Double, val upDot: Double)
+
+/**
+ * Pure-Kotlin offline starry Sky Dome & full-screen Sky Atlas projection engine (J2000 catalog).
+ */
+object SkyDomeMath {
+    const val DEFAULT_SKY_LAT_DEG = 50.0
+    const val DEFAULT_SKY_LON_DEG = 15.0
+    private const val J2000_JDE = 2451545.0
+    private const val DAYS_PER_CENTURY = 36525.0
+
+    val STAR_CATALOG: List<SkyStarDef> get() = StarAtlasCatalog.STARS
+    val CONSTELLATIONS: List<SkyConstellationDef> get() = StarAtlasCatalog.CONSTELLATIONS
+
+    private val COMPASS_DIRS = listOf(
+        Triple("N", "С", 0.0), Triple("NE", "СВ", 45.0), Triple("E", "В", 90.0), Triple("SE", "ЮВ", 135.0),
+        Triple("S", "Ю", 180.0), Triple("SW", "ЮЗ", 225.0), Triple("W", "З", 270.0), Triple("NW", "СЗ", 315.0),
+    )
+
+    fun localSiderealDeg(epochMillis: Long, lonDeg: Double): Double {
+        val d = MoonCalculator.epochMillisToJde(epochMillis) - J2000_JDE
+        val t = d / DAYS_PER_CENTURY
+        val gmst = 280.46061837 + 360.98564736629 * d + 0.000387933 * t * t - (t * t * t) / 38710000.0
+        return LunarDistanceAndEvents.normalizeDeg(gmst + lonDeg)
+    }
+
+    fun equatorialToHorizontal(raHours: Double, decDeg: Double, latDeg: Double, lstDeg: Double): HorizontalCoord {
+        val ha = LunarDistanceAndEvents.normalizeDeg(lstDeg - raHours * 15.0) * D2R
+        val lat = latDeg * D2R
+        val dec = decDeg * D2R
+        val sinAlt = (sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha)).coerceIn(-1.0, 1.0)
+        val altDeg = asin(sinAlt) / D2R
+        val yAz = -sin(ha) * cos(dec)
+        val xAz = cos(lat) * sin(dec) - sin(lat) * cos(dec) * cos(ha)
+        return HorizontalCoord(altDeg, LunarDistanceAndEvents.normalizeDeg(atan2(yAz, xAz) / D2R))
+    }
+
+    /** Azimuthal-equidistant sky-dome projection: North top (y = -r), East left (x = -r). */
+    fun projectHorizontal(altDeg: Double, azDeg: Double): Pair<Double, Double> {
+        val r = (90.0 - altDeg) / 90.0
+        val az = azDeg * D2R
+        return (-r * sin(az)) to (-r * cos(az))
+    }
+
+    fun defaultSkyView(moonAzDeg: Double, moonAltDeg: Double): SkyViewPose =
+        if (moonAltDeg >= 4.0) SkyViewPose(LunarDistanceAndEvents.normalizeDeg(moonAzDeg), moonAltDeg.coerceIn(22.0, 62.0))
+        else SkyViewPose(180.0, 42.0)
+
+    fun moonHorizontal(epochMillis: Long, latDeg: Double, lonDeg: Double, lstDeg: Double = localSiderealDeg(epochMillis, lonDeg)): HorizontalCoord {
+        val jde = MoonCalculator.epochMillisToJde(epochMillis)
+        val t = (jde - J2000_JDE) / DAYS_PER_CENTURY
+        val ecl = LunarDistanceAndEvents.eclipticPositionJde(jde)
+        val eps = (23.439291 - 0.013004 * t) * D2R
+        val lam = ecl.lambdaDeg * D2R
+        val bet = ecl.betaDeg * D2R
+        val moonDec = asin((sin(bet) * cos(eps) + cos(bet) * sin(eps) * sin(lam)).coerceIn(-1.0, 1.0)) / D2R
+        val moonRa = LunarDistanceAndEvents.normalizeDeg(atan2(sin(lam) * cos(eps) - tan(bet) * sin(eps), cos(lam)) / D2R) / 15.0
+        return equatorialToHorizontal(moonRa, moonDec, latDeg, lstDeg)
+    }
+
+    fun computeSkySnapshot(
+        epochMillis: Long,
+        latDeg: Double = DEFAULT_SKY_LAT_DEG,
+        lonDeg: Double = DEFAULT_SKY_LON_DEG,
+        isDefaultLocation: Boolean = true,
+    ): SkyDomeSnapshot {
+        val lstDeg = localSiderealDeg(epochMillis, lonDeg)
+        val byId = HashMap<String, ProjectedStar>(STAR_CATALOG.size)
+        val visibleStars = ArrayList<ProjectedStar>(STAR_CATALOG.size)
+        for (star in STAR_CATALOG) {
+            val horiz = equatorialToHorizontal(star.raHours, star.decDeg, latDeg, lstDeg)
+            val (x, y) = projectHorizontal(horiz.altDeg, horiz.azDeg)
+            val p = ProjectedStar(star.id, star.nameEn, star.nameRu, star.mag, horiz.altDeg, horiz.azDeg, x, y, star.constellationId)
+            byId[star.id] = p
+            if (horiz.altDeg >= 0.0) visibleStars.add(p)
+        }
+        val segments = ArrayList<ProjectedSegment>()
+        val labels = ArrayList<ProjectedConstellationLabel>()
+        for (c in CONSTELLATIONS) {
+            for ((a, b) in c.segments) {
+                val sa = byId[a] ?: continue
+                val sb = byId[b] ?: continue
+                if (sa.altDeg >= -2.0 && sb.altDeg >= -2.0) segments.add(ProjectedSegment(c.id, sa.x, sa.y, sb.x, sb.y))
+            }
+            val pts = c.segments.flatMap { listOf(it.first, it.second) }.distinct().mapNotNull { byId[it] }.filter { it.altDeg >= 6.0 }
+            if (pts.isNotEmpty()) {
+                labels.add(ProjectedConstellationLabel(c.id, c.nameEn, c.nameRu, pts.sumOf { it.x } / pts.size, pts.sumOf { it.y } / pts.size, pts.maxOf { it.altDeg }))
+            }
+        }
+        val moonH = moonHorizontal(epochMillis, latDeg, lonDeg, lstDeg)
+        val (mx, my) = projectHorizontal(moonH.altDeg, moonH.azDeg)
+        val moonInfo = MoonCalculator.info(epochMillis)
+        return SkyDomeSnapshot(
+            epochMillis, latDeg, lonDeg, isDefaultLocation, lstDeg / 15.0,
+            visibleStars, segments, labels.sortedByDescending { it.peakAltDeg },
+            ProjectedMoon(moonH.altDeg, moonH.azDeg, mx, my, moonH.altDeg >= 0.0, moonInfo.phase, moonInfo.illum),
+        )
+    }
+
+    /** Stereographic sky-camera projection onto normalized screen space [-1.2..1.2], FOV clamped to 42°..108°. */
+    fun projectSkyAtlas(
+        epochMillis: Long, latDeg: Double = DEFAULT_SKY_LAT_DEG, lonDeg: Double = DEFAULT_SKY_LON_DEG,
+        viewAzDeg: Double = 180.0, viewAltDeg: Double = 42.0, fovDeg: Double = 78.0, isDefaultLocation: Boolean = true,
+    ): SkyAtlasFrame {
+        val clampedFov = fovDeg.coerceIn(42.0, 108.0)
+        val cam = buildCameraBasis(viewAzDeg, viewAltDeg.coerceIn(-10.0, 89.5), clampedFov)
+        val lstDeg = localSiderealDeg(epochMillis, lonDeg)
+        val allById = HashMap<String, Pair<SkyAtlasStar, Double>>(STAR_CATALOG.size)
+        val visibleStars = ArrayList<SkyAtlasStar>(STAR_CATALOG.size)
+        for (star in STAR_CATALOG) {
+            val h = equatorialToHorizontal(star.raHours, star.decDeg, latDeg, lstDeg)
+            val p = projectToCamera(h.altDeg, h.azDeg, cam)
+            val s = SkyAtlasStar(star.id, star.nameEn, star.nameRu, star.mag, star.tint, star.isHero, h.altDeg, h.azDeg, p.sx, p.sy, star.constellationId)
+            allById[star.id] = s to p.forwardDot
+            if (p.forwardDot > 0.05 && h.altDeg >= -2.0 && abs(p.sx) <= 1.28 && abs(p.sy) <= 1.28) visibleStars.add(s)
+        }
+        val segments = ArrayList<SkyAtlasSegment>()
+        val labels = ArrayList<SkyAtlasLabel>()
+        for (c in CONSTELLATIONS) {
+            for ((a, b) in c.segments) {
+                val (sa, fa) = allById[a] ?: continue
+                val (sb, fb) = allById[b] ?: continue
+                if (fa > 0.08 && fb > 0.08 && (sa.altDeg >= -4.0 || sb.altDeg >= -4.0) &&
+                    ((abs(sa.sx) <= 1.55 && abs(sa.sy) <= 1.55) || (abs(sb.sx) <= 1.55 && abs(sb.sy) <= 1.55))
+                ) {
+                    segments.add(SkyAtlasSegment(c.id, sa.sx, sa.sy, sb.sx, sb.sy))
+                }
+            }
+            val pts = c.segments.flatMap { listOf(it.first, it.second) }.distinct()
+                .mapNotNull { allById[it] }.filter { it.second > 0.15 && it.first.altDeg >= 3.0 }.map { it.first }
+            if (pts.isNotEmpty()) {
+                val lx = pts.sumOf { it.sx } / pts.size; val ly = pts.sumOf { it.sy } / pts.size
+                if (abs(lx) <= 1.15 && abs(ly) <= 1.15) labels.add(SkyAtlasLabel(c.id, c.nameEn, c.nameRu, lx, ly, pts.maxOf { it.altDeg }))
+            }
+        }
+        val compass = COMPASS_DIRS.mapNotNull { (en, ru, az) ->
+            val p = projectToCamera(0.0, az, cam)
+            if (p.forwardDot > 0.10 && abs(p.sx) <= 1.18 && abs(p.sy) <= 1.18) SkyAtlasCompassPoint(en, ru, az, p.sx, p.sy) else null
+        }
+        val moonH = moonHorizontal(epochMillis, latDeg, lonDeg, lstDeg)
+        val moonP = projectToCamera(moonH.altDeg, moonH.azDeg, cam)
+        val moonInfo = MoonCalculator.info(epochMillis)
+        val moon = SkyAtlasMoon(
+            moonH.altDeg, moonH.azDeg, moonP.sx, moonP.sy,
+            moonP.forwardDot > 0.10 && abs(moonP.sx) <= 0.94 && abs(moonP.sy) <= 0.94,
+            moonH.altDeg >= 0.0, moonInfo.phase, moonInfo.illum, atan2(-moonP.upDot, moonP.rightDot),
+        )
+        return SkyAtlasFrame(
+            epochMillis, latDeg, lonDeg, isDefaultLocation,
+            LunarDistanceAndEvents.normalizeDeg(viewAzDeg), viewAltDeg, clampedFov,
+            visibleStars, segments, labels, projectMilkyWay(latDeg, lstDeg, cam), projectHorizonRuns(cam), compass, moon,
+        )
+    }
+
+    private fun projectMilkyWay(latDeg: Double, lstDeg: Double, cam: CameraBasis): List<SkyAtlasMilkyWayNode?> {
+        val raw = StarAtlasCatalog.MILKY_WAY_GALACTIC_PLANE
+        val pts = ArrayList<SkyAtlasMilkyWayNode?>(raw.size * 2 + 1)
+        for (i in raw.indices) {
+            val a = raw[i]; val b = raw[(i + 1) % raw.size]
+            val ha = equatorialToHorizontal(a.raHours, a.decDeg, latDeg, lstDeg)
+            val hb = equatorialToHorizontal(b.raHours, b.decDeg, latDeg, lstDeg)
+            appendMwNode(ha.altDeg, ha.azDeg, a.brightness, cam, pts)
+            val mid = horizMidpoint(ha, hb)
+            appendMwNode(mid.altDeg, mid.azDeg, (a.brightness + b.brightness) * 0.5f, cam, pts)
+        }
+        val first = raw.first()
+        val h0 = equatorialToHorizontal(first.raHours, first.decDeg, latDeg, lstDeg)
+        appendMwNode(h0.altDeg, h0.azDeg, first.brightness, cam, pts)
+        return pts
+    }
+
+    private fun appendMwNode(altDeg: Double, azDeg: Double, brightness: Float, cam: CameraBasis, out: MutableList<SkyAtlasMilkyWayNode?>) {
+        val p = projectToCamera(altDeg, azDeg, cam)
+        if (p.forwardDot > 0.08 && altDeg >= -18.0 && hypot(p.sx, p.sy) <= 2.3) out.add(SkyAtlasMilkyWayNode(p.sx, p.sy, brightness, altDeg))
+        else if (out.isNotEmpty() && out.last() != null) out.add(null)
+    }
+
+    private fun horizMidpoint(a: HorizontalCoord, b: HorizontalCoord): HorizontalCoord {
+        val aAlt = a.altDeg * D2R; val aAz = a.azDeg * D2R; val bAlt = b.altDeg * D2R; val bAz = b.azDeg * D2R
+        val mx = cos(aAlt) * cos(aAz) + cos(bAlt) * cos(bAz)
+        val my = cos(aAlt) * sin(aAz) + cos(bAlt) * sin(bAz)
+        val mz = sin(aAlt) + sin(bAlt)
+        val len = sqrt(mx * mx + my * my + mz * mz).coerceAtLeast(1e-6)
+        return HorizontalCoord(asin((mz / len).coerceIn(-1.0, 1.0)) / D2R, LunarDistanceAndEvents.normalizeDeg(atan2(my / len, mx / len) / D2R))
+    }
+
+    private fun projectHorizonRuns(cam: CameraBasis): List<List<Pair<Double, Double>>> {
+        val runs = ArrayList<List<Pair<Double, Double>>>()
+        var current = ArrayList<Pair<Double, Double>>()
+        for (azStep in 0..72) {
+            val p = projectToCamera(0.0, azStep * 5.0, cam)
+            if (p.forwardDot > 0.08 && hypot(p.sx, p.sy) <= 2.2) current.add(p.sx to p.sy)
+            else { if (current.size >= 2) runs.add(current); current = ArrayList() }
+        }
+        if (current.size >= 2) runs.add(current)
+        return runs
+    }
+
+    private fun buildCameraBasis(viewAzDeg: Double, viewAltDeg: Double, fovDeg: Double): CameraBasis {
+        val az = viewAzDeg * D2R; val alt = viewAltDeg * D2R
+        val cosAlt = cos(alt); val sinAlt = sin(alt); val cosAz = cos(az); val sinAz = sin(az)
+        return CameraBasis(
+            cosAlt * cosAz, cosAlt * sinAz, sinAlt, -sinAz, cosAz,
+            -sinAlt * cosAz, -sinAlt * sinAz, cosAlt, 2.0 * tan((fovDeg * 0.5) * D2R * 0.5),
+        )
+    }
+
+    private fun projectToCamera(altDeg: Double, azDeg: Double, cam: CameraBasis): CameraProj {
+        val alt = altDeg * D2R; val az = azDeg * D2R; val c = cos(alt)
+        val px = c * cos(az); val py = c * sin(az); val pz = sin(alt)
+        val fDot = px * cam.fx + py * cam.fy + pz * cam.fz
+        val rDot = px * cam.rx + py * cam.ry
+        val uDot = px * cam.ux + py * cam.uy + pz * cam.uz
+        val k = if (fDot > -0.85) 2.0 / (1.0 + fDot) else 0.0
+        return CameraProj((rDot * k) / cam.rHalf, -(uDot * k) / cam.rHalf, fDot, rDot, uDot)
+    }
+}

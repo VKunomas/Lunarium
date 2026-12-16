@@ -146,8 +146,8 @@ fun MoonDiskCanvas(
                 brush = Brush.radialGradient(
                     0f to Color(0xFFE1DCC8).copy(alpha = 0.20f * haloAlpha),
                     0.52f to Color(0xFFE1DCC8).copy(alpha = 0.20f * haloAlpha),
-                    0.64f to Color(0xFFC8CDEB).copy(alpha = 0.12f * haloAlpha),
-                    0.74f to Color(0xFFA0B4F0).copy(alpha = 0.05f * haloAlpha),
+                    0.64f to Color(0xFFDCE0E8).copy(alpha = 0.12f * haloAlpha),
+                    0.74f to Color(0xFFDCE0E8).copy(alpha = 0.05f * haloAlpha),
                     1f to Color.Transparent,
                     center = center,
                     radius = haloRadius,
@@ -176,10 +176,10 @@ fun MoonDiskCanvas(
                 val illumF = illum.toFloat().coerceIn(0f, 1f)
                 val fullSheen = ((illumF - 0.92f) / 0.08f).coerceIn(0f, 1f)
                 val crescentGain = (illumF / 0.06f).coerceIn(0.14f, 1f)
-                val sunAlpha = (0.46f * crescentGain) * (1f - fullSheen) + 0.30f * fullSheen
-                val midAlpha = (0.20f * crescentGain * (0.35f + 0.65f * illumF)) * (1f - fullSheen) + 0.24f * fullSheen
-                val termAlpha = (0.04f * crescentGain * illumF) * (1f - fullSheen) + 0.20f * fullSheen
-                val darkAlpha = 0.02f * (1f - fullSheen) + 0.18f * fullSheen
+                val sunAlpha = (0.42f * crescentGain) * (1f - fullSheen) + 0.30f * fullSheen
+                val midAlpha = (0.22f * crescentGain * (0.35f + 0.65f * illumF)) * (1f - fullSheen) + 0.24f * fullSheen
+                val termAlpha = (0.10f + 0.06f * crescentGain * illumF) * (1f - fullSheen) + 0.20f * fullSheen
+                val darkAlpha = 0.13f * (1f - fullSheen) + 0.18f * fullSheen
                 val latTilt = sin(subsolarLatDeg * PI / 180.0).toFloat() * 0.30f
                 val sunEdge = Offset(center.x + litSide * rimRadius, center.y - latTilt * rimRadius)
                 val darkEdge = Offset(center.x - litSide * rimRadius, center.y + latTilt * rimRadius)
@@ -187,11 +187,11 @@ fun MoonDiskCanvas(
                 val strokeRadius = (rimRadius * 0.992f - strokePx * 0.25f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.linearGradient(
-                        0.00f to Color(0xFFFFFDF6).copy(alpha = sunAlpha),
-                        0.22f to Color(0xFFFFF8EC).copy(alpha = midAlpha),
-                        0.50f to Color(0xFFDCE6FA).copy(alpha = termAlpha),
-                        0.78f to Color(0xFFC8D6F4).copy(alpha = darkAlpha * 1.25f),
-                        1.00f to Color(0xFFC8D6F4).copy(alpha = darkAlpha),
+                        0.00f to Color(0xFFFFF7E6).copy(alpha = sunAlpha),
+                        0.22f to Color(0xFFFFF7E6).copy(alpha = midAlpha),
+                        0.50f to Color(0xFFE8ECF4).copy(alpha = termAlpha),
+                        0.78f to Color(0xFFDCE2EE).copy(alpha = darkAlpha * 1.1f),
+                        1.00f to Color(0xFFDCE2EE).copy(alpha = darkAlpha),
                         start = sunEdge,
                         end = darkEdge,
                     ),

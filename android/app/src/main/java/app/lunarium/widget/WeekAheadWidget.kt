@@ -119,8 +119,7 @@ private fun WeekDayColumn(
     } else {
         GlanceModifier.padding(horizontal = 2.dp, vertical = 2.dp)
     }
-    val hasQuarter = day.quarter != null
-    val dayColor = if (day.isToday || hasQuarter) WidgetTheme.Gold else WidgetTheme.SecondaryText
+    val dayColor = if (day.isToday) WidgetTheme.Gold else WidgetTheme.SecondaryText
     val dayLabel = if (day.quarter != null) {
         "${day.dayOfMonth}${copy.quarterSymbol(day.quarter)}"
     } else {
@@ -151,7 +150,7 @@ private fun WeekDayColumn(
             style = TextStyle(
                 color = dayColor,
                 fontSize = 9.sp,
-                fontWeight = if (day.isToday || hasQuarter) FontWeight.Medium else FontWeight.Normal,
+                fontWeight = if (day.isToday) FontWeight.Medium else FontWeight.Normal,
                 textAlign = TextAlign.Center,
             ),
             maxLines = 1,

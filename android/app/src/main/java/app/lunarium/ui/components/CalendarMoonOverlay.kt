@@ -111,7 +111,7 @@ fun CalendarMoonOverlay(
                         ) { ms ->
                             Text(
                                 text = formatEyebrowDate(ms, strings.lang).uppercase(),
-                                color = LunariumColors.AccentBlue, fontSize = 11.sp,
+                                color = LunariumColors.AccentSilver, fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium, letterSpacing = 1.sp,
                                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                             )
@@ -123,7 +123,7 @@ fun CalendarMoonOverlay(
                         Canvas(modifier = Modifier.size(236.dp)) {
                             val r = size.minDimension * 0.5f
                             drawCircle(
-                                brush = Brush.radialGradient(listOf(Color(0xFF9FB8FF).copy(alpha = haloAlpha), Color.Transparent), center, r),
+                                brush = Brush.radialGradient(listOf(Color(0xFFD8DEE8).copy(alpha = haloAlpha), Color.Transparent), center, r),
                                 radius = r, center = center,
                             )
                         }
@@ -152,7 +152,7 @@ fun CalendarMoonOverlay(
                     }
                     Spacer(Modifier.height(6.dp))
                     TextButton(onClick = onDismiss) {
-                        Text(strings.close, color = LunariumColors.AccentBlue, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text(strings.close, color = LunariumColors.AccentGold, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
