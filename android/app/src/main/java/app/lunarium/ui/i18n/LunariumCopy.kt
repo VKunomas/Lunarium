@@ -159,7 +159,7 @@ internal val RU_STRINGS = LunariumStrings(
     hapticsSubtitle = "Мягкие щелчки при вращении Луны и переходах",
     worldCards = listOf(
         "Энциклопедия и моря" to "История наблюдений, кратеры у терминатора и мифы разных культур.",
-        "Таро лунного дня" to "Символ 29–30 лунных суток с переключателем «Чистая астрономия».",
+        "Таро лунного дня" to "Символ 29–30 лунных суток с переключателем «Чистая астрономия».\nСпокойный вечерний образ лунного ритма — без догм, как повод прислушаться к себе.",
     ),
     facts = RU_FACTS,
 )
@@ -194,7 +194,7 @@ internal val EN_STRINGS = LunariumStrings(
     hapticsSubtitle = "Subtle ticks when scrubbing the Moon and switching views",
     worldCards = listOf(
         "Encyclopedia & Maria" to "Lunar seas, craters along the terminator, and world folklore.",
-        "Lunar Day Tarot" to "29–30 lunar day reflections with an optional Pure Astronomy toggle.",
+        "Lunar Day Tarot" to "29–30 lunar day reflections with an optional Pure Astronomy toggle.\nA quiet evening card of the lunar rhythm — gentle symbolism for a moment of stillness.",
     ),
     facts = EN_FACTS,
 )

@@ -22,7 +22,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
-import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.astroCopyFor
 import app.lunarium.ui.theme.LunariumColors
@@ -37,7 +36,6 @@ fun CityPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val copy = remember(lang) { astroCopyFor(lang) }
-    SuppressSkyAmbientHaptics()
     val isRu = lang == AppLanguage.RU
     var query by remember { mutableStateOf("") }
     val filtered = remember(cities, query, isRu) {

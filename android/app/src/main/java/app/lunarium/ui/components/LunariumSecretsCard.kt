@@ -31,12 +31,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,47 +47,42 @@ import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val LUNAR_WHITE = Color(0xFFF4F6FB)
-private val SILVER_COPY = Color(0xFFD2D8E4)
-private val PANEL_GLASS = Color(0xF0080C18)
+private val SILVER_COPY = LunariumColors.AccentSilver
+private val PANEL_GLASS = Color(0xA6090E1B)
+private val SCRIM_GLASS = Color(0x6603050C)
 
-private data class StarlightGlint(
-    val xFrac: Float,
-    val yFrac: Float,
+private data class MicroMeteorTrail(
+    val startXFrac: Float,
+    val startYFrac: Float,
+    val angleDeg: Float,
+    val travelDp: Float,
+    val tailDp: Float,
     val delayFrac: Float,
-    val maxRadiusDp: Float,
-    val driftYDp: Float,
     val isGold: Boolean,
 )
 
-private val STARLIGHT_GLINTS: List<StarlightGlint> = listOf(
-    StarlightGlint(0.08f, 0.05f, 0.00f, 9.5f, 10f, false),
-    StarlightGlint(0.24f, 0.08f, 0.06f, 7.5f, 12f, true),
-    StarlightGlint(0.52f, 0.04f, 0.10f, 8.5f, 11f, true),
-    StarlightGlint(0.84f, 0.07f, 0.14f, 9.0f, 13f, false),
-    StarlightGlint(0.14f, 0.19f, 0.18f, 7.0f, 14f, true),
-    StarlightGlint(0.41f, 0.16f, 0.21f, 6.5f, 11f, false),
-    StarlightGlint(0.71f, 0.21f, 0.24f, 8.5f, 15f, true),
-    StarlightGlint(0.92f, 0.17f, 0.27f, 6.8f, 12f, false),
-    StarlightGlint(0.07f, 0.36f, 0.30f, 8.0f, 14f, false),
-    StarlightGlint(0.32f, 0.33f, 0.33f, 9.5f, 16f, true),
-    StarlightGlint(0.61f, 0.38f, 0.36f, 7.2f, 13f, false),
-    StarlightGlint(0.87f, 0.34f, 0.39f, 8.2f, 15f, true),
-    StarlightGlint(0.19f, 0.51f, 0.41f, 7.5f, 14f, true),
-    StarlightGlint(0.48f, 0.49f, 0.43f, 9.8f, 17f, false),
-    StarlightGlint(0.76f, 0.54f, 0.45f, 7.4f, 13f, true),
-    StarlightGlint(0.93f, 0.58f, 0.47f, 6.8f, 12f, false),
-    StarlightGlint(0.10f, 0.69f, 0.49f, 8.8f, 16f, false),
-    StarlightGlint(0.36f, 0.67f, 0.51f, 7.0f, 14f, true),
-    StarlightGlint(0.64f, 0.72f, 0.53f, 9.2f, 16f, false),
-    StarlightGlint(0.86f, 0.74f, 0.55f, 7.6f, 15f, true),
-    StarlightGlint(0.16f, 0.87f, 0.57f, 8.4f, 15f, true),
-    StarlightGlint(0.45f, 0.84f, 0.59f, 7.2f, 14f, false),
-    StarlightGlint(0.72f, 0.91f, 0.61f, 9.0f, 16f, true),
-    StarlightGlint(0.90f, 0.88f, 0.63f, 7.0f, 13f, false),
+private data class MicroPinGlint(
+    val xFrac: Float,
+    val yFrac: Float,
+    val delayFrac: Float,
+    val radiusDp: Float,
+    val isGold: Boolean,
+)
+
+private val MICRO_METEOR_TRAILS = listOf(
+    MicroMeteorTrail(0.72f, 0.22f, -26f, 34f, 26f, 0.00f, true),
+    MicroMeteorTrail(0.26f, 0.34f, -152f, 30f, 24f, 0.14f, false),
+    MicroMeteorTrail(0.64f, 0.76f, 24f, 36f, 28f, 0.26f, true),
+)
+
+private val MICRO_PIN_GLINTS = listOf(
+    MicroPinGlint(0.18f, 0.14f, 0.08f, 2.2f, false),
+    MicroPinGlint(0.84f, 0.56f, 0.22f, 2.5f, true),
 )
 
 @Composable
@@ -110,7 +106,7 @@ fun LunariumSecretsTriggerCard(
         },
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -121,10 +117,21 @@ fun LunariumSecretsTriggerCard(
             }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(start = 12.dp).size(32.dp).clip(CircleShape)
-                    .background(LunariumColors.SurfaceElevated).border(1.dp, LunariumColors.Border, CircleShape),
+                modifier = Modifier.padding(start = 12.dp).size(LunariumNavTokens.CircleDiameter).clip(CircleShape)
+                    .background(LunariumNavTokens.DarkCircleFill).border(1.dp, LunariumNavTokens.GoldBorder, CircleShape),
             ) {
-                Text("⌃", color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                Canvas(Modifier.size(22.dp)) {
+                    val chevron = Path().apply {
+                        moveTo(size.width * 0.25f, size.height * 0.625f)
+                        lineTo(size.width * 0.50f, size.height * 0.375f)
+                        lineTo(size.width * 0.75f, size.height * 0.625f)
+                    }
+                    drawPath(
+                        chevron,
+                        color = LunariumNavTokens.GoldTint,
+                        style = Stroke(width = size.width * (2f / 24f), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                }
             }
         }
     }
@@ -153,19 +160,19 @@ fun LunariumSecretsUpwardOverlay(
     LaunchedEffect(visible, reducedMotion) {
         if (visible && !reducedMotion) {
             sparkleAnim.snapTo(0f)
-            sparkleAnim.animateTo(1f, tween(1500, easing = LinearEasing))
+            sparkleAnim.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
         }
     }
 
     val tips = remember(isRu) {
         if (isRu) listOf(
-            "Проведите по Луне влево или вправо на главном экране — она плавно пройдёт сквозь дни и фазы.",
+            "Листайте шкалу «‹ Листайте время ›» внизу главного экрана или проведите по самой Луне влево/вправо — она плавно пройдёт сквозь дни и фазы.",
             "Коснитесь пролетающей кометы — её хвост вспыхнет золотистым шлейфом и подарит небу редкое небесное сияние.",
             "Поймайте Спутник-1 прямо в полёте: лёгкое касание отзовётся его радиосигналом «бип-бип» и украсит контур золотым ободком.",
             "Яркие метеоры оставляют лёгкий тактильный отклик, а три значка обсерватории вверху открывают Звёздное небо, Телескоп кратеров и Танец Луны.",
             "Вынесите Луну на рабочий стол: удержите пустое место на экране телефона → Виджеты → Лунариум.",
         ) else listOf(
-            "Scrub the Moon left or right on the main screen to glide smoothly through days and phases.",
+            "Drag the ‹ Glide through time › dial at the bottom of the Moon screen — or scrub across the Moon itself left or right — to glide smoothly through days and phases.",
             "Tap a passing comet as it drifts by — its tail will flare up and awaken a rare celestial glow across the sky.",
             "Catch Sputnik-1 in flight with a quick tap — it answers with its classic radio beep-beep and earns a golden rim.",
             "Bright meteors leave a gentle tactile ripple, and the 3 observatory icons at the top open the Starry Sky Dome, crater Telescope, and Moon Dance.",
@@ -191,7 +198,7 @@ fun LunariumSecretsUpwardOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0x9903050C))
+                .background(SCRIM_GLASS)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -254,7 +261,7 @@ fun LunariumSecretsUpwardOverlay(
                             riddles.forEach { riddle ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text("✦", color = LunariumColors.AccentGold, fontSize = 12.sp)
-                                    Text(riddle, color = LunariumColors.Text, fontSize = 13.5.sp, lineHeight = 19.5.sp)
+                                    Text(riddle, color = SILVER_COPY, fontSize = 13.5.sp, lineHeight = 19.5.sp)
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -274,54 +281,53 @@ internal fun GlassCloseCircleButton(
     onClick: () -> Unit,
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(LunariumColors.SurfaceGlass)
-            .border(1.dp, LunariumColors.Border, CircleShape)
-            .then(if (contentDescription != null) Modifier.semantics { this.contentDescription = contentDescription } else Modifier)
-            .clickable(role = Role.Button) {
-                LunariumHaptics.tickSoftTap(view)
-                onClick()
-            },
-    ) {
-        Text("✕", color = LunariumColors.Text, fontSize = 14.sp)
-    }
-}
+) = LunariumGoldCloseButton(
+    onClick = onClick,
+    contentDescription = contentDescription ?: "",
+    modifier = modifier,
+)
 
 @Composable
 private fun StarlightRevealCanvas(progress: Float, masterAlpha: Float, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width; val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
-        val starPath = Path()
-        for (glint in STARLIGHT_GLINTS) {
-            val u = (progress - glint.delayFrac) / 0.37f
+        for (trail in MICRO_METEOR_TRAILS) {
+            val u = ((progress - trail.delayFrac) / 0.68f).coerceIn(0f, 1f)
             if (u <= 0f || u >= 1f) continue
-            val env = sin(u * PI.toFloat()) * masterAlpha
-            val center = Offset(w * glint.xFrac, h * glint.yFrac - glint.driftYDp * density * u)
-            val arm = glint.maxRadiusDp * density * (0.35f + 0.65f * sin(u * PI.toFloat()))
-            val waist = arm * 0.18f
-            val glowR = arm * 2.0f
+            val env = sin(u * PI.toFloat()) * masterAlpha * 0.42f
+            val rad = trail.angleDeg * (PI.toFloat() / 180f)
+            val dx = cos(rad); val dy = sin(rad)
+            val travelPx = trail.travelDp * density * u
+            val tailPx = trail.tailDp * density * (0.4f + 0.6f * sin(u * PI.toFloat()))
+            val head = Offset(w * trail.startXFrac + dx * travelPx, h * trail.startYFrac + dy * travelPx)
+            val tail = Offset(head.x - dx * tailPx, head.y - dy * tailPx)
+            val col = if (trail.isGold) LunariumColors.AccentGold else LUNAR_WHITE
+            drawLine(
+                brush = Brush.linearGradient(0f to Color.Transparent, 1f to col.copy(alpha = env), start = tail, end = head),
+                start = tail,
+                end = head,
+                strokeWidth = 1.05.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            drawCircle(
+                brush = Brush.radialGradient(listOf(col.copy(alpha = env * 0.85f), Color.Transparent), head, 2.2.dp.toPx()),
+                radius = 2.2.dp.toPx(),
+                center = head,
+            )
+        }
+        for (glint in MICRO_PIN_GLINTS) {
+            val u = ((progress - glint.delayFrac) / 0.60f).coerceIn(0f, 1f)
+            if (u <= 0f || u >= 1f) continue
+            val env = sin(u * PI.toFloat()) * masterAlpha * 0.38f
+            val center = Offset(w * glint.xFrac, h * glint.yFrac)
+            val r = glint.radiusDp * density * (0.5f + 0.5f * sin(u * PI.toFloat()))
             val col = if (glint.isGold) LunariumColors.AccentGold else LUNAR_WHITE
-
-            drawCircle(Brush.radialGradient(listOf(col.copy(alpha = 0.28f * env), Color.Transparent), center, glowR), glowR, center)
-            starPath.reset()
-            starPath.moveTo(center.x, center.y - arm)
-            starPath.lineTo(center.x + waist, center.y - waist)
-            starPath.lineTo(center.x + arm, center.y)
-            starPath.lineTo(center.x + waist, center.y + waist)
-            starPath.lineTo(center.x, center.y + arm)
-            starPath.lineTo(center.x - waist, center.y + waist)
-            starPath.lineTo(center.x - arm, center.y)
-            starPath.lineTo(center.x - waist, center.y - waist)
-            starPath.close()
-            drawPath(starPath, col.copy(alpha = 0.84f * env))
-            drawCircle(LUNAR_WHITE.copy(alpha = 0.9f * env), radius = 1.2f * density, center = center)
+            drawCircle(
+                brush = Brush.radialGradient(listOf(col.copy(alpha = env), Color.Transparent), center, r),
+                radius = r,
+                center = center,
+            )
         }
     }
 }

@@ -1,5 +1,7 @@
 package app.lunarium.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.theme.LunariumColors
 
 @Composable
@@ -112,7 +117,7 @@ fun SettingsAccordionCard(
                 Icon(
                     imageVector = LunariumIcons.ChevronRight,
                     contentDescription = null,
-                    tint = if (expanded) LunariumColors.AccentGold else LunariumColors.AccentSilver,
+                    tint = LunariumColors.AccentGold,
                     modifier = Modifier
                         .size(16.dp)
                         .graphicsLayer { rotationZ = chevronRotation },
@@ -166,5 +171,46 @@ internal fun SettingsPillChip(label: String, selected: Boolean, onClick: () -> U
         border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border),
     ) {
         Text(label, color = if (selected) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
+    }
+}
+
+private const val GITHUB_REPO_URL = "https://github.com/VKunomas/Lunarium"
+private const val GITHUB_ISSUES_URL = "https://github.com/VKunomas/Lunarium/issues"
+
+/** About section displaying privacy/offline note, version, author, NASA credit, and repo links. */
+@Composable
+internal fun AboutAppSection(strings: LunariumStrings, version: String, isRu: Boolean) {
+    val tagline = if (isRu) {
+        "Без рекламы, подписок и сбора данных. ${strings.offlineNote}"
+    } else {
+        "No ads, subscriptions, or tracking. ${strings.offlineNote}"
+    }
+    Text(tagline, color = LunariumColors.Text, fontSize = 12.sp, lineHeight = 17.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Text(if (isRu) "Версия: $version" else "Version: $version", color = LunariumColors.AccentSilver, fontSize = 12.sp)
+        Text(if (isRu) "Автор: Владимир Козлов" else "Author: Vladimir Kozloff", color = LunariumColors.AccentSilver, fontSize = 12.sp)
+        Text(strings.credit, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AboutLinkButton("GitHub", GITHUB_REPO_URL, Modifier.weight(1f))
+        AboutLinkButton(if (isRu) "Идеи и отзывы" else "Feedback", GITHUB_ISSUES_URL, Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun AboutLinkButton(label: String, url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    OutlinedButton(
+        onClick = {
+            LunariumHaptics.tickSoftTap(view)
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+        },
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.65f)),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        Text(label, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

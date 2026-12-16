@@ -57,8 +57,7 @@ internal fun cometPassFade(progress: Float): Float {
     return edge * edge * (3f - 2f * edge) * 0.96f
 }
 
-private fun distantDriftProgress(k: Float): Float =
-    (k - 0.045f * sin(2f * PI.toFloat() * k)).coerceIn(0f, 1f)
+private fun distantDriftProgress(k: Float): Float = k.coerceIn(0f, 1f)
 
 internal fun cometPassAt(sessionSec: Float, unlockedAurora: Boolean = false): CometPass? {
     if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
@@ -68,23 +67,31 @@ internal fun cometPassAt(sessionSec: Float, unlockedAurora: Boolean = false): Co
     val inCycle = rel - cycleIdx * cycleSec
 
     val rng = Random(cycleIdx * 12997L + 31337L)
-    val startOffset = if (cycleIdx == 0) 27.5f + rng.nextFloat() * 3.0f else 16.0f + rng.nextFloat() * 14.5f
-    val dur = 20f + rng.nextFloat() * 7.0f
+    val startOffset = if (cycleIdx == 0) 9.5f + rng.nextFloat() * 3.0f else 16.0f + rng.nextFloat() * 5.2f
+    val dur = 28f + rng.nextFloat() * 8.0f
     val inPass = inCycle - startOffset
     if (inPass < 0f || inPass >= dur) return null
 
-    val dir = if ((cycleIdx + (cycleIdx / 2)) % 2 == 0) -1f else 1f
-    val yFrac = 0.08f + rng.nextFloat() * 0.60f
-    val angleDeg = 6f + rng.nextFloat() * 24f
+    val dir = if (cycleIdx % 2 == 0) -1f else 1f
+    val yFrac = when (cycleIdx % 4) {
+        0 -> 0.09f + rng.nextFloat() * 0.11f
+        1 -> 0.63f + rng.nextFloat() * 0.14f
+        2 -> 0.23f + rng.nextFloat() * 0.11f
+        else -> 0.50f + rng.nextFloat() * 0.10f
+    }
+    val angleDeg = when (cycleIdx % 3) {
+        0 -> 8f + rng.nextFloat() * 6f
+        1 -> 23f + rng.nextFloat() * 9f
+        else -> 15f + rng.nextFloat() * 7f
+    }
     val diveSign = when {
-        yFrac < 0.25f -> 1f
-        yFrac > 0.55f -> -1f
-        rng.nextFloat() < 0.5f -> 1f
-        else -> -1f
+        yFrac < 0.26f -> 1f
+        yFrac > 0.56f -> -1f
+        else -> if (cycleIdx % 2 == 0) 1f else -1f
     }
     val slope = dir * diveSign * tan(angleDeg * (PI.toFloat() / 180f))
-    val bendFrac = (if (rng.nextFloat() < 0.5f) -1f else 1f) * (0.025f + rng.nextFloat() * 0.045f)
-    val scale = 0.45f + rng.nextFloat() * 0.33f
+    val bendFrac = (if (cycleIdx % 2 == 0) 1f else -1f) * (0.025f + rng.nextFloat() * 0.045f)
+    val scale = 0.58f + rng.nextFloat() * 0.47f
     val shape = CometShape.entries[cycleIdx % CometShape.entries.size]
     val palette = if (unlockedAurora && cycleIdx % 3 == 1) {
         CometPalette.AURORA_OPAL
@@ -92,23 +99,23 @@ internal fun cometPassAt(sessionSec: Float, unlockedAurora: Boolean = false): Co
         BASE_COMET_PALETTES[(cycleIdx + 1) % BASE_COMET_PALETTES.size]
     }
 
-    val sizeFactor = 0.80f + 0.26f * ((scale - 0.45f) / 0.33f)
-    val baseIon = 152f + rng.nextFloat() * 20f
-    val baseDust = 148f + rng.nextFloat() * 18f
+    val sizeFactor = 0.86f + 0.24f * ((scale - 0.58f) / 0.47f)
+    val baseIon = 232f + rng.nextFloat() * 48f
+    val baseDust = 212f + rng.nextFloat() * 42f
     val (ionMul, dustMul, fanBase, angleRad) = when (shape) {
-        CometShape.SLENDER_VEIL -> floatArrayOf(1.06f, 0.93f, 12f + rng.nextFloat() * 4f, 0.07f)
-        CometShape.TWIN_VEIL -> floatArrayOf(1.00f, 0.97f, 20f + rng.nextFloat() * 6f, 0.24f)
-        CometShape.CURVING_PLUME -> floatArrayOf(0.94f, 1.06f, 26f + rng.nextFloat() * 8f, 0.22f)
-        CometShape.MISTY_TEARDROP -> floatArrayOf(0.96f, 1.00f, 28f + rng.nextFloat() * 8f, 0.14f)
+        CometShape.SLENDER_VEIL -> floatArrayOf(1.14f, 0.88f, 26f + rng.nextFloat() * 5f, 0.05f)
+        CometShape.TWIN_VEIL -> floatArrayOf(1.06f, 0.96f, 34f + rng.nextFloat() * 6f, 0.24f)
+        CometShape.CURVING_PLUME -> floatArrayOf(0.94f, 1.12f, 44f + rng.nextFloat() * 12f, 0.26f)
+        CometShape.MISTY_TEARDROP -> floatArrayOf(0.96f, 1.02f, 38f + rng.nextFloat() * 10f, 0.14f)
     }
 
     return CometPass(
         passId = cycleIdx + 1, elapsed = inPass, dur = dur, yFrac = yFrac, dir = dir,
         slope = slope, bendFrac = bendFrac, scale = scale, shape = shape, palette = palette,
-        ionLenDp = (baseIon * ionMul * sizeFactor).coerceIn(110f, 195f),
-        dustLenDp = (baseDust * dustMul * sizeFactor).coerceIn(110f, 195f),
+        ionLenDp = (baseIon * ionMul * sizeFactor).coerceIn(215f, 340f),
+        dustLenDp = (baseDust * dustMul * sizeFactor).coerceIn(195f, 315f),
         dustFanWidthDp = fanBase * sizeFactor, dustAngleRad = angleRad,
-        particleCount = 14 + rng.nextInt(7),
+        particleCount = 22 + rng.nextInt(10),
         gossamerBoost = unlockedAurora,
     )
 }
@@ -118,7 +125,7 @@ internal fun cometHeadPosition(pass: CometPass, width: Float, height: Float, den
 
 private fun cometPosAt(pass: CometPass, tLinear: Float, width: Float, height: Float, density: Float): Offset {
     val t = distantDriftProgress(tLinear)
-    val margin = 165f * density
+    val margin = 240f * density
     val span = width + 2f * margin
     val x = if (pass.dir > 0f) -margin + t * span else width + margin - t * span
     val y = height * pass.yFrac + pass.slope * (x - width * 0.5f) + height * pass.bendFrac * sin(PI.toFloat() * t)
@@ -143,7 +150,12 @@ internal fun DrawScope.drawCometPass(pass: CometPass, flareBoost: Float = 0f) {
     val dustEndX = -dustLen * cos(pass.dustAngleRad)
     val dustEndY = dustLen * sin(pass.dustAngleRad) * (if (pass.bendFrac >= 0f) 1f else -1f)
     val ctrlX = dustEndX * 0.44f
-    val ctrlY = dustEndY * (if (pass.shape == CometShape.MISTY_TEARDROP) 0.18f else 0.34f)
+    val ctrlY = dustEndY * when (pass.shape) {
+        CometShape.MISTY_TEARDROP -> 0.16f
+        CometShape.CURVING_PLUME -> 0.44f
+        CometShape.SLENDER_VEIL -> 0.22f
+        CometShape.TWIN_VEIL -> 0.32f
+    }
 
     withTransform({ translate(p.x, p.y); rotate(angDeg, pivot = Offset.Zero) }) {
         drawDustMist(pass, dustLen, dustEndX, dustEndY, ctrlX, ctrlY, fade * boost)
@@ -172,11 +184,13 @@ private fun DrawScope.drawMistPuff(
     val angDeg = angleRad * (180f / PI.toFloat())
     val scaleY = (latR / longR).coerceIn(0.08f, 1.5f)
     withTransform({ translate(center.x, center.y); rotate(angDeg, pivot = Offset.Zero); scale(1f, scaleY, pivot = Offset.Zero) }) {
+        val softA = a.coerceAtMost(0.72f)
         drawCircle(
             brush = Brush.radialGradient(
-                0.00f to color.copy(alpha = a),
-                0.35f to color.copy(alpha = a * 0.50f),
-                0.70f to color.copy(alpha = a * 0.13f),
+                0.00f to color.copy(alpha = softA * 0.86f),
+                0.26f to color.copy(alpha = softA * 0.50f),
+                0.56f to color.copy(alpha = softA * 0.20f),
+                0.82f to color.copy(alpha = softA * 0.05f),
                 1.00f to Color.Transparent,
                 center = Offset.Zero,
                 radius = longR,
@@ -190,75 +204,85 @@ private fun DrawScope.drawMistPuff(
 private fun DrawScope.drawDustMist(
     pass: CometPass, dustLen: Float, endX: Float, endY: Float, ctrlX: Float, ctrlY: Float, alphaMul: Float,
 ) {
-    val steps = 16
+    val steps = 30
     val stepSpan = dustLen / steps
-    val halfFan = pass.dustFanWidthDp * 0.5f * density
-    val baseLat = 2.0f * pass.scale * density
-    val outerMul = if (pass.shape == CometShape.SLENDER_VEIL) 0.11f else 0.16f
+    val halfFan = pass.dustFanWidthDp * 0.94f * density
+    val baseLat = 4.0f * pass.scale * density
+    val outerMul = when (pass.shape) {
+        CometShape.SLENDER_VEIL -> 0.072f
+        CometShape.CURVING_PLUME -> 0.120f
+        else -> 0.102f
+    }
     for (i in 0 until steps) {
-        val u = 0.025f + (i.toFloat() / (steps - 1)) * 0.935f
+        val u = 0.015f + (i.toFloat() / (steps - 1)) * 0.955f
         val pt = quadPoint(u, ctrlX, ctrlY, endX, endY)
         val ang = quadTangentAngle(u, ctrlX, ctrlY, endX, endY)
         val envelope = if (pass.shape == CometShape.MISTY_TEARDROP) {
-            0.22f + 0.88f * sin(PI.toFloat() * u.pow(0.70f))
+            0.24f + 0.78f * sin(PI.toFloat() * u.pow(0.68f))
         } else {
             0.20f + 0.80f * u.pow(0.72f)
         }
         val latR = baseLat + halfFan * envelope
-        val longR = max(latR * 1.45f, stepSpan * 1.60f)
-        val fadeTail = (1f - u).pow(1.90f)
+        val longR = max(latR * 1.85f, stepSpan * 2.15f)
+        val fadeTail = (1f - u).pow(1.05f)
         val mistColor = if (u < 0.36f) pass.palette.dustInner else pass.palette.dustOuter
+        drawMistPuff(pt, ang, longR * 1.24f, latR * 1.58f, pass.palette.dustOuter, 0.042f * fadeTail * alphaMul)
         drawMistPuff(pt, ang, longR, latR, mistColor, outerMul * fadeTail * alphaMul)
-        if (u <= 0.62f && pass.shape != CometShape.SLENDER_VEIL) {
-            val innerFade = (1f - u / 0.65f).pow(1.65f)
-            drawMistPuff(pt, ang, longR * 0.88f, latR * 0.46f, pass.palette.dustInner, 0.105f * innerFade * alphaMul)
+        if (u <= 0.72f && pass.shape != CometShape.SLENDER_VEIL) {
+            val innerFade = (1f - u / 0.74f).pow(1.10f)
+            drawMistPuff(pt, ang, longR * 0.94f, latR * 0.48f, pass.palette.dustInner, 0.062f * innerFade * alphaMul)
         }
     }
 }
 
 private fun DrawScope.drawIonMist(pass: CometPass, ionLen: Float, alphaMul: Float) {
-    val steps = 14
+    val steps = 26
     val stepSpan = ionLen / steps
     val bendSign = if (pass.bendFrac >= 0f) -1f else 1f
     val ionCtrlX = -ionLen * 0.48f
-    val ionCtrlY = bendSign * ionLen * 0.015f
+    val ionCtrlY = bendSign * ionLen * 0.018f
     val ionEndX = -ionLen
-    val ionEndY = bendSign * ionLen * 0.032f
-    val widen = if (pass.shape == CometShape.SLENDER_VEIL) 2.8f else 3.8f
+    val ionEndY = bendSign * ionLen * 0.040f
+    val widen = when (pass.shape) {
+        CometShape.SLENDER_VEIL -> 6.4f
+        CometShape.TWIN_VEIL -> 8.8f
+        CometShape.CURVING_PLUME -> 10.0f
+        CometShape.MISTY_TEARDROP -> 11.6f
+    }
 
     for (i in 0 until steps) {
-        val u = 0.02f + (i.toFloat() / (steps - 1)) * 0.93f
+        val u = 0.015f + (i.toFloat() / (steps - 1)) * 0.950f
         val pt = quadPoint(u, ionCtrlX, ionCtrlY, ionEndX, ionEndY)
         val ang = quadTangentAngle(u, ionCtrlX, ionCtrlY, ionEndX, ionEndY)
-        val latR = (1.9f + widen * u.pow(0.75f)) * pass.scale * density
-        val longR = max(latR * 2.1f, stepSpan * 1.65f)
-        val fadeTail = (1f - u).pow(1.85f)
-        drawMistPuff(pt, ang, longR, latR, pass.palette.ionOuter, 0.125f * fadeTail * alphaMul)
-        if (u <= 0.78f) {
-            val coreFade = (1f - u / 0.80f).pow(1.65f)
-            val threadAlpha = (if (pass.gossamerBoost) 0.21f else 0.175f) * coreFade * alphaMul
-            drawMistPuff(pt, ang, longR * 0.92f, latR * 0.40f, pass.palette.ionCore, threadAlpha)
+        val latR = (2.8f + widen * u.pow(0.72f)) * pass.scale * density
+        val longR = max(latR * 2.2f, stepSpan * 2.1f)
+        val fadeTail = (1f - u).pow(1.05f)
+        drawMistPuff(pt, ang, longR, latR, pass.palette.ionOuter, 0.090f * fadeTail * alphaMul)
+        if (u <= 0.86f) {
+            val coreFade = (1f - u / 0.88f).pow(1.10f)
+            val threadAlpha = (if (pass.gossamerBoost) 0.105f else 0.085f) * coreFade * alphaMul
+            drawMistPuff(pt, ang, longR * 0.96f, latR * 0.58f, pass.palette.ionCore, threadAlpha)
         }
     }
 
     val splayRad = when (pass.shape) {
         CometShape.SLENDER_VEIL -> 0.024f
-        CometShape.TWIN_VEIL -> 0.052f
-        CometShape.CURVING_PLUME -> 0.040f
-        CometShape.MISTY_TEARDROP -> 0.046f
+        CometShape.TWIN_VEIL -> 0.074f
+        CometShape.CURVING_PLUME -> 0.048f
+        CometShape.MISTY_TEARDROP -> 0.056f
     }
-    val subLen = ionLen * 0.68f
-    val subSteps = 8
+    val subLen = ionLen * 0.80f
+    val subSteps = 14
     val subSpan = subLen / subSteps
     for (sign in floatArrayOf(-1f, 1f)) {
         val sx = -subLen * cos(splayRad)
         val sy = sign * subLen * sin(splayRad)
         val ang = atan2(sy, sx)
         for (j in 0 until subSteps) {
-            val u = 0.05f + (j.toFloat() / (subSteps - 1)) * 0.88f
-            val latR = (1.3f + 2.2f * u) * pass.scale * density
-            val longR = max(latR * 2.2f, subSpan * 1.65f)
-            val fadeSub = (1f - u).pow(1.90f) * (if (sign > 0f) 0.070f else 0.055f)
+            val u = 0.04f + (j.toFloat() / (subSteps - 1)) * 0.90f
+            val latR = (2.2f + 3.8f * u) * pass.scale * density
+            val longR = max(latR * 2.3f, subSpan * 2.0f)
+            val fadeSub = (1f - u).pow(1.15f) * (if (sign > 0f) 0.056f else 0.044f)
             drawMistPuff(Offset(sx * u, sy * u), ang, longR, latR, pass.palette.ionOuter, fadeSub * alphaMul)
         }
     }
@@ -268,30 +292,32 @@ private fun DrawScope.drawCometDustMotes(
     pass: CometPass, endX: Float, endY: Float, ctrlX: Float, ctrlY: Float, alphaMul: Float,
 ) {
     val rng = Random(pass.passId * 7907L + 131L)
-    val fanHalfPx = pass.dustFanWidthDp * 0.48f * density
-    for (i in 0 until pass.particleCount) {
-        val u = 0.06f + rng.nextFloat() * 0.80f
+    val fanHalfPx = pass.dustFanWidthDp * 0.92f * density
+    val moteCount = (pass.particleCount * 1.5f).toInt()
+    for (i in 0 until moteCount) {
+        val u = 0.05f + rng.nextFloat() * 0.87f
         val pt = quadPoint(u, ctrlX, ctrlY, endX, endY)
-        val spread = (rng.nextFloat() * 2f - 1f) * fanHalfPx * (0.25f + 0.72f * u)
-        val rPx = (0.35f + rng.nextFloat() * 0.40f) * density
+        val spread = (rng.nextFloat() * 2f - 1f) * fanHalfPx * (0.24f + 0.78f * u)
+        val rPx = (0.30f + rng.nextFloat() * 0.38f) * density
         val phase = rng.nextFloat() * (2f * PI.toFloat())
-        val speed = 1.0f + rng.nextFloat() * 1.4f
-        val drift = 0.68f + 0.32f * (0.5f + 0.5f * sin(pass.elapsed * speed + phase))
-        val pAlpha = ((1f - u).pow(1.55f) * 0.26f * drift * alphaMul).coerceIn(0f, 0.28f)
+        val speed = 0.9f + rng.nextFloat() * 1.3f
+        val drift = 0.58f + 0.42f * (0.5f + 0.5f * sin(pass.elapsed * speed + phase))
+        val sway = 1.6f * density * sin(pass.elapsed * 0.8f + phase)
+        val pAlpha = ((1f - u).pow(1.05f) * 0.22f * drift * alphaMul).coerceIn(0f, 0.24f)
         if (pAlpha <= 0.015f) continue
         val moteColor = if (i % 3 == 0) pass.palette.ionCore else pass.palette.dustInner
-        drawCircle(color = moteColor.copy(alpha = pAlpha), radius = rPx, center = Offset(pt.x, pt.y + spread))
+        drawCircle(color = moteColor.copy(alpha = pAlpha), radius = rPx, center = Offset(pt.x, pt.y + spread + sway))
     }
 }
 
 private fun DrawScope.drawCometComa(pass: CometPass, fade: Float, flare: Float) {
     val comaAlpha = (fade * (1f + 0.18f * flare)).coerceAtMost(0.98f)
-    val outerR = 13.8f * pass.scale * (1f + 0.18f * flare) * density
+    val outerR = 16.5f * pass.scale * (1f + 0.16f * flare) * density
     drawCircle(
         brush = Brush.radialGradient(
-            0.00f to pass.palette.comaCore.copy(alpha = 0.50f * comaAlpha),
-            0.28f to pass.palette.comaHalo.copy(alpha = 0.30f * comaAlpha),
-            0.60f to pass.palette.ionOuter.copy(alpha = 0.11f * comaAlpha),
+            0.00f to pass.palette.comaCore.copy(alpha = 0.44f * comaAlpha),
+            0.30f to pass.palette.comaHalo.copy(alpha = 0.26f * comaAlpha),
+            0.64f to pass.palette.ionOuter.copy(alpha = 0.10f * comaAlpha),
             1.00f to Color.Transparent,
             center = Offset.Zero,
             radius = outerR,
@@ -299,11 +325,11 @@ private fun DrawScope.drawCometComa(pass: CometPass, fade: Float, flare: Float) 
         radius = outerR,
         center = Offset.Zero,
     )
-    val midR = 7.0f * pass.scale * (1f + 0.14f * flare) * density
+    val midR = 7.8f * pass.scale * (1f + 0.12f * flare) * density
     drawCircle(
         brush = Brush.radialGradient(
-            0.00f to pass.palette.comaCore.copy(alpha = 0.68f * comaAlpha),
-            0.42f to pass.palette.comaHalo.copy(alpha = 0.34f * comaAlpha),
+            0.00f to pass.palette.comaCore.copy(alpha = 0.64f * comaAlpha),
+            0.44f to pass.palette.comaHalo.copy(alpha = 0.30f * comaAlpha),
             1.00f to Color.Transparent,
             center = Offset.Zero,
             radius = midR,
@@ -311,7 +337,7 @@ private fun DrawScope.drawCometComa(pass: CometPass, fade: Float, flare: Float) 
         radius = midR,
         center = Offset.Zero,
     )
-    val pinR = (1.95f * pass.scale).coerceIn(0.95f, 1.60f) * (1f + 0.12f * flare) * density
+    val pinR = (1.55f * pass.scale).coerceIn(0.85f, 1.35f) * (1f + 0.10f * flare) * density
     drawCircle(
         brush = Brush.radialGradient(
             0.00f to Color.White.copy(alpha = 0.94f * comaAlpha),

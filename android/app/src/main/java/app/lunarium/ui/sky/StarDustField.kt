@@ -48,7 +48,7 @@ object StarDustField {
     private const val FAR_TILE_DP = 460f
     private const val MID_TILE_DP = 360f
     private const val MILKY_WAY_ANGLE_DEG = -34f
-    private const val MILKY_WAY_PARALLAX_DP = 14f
+    private const val MILKY_WAY_PARALLAX_DP = 18f
     private const val ECLIPTIC_Y_PARALLAX_RATIO = 0.24f
 
     private val FAR_PALETTE = arrayOf(
@@ -95,7 +95,7 @@ object StarDustField {
     )
     private val GALACTIC_CLOUDS: Array<VeilPatch> = buildNebulaClouds(seed = 3181)
     private val DUST_RIFTS: Array<VeilPatch> = buildDustRifts(seed = 5113)
-    private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 950)
+    private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 1350)
 
     fun DrawScope.drawDeepStarField(
         tabProgress: Float,
@@ -103,9 +103,9 @@ object StarDustField {
         timeSec: Float,
         reducedMotion: Boolean,
     ) {
-        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 12f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.24f)
+        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 10f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.24f)
         drawMilkyWayBand(tabProgress, density)
-        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 16f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
+        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
     }
 
     private fun spineV(uAlong: Float): Float =
@@ -118,7 +118,7 @@ object StarDustField {
         val diag = hypot(size.width, size.height)
         val minDim = min(size.width, size.height)
         val bandHalfLen = diag * 0.72f + 120f * density
-        val riverHalfW = minDim * 0.30f
+        val riverHalfW = minDim * 0.36f
         val shiftX = -tabProgress * MILKY_WAY_PARALLAX_DP * density
         val shiftY = -tabProgress * MILKY_WAY_PARALLAX_DP * ECLIPTIC_Y_PARALLAX_RATIO * density
 
@@ -153,7 +153,8 @@ object StarDustField {
             drawCircle(
                 brush = Brush.radialGradient(
                     0.00f to patch.color,
-                    0.46f to patch.color.copy(alpha = patch.color.alpha * 0.45f),
+                    0.36f to patch.color.copy(alpha = patch.color.alpha * 0.52f),
+                    0.72f to patch.color.copy(alpha = patch.color.alpha * 0.14f),
                     1.00f to Color.Transparent,
                     center = Offset.Zero,
                     radius = ry,
@@ -239,8 +240,8 @@ object StarDustField {
                     uOffset = u,
                     vOffset = v,
                     rxFrac = (0.18f + rng.nextFloat() * 0.14f) * (0.85f + 0.25f * prof),
-                    ryFrac = (0.11f + rng.nextFloat() * 0.11f) * prof,
-                    color = COOL_CLOUD_COLORS[i % COOL_CLOUD_COLORS.size].copy(alpha = alpha),
+                    ryFrac = (0.135f + rng.nextFloat() * 0.125f) * prof,
+                    color = COOL_CLOUD_COLORS[i % COOL_CLOUD_COLORS.size].copy(alpha = alpha * 0.94f),
                     rotDeg = (rng.nextFloat() - 0.5f) * 32f,
                 ),
             )
@@ -256,8 +257,8 @@ object StarDustField {
                     uOffset = u,
                     vOffset = v,
                     rxFrac = 0.12f + rng.nextFloat() * 0.11f,
-                    ryFrac = (0.065f + rng.nextFloat() * 0.075f) * (0.7f + 0.4f * coreWeight),
-                    color = WARM_CLOUD_COLORS[i % WARM_CLOUD_COLORS.size].copy(alpha = alpha),
+                    ryFrac = (0.082f + rng.nextFloat() * 0.088f) * (0.7f + 0.4f * coreWeight),
+                    color = WARM_CLOUD_COLORS[i % WARM_CLOUD_COLORS.size].copy(alpha = alpha * 0.94f),
                     rotDeg = (rng.nextFloat() - 0.5f) * 26f,
                 ),
             )
@@ -312,14 +313,14 @@ object StarDustField {
                 else -> rng.nextFloat() * 2f - 1f
             }
             val prof = widthProfile(uAlong)
-            val spreadScale = (if (idx % 5 == 0) 0.64f else 0.34f) * prof
+            val spreadScale = (if (idx % 4 == 0) 0.72f else 0.38f) * prof
             val spurBias = if (idx % 9 == 0) (if (idx % 2 == 0) 0.06f else -0.06f) else 0f
-            val vPerp = (spineV(uAlong) * 2.1f + spurBias + gauss * spreadScale).coerceIn(-1.48f, 1.48f)
+            val vPerp = (spineV(uAlong) * 2.1f + spurBias + gauss * spreadScale).coerceIn(-1.55f, 1.55f)
             GalacticStar(
                 uAlong = uAlong,
                 vPerp = vPerp,
-                rDp = 0.24f + rng.nextFloat().let { it * it } * 0.58f,
-                alpha = 0.14f + rng.nextFloat() * 0.50f,
+                rDp = 0.20f + rng.nextFloat().let { it * it } * 0.52f,
+                alpha = 0.12f + rng.nextFloat() * 0.46f,
                 color = GALACTIC_PALETTE[(idx + rng.nextInt(GALACTIC_PALETTE.size)) % GALACTIC_PALETTE.size],
             )
         }

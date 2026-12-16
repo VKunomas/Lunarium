@@ -9,12 +9,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -27,10 +25,8 @@ import app.lunarium.ui.components.LunariumTopBar
 import app.lunarium.ui.components.MoonAstronomySheet
 import app.lunarium.ui.components.MoonBinocularsOverlay
 import app.lunarium.ui.components.MoonDanceDialog
-import app.lunarium.ui.components.ObservatoryDiscoveryPill
 import app.lunarium.ui.components.SettingsDialog
 import app.lunarium.ui.haptics.LunariumHaptics
-import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.stringsFor
 import app.lunarium.ui.screens.CalendarScreen
@@ -79,7 +75,6 @@ fun LunariumApp(
     var lang by remember { mutableStateOf(AppLanguage.fromCode(prefs.getString(KEY_LANG, "ru"))) }
     var hapticsEnabled by remember { mutableStateOf(LunariumHaptics.load(context)) }
     var hasSeenObservatoryBadge by remember { mutableStateOf(prefs.getBoolean(KEY_SEEN_TOP_OBSERVATORY_BADGE, false)) }
-    var showObservatoryHint by remember { mutableStateOf(false) }
     val strings = remember(lang) { stringsFor(lang) }
     val pagerState = remember {
         PagerState(currentPage = (requestedTab ?: LunariumTab.MOON).ordinal) { LunariumTab.entries.size }
@@ -90,6 +85,7 @@ fun LunariumApp(
     var exploreOverlay by remember { mutableStateOf<Pair<ExploreOverlayKind, Long>?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showCityPicker by remember { mutableStateOf(false) }
+    var showSecrets by remember { mutableStateOf(false) }
     var userProfile by remember { mutableStateOf(UserProfilePrefs.load(context)) }
     val cities = remember(context) { UserProfilePrefs.loadCities(context) }
     val selectedCity = remember(cities, userProfile.cityId) { OfflineCityMath.findById(cities, userProfile.cityId) }
@@ -97,7 +93,9 @@ fun LunariumApp(
     var moonShownMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var lastHapticPage by remember { mutableIntStateOf(pagerState.currentPage) }
     var programmaticTargetPage by remember { mutableStateOf<Int?>(null) }
-    var isResumed by remember { mutableStateOf(false) }
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
     var stoppedSinceResume by remember { mutableStateOf(false) }
     var welcomePending by remember { mutableStateOf(true) }
 
@@ -106,12 +104,12 @@ fun LunariumApp(
         exploreOverlay = null
         showSettings = false
         showCityPicker = false
+        showSecrets = false
     }
 
     fun openObservatoryOverlay(kind: ExploreOverlayKind, millis: Long) {
         if (!hasSeenObservatoryBadge) {
             hasSeenObservatoryBadge = true
-            showObservatoryHint = false
             prefs.edit().putBoolean(KEY_SEEN_TOP_OBSERVATORY_BADGE, true).apply()
         }
         exploreOverlay = kind to millis
@@ -138,10 +136,11 @@ fun LunariumApp(
     }
 
     DisposableEffect(lifecycleOwner) {
+        isResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> stoppedSinceResume = true
-                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_DESTROY -> isResumed = false
                 Lifecycle.Event.ON_RESUME -> {
                     isResumed = true
                     if (stoppedSinceResume) {
@@ -154,20 +153,6 @@ fun LunariumApp(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(hasSeenObservatoryBadge) {
-        if (hasSeenObservatoryBadge) {
-            showObservatoryHint = false
-            return@LaunchedEffect
-        }
-        delay(2000L)
-        while (!hasSeenObservatoryBadge) {
-            showObservatoryHint = true
-            delay(3800L)
-            showObservatoryHint = false
-            delay(18_000L)
-        }
     }
 
     LaunchedEffect(moonResetSignal) {
@@ -196,12 +181,19 @@ fun LunariumApp(
         }
         if (pagerState.currentPage == LunariumTab.MOON.ordinal) {
             welcomePending = false
-            LunariumHaptics.playWelcomePulse(view, reducedMotion)
+            scope.launch {
+                withFrameNanos { }
+                delay(720L)
+                if (isResumed && pagerState.currentPage == LunariumTab.MOON.ordinal) {
+                    LunariumHaptics.playWelcomePulse(view, reducedMotion)
+                }
+            }
         }
     }
     LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage != LunariumTab.MOON.ordinal) isScrubbingMoon = false
         if (pagerState.currentPage != LunariumTab.CALENDAR.ordinal) overlayEpochMillis = null
+        if (pagerState.currentPage != LunariumTab.MOON_WORLD.ordinal) showSecrets = false
     }
     LaunchedEffect(pagerState.targetPage, programmaticTargetPage) {
         val target = pagerState.targetPage
@@ -213,12 +205,11 @@ fun LunariumApp(
 
     val currentTab = LunariumTab.entries[pagerState.currentPage]
     val tabProgress = pagerState.currentPage + pagerState.currentPageOffsetFraction
-    if (currentTab != LunariumTab.MOON) SuppressSkyAmbientHaptics()
-    val hasActiveOverlay = exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null
+    val hasModalOverlay = exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null || showSecrets
 
     LunariumTheme {
         Box(modifier = Modifier.fillMaxSize()) {
-            StarSkyCanvas(tabProgress = tabProgress, suppressAmbientHaptics = isScrubbingMoon, drawSputnik = (currentTab != LunariumTab.MOON))
+            StarSkyCanvas(tabProgress = tabProgress, suppressAmbientHaptics = isScrubbingMoon || hasModalOverlay, drawSputnik = (currentTab != LunariumTab.MOON))
 
             Column(
                 modifier = Modifier
@@ -242,7 +233,7 @@ fun LunariumApp(
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     HorizontalPager(
                         state = pagerState,
-                        userScrollEnabled = !isScrubbingMoon,
+                        userScrollEnabled = !isScrubbingMoon && !hasModalOverlay,
                         flingBehavior = PagerDefaults.flingBehavior(
                             state = pagerState,
                             snapPositionalThreshold = 0.32f,
@@ -253,11 +244,15 @@ fun LunariumApp(
                         Box(
                             modifier = Modifier.fillMaxSize().graphicsLayer {
                                 if (!reducedMotion) {
-                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).absoluteValue.coerceIn(0f, 1f)
-                                    alpha = 1f - 0.62f * pageOffset
-                                    val s = 1f - 0.045f * pageOffset
+                                    val rawOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    val pageOffset = rawOffset.absoluteValue.coerceIn(0f, 1f)
+                                    alpha = (1f - 0.68f * pageOffset).coerceIn(0f, 1f)
+                                    val s = 1f - 0.085f * pageOffset
                                     scaleX = s
                                     scaleY = s
+                                    cameraDistance = 16f * density
+                                    rotationY = (-rawOffset * 6.5f).coerceIn(-8f, 8f)
+                                    translationX = rawOffset * size.width * 0.10f
                                 }
                             },
                         ) {
@@ -281,16 +276,13 @@ fun LunariumApp(
                                     strings = strings, prefs = prefs, birthYmd = userProfile.birthYmd, profileName = userProfile.name,
                                     onBirthYmdSaved = { ymd -> userProfile = UserProfilePrefs.saveBirthYmd(context, ymd) },
                                 )
-                                LunariumTab.MOON_WORLD -> MoonWorldPlaceholderTab(strings = strings)
+                                LunariumTab.MOON_WORLD -> MoonWorldPlaceholderTab(
+                                    strings = strings,
+                                    onSecretsOverlayChange = { showSecrets = it },
+                                )
                             }
                         }
                     }
-                    ObservatoryDiscoveryPill(
-                        visible = showObservatoryHint && !hasSeenObservatoryBadge && !hasActiveOverlay,
-                        lang = lang,
-                        reducedMotion = reducedMotion,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(end = 36.dp),
-                    )
                 }
                 LunariumBottomBar(currentTab, strings) { tab ->
                     overlayEpochMillis = null

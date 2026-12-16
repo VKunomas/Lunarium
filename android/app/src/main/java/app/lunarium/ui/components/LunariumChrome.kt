@@ -1,18 +1,11 @@
 package app.lunarium.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -32,7 +25,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,13 +43,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.LunariumTab
 import app.lunarium.ui.haptics.LunariumHaptics
-import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.theme.LunariumColors
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 
 @Composable
 fun LunariumTopBar(
@@ -101,18 +96,30 @@ fun LunariumTopBar(
                 onOpenMoonDance = onOpenMoonDance,
             )
             Box {
-                IconButton(
-                    onClick = { LunariumHaptics.tickSoftTap(view); onOpenSettings() },
-                    modifier = Modifier.size(44.dp).clip(CircleShape).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, CircleShape),
-                ) {
-                    Icon(LunariumIcons.SettingsGear, contentDescription = settingsCd, tint = LunariumColors.Muted, modifier = Modifier.size(20.dp))
-                }
+                LunariumGoldIconCircleButton(
+                    icon = LunariumIcons.SettingsGear,
+                    contentDescription = settingsCd,
+                    onClick = onOpenSettings,
+                )
                 if (updateAvailable) {
-                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(8.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
+                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(8.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
                 }
             }
         }
     }
+}
+
+private const val WAVE_CYCLE_MS = 4800
+private const val WAVE_STEP_MS = 420f
+private const val WAVE_HALF_SPAN_MS = 420f
+
+private fun observatoryWaveIntensity(waveClockMs: Float, index: Int, hasSeen: Boolean, reducedMotion: Boolean): Float {
+    if (hasSeen) return 0f
+    if (reducedMotion) return 0.45f
+    val centerMs = 460f + index * WAVE_STEP_MS
+    val dist = abs(waveClockMs - centerMs)
+    if (dist >= WAVE_HALF_SPAN_MS) return 0f
+    return 0.5f * (1f + cos(PI.toFloat() * dist / WAVE_HALF_SPAN_MS))
 }
 
 @Composable
@@ -128,44 +135,38 @@ private fun ObservatoryTopCapsule(
 ) {
     val view = LocalView.current
     val shape = RoundedCornerShape(22.dp)
-    val rimPulse = if (hasSeenObservatoryBadge) {
+    val waveClockMs = if (hasSeenObservatoryBadge || reducedMotion) {
         0f
-    } else if (reducedMotion) {
-        0.55f
     } else {
-        val transition = rememberInfiniteTransition(label = "observatoryBadgeRim")
-        val pulse by transition.animateFloat(
+        val transition = rememberInfiniteTransition(label = "observatoryWave")
+        val clock by transition.animateFloat(
             initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "rimPulse",
+            targetValue = WAVE_CYCLE_MS.toFloat(),
+            animationSpec = infiniteRepeatable(tween(WAVE_CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
+            label = "waveClockMs",
         )
-        pulse
-    }
-    val circleBorderColor = if (hasSeenObservatoryBadge) {
-        Color(0x28D4DAE6)
-    } else {
-        lerp(Color(0x36D4DAE6), LunariumColors.ScrubGold.copy(alpha = 0.82f), rimPulse)
+        clock
     }
 
     Row(
         modifier = Modifier
             .height(44.dp)
             .clip(shape)
-            .background(Color(0x0CFFFFFF))
-            .border(0.75.dp, Color(0x1CD4DAE6), shape)
-            .padding(horizontal = 5.dp),
+            .background(LunariumColors.SurfaceGlass)
+            .border(0.85.dp, LunariumColors.Border, shape)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        CapsuleInstrumentButton(skyAtlasCd, circleBorderColor, { LunariumHaptics.tickLensDetent(view); onOpenSkyAtlas() }) { c ->
-            BigDipperIcon(c, Modifier.size(17.dp))
+        val intensities = Array(3) { i -> observatoryWaveIntensity(waveClockMs, i, hasSeenObservatoryBadge, reducedMotion) }
+        CapsuleInstrumentButton(skyAtlasCd, intensities[0], { LunariumHaptics.tickLensDetent(view); onOpenSkyAtlas() }) { c ->
+            BigDipperIcon(c, Modifier.size(LunariumNavTokens.IconSize))
         }
-        CapsuleInstrumentButton(telescopeCd, circleBorderColor, { LunariumHaptics.tickLensDetent(view); onOpenTelescope() }) { c ->
-            TelescopeIcon(c, Modifier.size(17.dp))
+        CapsuleInstrumentButton(telescopeCd, intensities[1], { LunariumHaptics.tickLensDetent(view); onOpenTelescope() }) { c ->
+            TelescopeIcon(c, Modifier.size(LunariumNavTokens.IconSize))
         }
-        CapsuleInstrumentButton(moonDanceCd, circleBorderColor, { LunariumHaptics.tickLensDetent(view); onOpenMoonDance() }) { c ->
-            MoonDanceOrbitalIcon(c, Modifier.size(17.dp))
+        CapsuleInstrumentButton(moonDanceCd, intensities[2], { LunariumHaptics.tickLensDetent(view); onOpenMoonDance() }) { c ->
+            MoonDanceOrbitalIcon(c, Modifier.size(LunariumNavTokens.IconSize))
         }
     }
 }
@@ -173,53 +174,25 @@ private fun ObservatoryTopCapsule(
 @Composable
 private fun CapsuleInstrumentButton(
     cd: String,
-    borderColor: Color,
+    waveIntensity: Float,
     onClick: () -> Unit,
     icon: @Composable (Color) -> Unit,
 ) {
+    val borderColor = lerp(LunariumNavTokens.GoldBorder, Color(0xFFFFE59E), waveIntensity * 0.92f)
+    val borderWidth: Dp = (1f + 0.75f * waveIntensity).dp
+    val fillColor = lerp(LunariumNavTokens.DarkCircleFill, LunariumColors.AccentGold.copy(alpha = 0.22f), waveIntensity * 0.65f)
+    val iconColor = lerp(LunariumNavTokens.GoldTint, Color(0xFFFFF2C8), waveIntensity * 0.7f)
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(LunariumNavTokens.CircleDiameter)
             .clip(CircleShape)
-            .background(Color(0x16FFFFFF))
-            .border(0.9.dp, borderColor, CircleShape)
+            .background(fillColor)
+            .border(borderWidth, borderColor, CircleShape)
             .semantics { contentDescription = cd }
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        icon(LunariumColors.Text.copy(alpha = 0.90f))
-    }
-}
-
-@Composable
-fun ObservatoryDiscoveryPill(
-    visible: Boolean,
-    lang: AppLanguage,
-    reducedMotion: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val label = if (lang == AppLanguage.RU) "Небо · Телескоп · Лунариум" else "Sky · Telescope · Lunarium"
-    AnimatedVisibility(
-        visible = visible,
-        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(340)) + slideInVertically(tween(340)) { -it / 3 },
-        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(300)) + slideOutVertically(tween(300)) { -it / 3 },
-        modifier = modifier,
-    ) {
-        Surface(
-            color = Color(0xDF0D1222),
-            shape = CircleShape,
-            border = BorderStroke(0.85.dp, LunariumColors.ScrubGold.copy(alpha = 0.38f)),
-        ) {
-            Text(
-                text = label,
-                color = LunariumColors.AccentGold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-        }
+        icon(iconColor)
     }
 }
 
@@ -228,24 +201,7 @@ fun LunariumCloseCircleButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-) {
-    val view = LocalView.current
-    Box(
-        modifier = modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .background(LunariumColors.SurfaceGlass)
-            .border(1.dp, LunariumColors.Border, CircleShape)
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(role = Role.Button) {
-                LunariumHaptics.tickSoftTap(view)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text("✕", color = LunariumColors.Text, fontSize = 14.sp)
-    }
-}
+) = LunariumGoldCloseButton(onClick = onClick, contentDescription = contentDescription, modifier = modifier)
 
 @Composable
 fun LunariumBottomBar(selectedTab: LunariumTab, strings: LunariumStrings, onSelectTab: (LunariumTab) -> Unit) {
@@ -256,7 +212,7 @@ fun LunariumBottomBar(selectedTab: LunariumTab, strings: LunariumStrings, onSele
         Triple(LunariumTab.MOON_WORLD, strings.tabWorld, LunariumIcons.MoonWorldTab),
     )
     Surface(
-        color = LunariumColors.SurfaceElevated,
+        color = Color(0x540F121D),
         border = BorderStroke(1.dp, LunariumColors.Border),
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         modifier = Modifier.fillMaxWidth(),

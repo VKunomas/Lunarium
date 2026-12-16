@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -21,8 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -31,12 +36,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
-import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Job
@@ -57,7 +60,6 @@ fun MoonAstronomySheet(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val copy = remember(lang) { astroCopyFor(lang) }
-    SuppressSkyAmbientHaptics()
     val isRu = lang == AppLanguage.RU
     val cityTz = remember(selectedCity) { selectedCity?.let { TimeZone.getTimeZone(it.timeZoneId) } ?: TimeZone.getDefault() }
     val lat = selectedCity?.latDeg ?: SkyDomeMath.DEFAULT_SKY_LAT_DEG
@@ -96,15 +98,20 @@ fun MoonAstronomySheet(
             conjunctions.any { it.epochMillis - anchorMillis in 0..win } || specialMoons.any { it.epochMillis - anchorMillis in 0..win }
     }
 
-    Box(Modifier.fillMaxSize().background(Color(0xFF03050C)).pointerInput(Unit) {
-        awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } }
-    }) {
+    val blockerInteraction = remember { MutableInteractionSource() }
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF03050C))
+            .clickable(interactionSource = blockerInteraction, indication = null) {}
+            .pointerInput(Unit) {
+                awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } }
+            },
+    ) {
         SkyAtlasFullScreenCanvas(
             frame = skyFrame, lang = lang, showConstellationLines = showConstellationLines,
             onPanZoom = { dAz, dAlt, zoom ->
                 resetJob?.cancel()
                 viewAzDeg = LunarDistanceAndEvents.normalizeDeg(viewAzDeg + dAz)
-                viewAltDeg = (viewAltDeg + dAlt).coerceIn(5.0, 88.0)
+                viewAltDeg = SkyDomeMath.clampAtlasAlt(viewAltDeg + dAlt)
                 fovDeg = SkyDomeMath.clampAtlasFov(fovDeg / zoom.toDouble())
             },
             onDoubleTapReset = {
@@ -116,7 +123,7 @@ fun MoonAstronomySheet(
                 resetJob = scope.launch {
                     Animatable(0f).animateTo(1f, tween(420, easing = FastOutSlowInEasing)) {
                         viewAzDeg = LunarDistanceAndEvents.normalizeDeg(startAz + dAz * value)
-                        viewAltDeg = (startAlt + dAlt * value).coerceIn(5.0, 88.0)
+                        viewAltDeg = SkyDomeMath.clampAtlasAlt(startAlt + dAlt * value)
                         fovDeg = SkyDomeMath.clampAtlasFov(startFov + dFov * value)
                     }
                 }
@@ -126,20 +133,29 @@ fun MoonAstronomySheet(
 
         Row(
             modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            val locTitle = selectedCity?.displayName(isRu) ?: if (isRu) "Небо · 50° с.ш." else "Sky · 50° N"
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f, fill = false).clip(CircleShape).background(Color(0x990A0E1A)).border(1.dp, LunariumColors.Border, CircleShape)
-                    .clickable(role = Role.Button) { onDismiss(); onOpenCityPicker() }.padding(horizontal = 12.dp, vertical = 7.dp),
-            ) {
-                Text("$locTitle · ${formatNaturalDayMonth(anchorMillis, lang, cityTz)}", color = LunariumColors.Text, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val coordsText = formatAtlasLatLon(lat, lon, isRu)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, RoundedCornerShape(18.dp))
+                        .clickable(role = Role.Button) { onOpenCityPicker() }.padding(horizontal = 10.dp, vertical = 7.dp),
+                ) {
+                    LocationPinIcon(color = LunariumColors.AccentGold, modifier = Modifier.size(14.dp))
+                    if (selectedCity != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(selectedCity.displayName(isRu), color = LunariumColors.Text, fontSize = 12.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text(coordsText, color = LunariumColors.AccentSilver, fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium)
+                        }
+                    } else {
+                        Text(coordsText, color = LunariumColors.Text, fontSize = 12.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
-            Spacer(Modifier.weight(1f))
             ConstellationTogglePill(showConstellationLines, isRu) { LunariumHaptics.tickSoftTap(view); showConstellationLines = !showConstellationLines }
-            GlassCloseCircleButton(onClick = onDismiss, contentDescription = copy.closeLabel)
+            LunariumGoldCloseButton(onClick = onDismiss, contentDescription = copy.closeLabel)
         }
 
         Column(
@@ -160,13 +176,13 @@ fun MoonAstronomySheet(
                     moon = skyFrame.moon, eclipses = eclipses, showers = showers, conjunctions = conjunctions,
                     specialMoons = specialMoons,
                     onCollapse = { LunariumHaptics.tickSoftTap(view); eventsExpanded = false },
-                    onPickCity = { onDismiss(); onOpenCityPicker() },
+                    onPickCity = { onOpenCityPicker() },
                 )
             }
             if (!eventsExpanded) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.clip(CircleShape).background(Color(0xB80A0E1A)).border(1.dp, LunariumColors.Border, CircleShape)
+                    modifier = Modifier.clip(CircleShape).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, CircleShape)
                         .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); eventsExpanded = true }.padding(horizontal = 16.dp, vertical = 9.dp),
                 ) {
                     if (hasNearbyEvent) Box(Modifier.size(6.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
@@ -244,12 +260,12 @@ fun MoonAstronomySheet(
 @Composable
 private fun ConstellationTogglePill(active: Boolean, isRu: Boolean, onClick: () -> Unit) {
     val border = if (active) LunariumColors.AccentGold.copy(alpha = 0.82f) else LunariumColors.Border
-    val bg = if (active) LunariumColors.AccentGold.copy(alpha = 0.24f) else Color(0x880A0E1A)
+    val bg = if (active) LunariumColors.AccentGold.copy(alpha = 0.24f) else LunariumColors.SurfaceGlass
     val fg = if (active) LunariumColors.AccentGold else LunariumColors.Muted
     Row(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier.clip(CircleShape).background(bg).border(if (active) 1.2.dp else 1.dp, border, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
     ) {
         BigDipperIcon(color = fg, modifier = Modifier.size(13.dp))
         Text(
@@ -329,3 +345,31 @@ private fun SkyOrientationHud(viewAzDeg: Double, viewAltDeg: Double, isRu: Boole
 
 private fun formatWindow(w: TimeWindow?, tz: TimeZone): String =
     if (w == null) "—" else "${formatLocalTime(w.startMillis, tz)}–${formatLocalTime(w.endMillis, tz)}"
+
+private fun formatAtlasLatLon(latDeg: Double, lonDeg: Double, isRu: Boolean): String {
+    fun fmtDeg(v: Double): String {
+        val a = abs(v)
+        return if (abs(a - a.roundToInt()) < 0.05) "${a.roundToInt()}°" else "${String.format(Locale.US, "%.1f", a)}°"
+    }
+    val latDir = if (latDeg >= 0) (if (isRu) "с.ш." else "N") else (if (isRu) "ю.ш." else "S")
+    val lonDir = if (lonDeg >= 0) (if (isRu) "в.д." else "E") else (if (isRu) "з.д." else "W")
+    return "${fmtDeg(latDeg)} $latDir, ${fmtDeg(lonDeg)} $lonDir"
+}
+
+@Composable
+private fun LocationPinIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val cx = w * 0.5f; val cy = h * 0.37f; val r = w * 0.33f
+        val pinPath = Path().apply {
+            fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+            moveTo(cx + r * 0.866f, cy + r * 0.5f)
+            quadraticTo(cx + r * 0.56f, h * 0.68f, cx, h * 0.94f)
+            quadraticTo(cx - r * 0.56f, h * 0.68f, cx - r * 0.866f, cy + r * 0.5f)
+            arcTo(Rect(cx - r, cy - r, cx + r, cy + r), 150f, 240f, false)
+            close()
+            addOval(Rect(cx - r * 0.42f, cy - r * 0.42f, cx + r * 0.42f, cy + r * 0.42f))
+        }
+        drawCircle(Color(0xFF0A0D16), radius = r * 0.42f, center = Offset(cx, cy))
+        drawPath(pinPath, color)
+    }
+}

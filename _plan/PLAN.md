@@ -1,4 +1,4 @@
-<!-- ideas-index: K-08b:2, K-09:2, K-10:3 -->
+<!-- ideas-index: K-08b:2, K-09:2, K-10:4 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -11,7 +11,7 @@
 3. Enforce APK diet (`<= 8 MB` release APK with R8 shrinking) and Variant B opt-in network policy (`INTERNET` declared solely for explicit user-triggered update checks) in `scripts/verify_apk.py`.
 4. Official v2.0 app brand is **Lunarium / Лунариум** with clean package ID `app.lunarium` (D-05); v1.0 web baseline preserved in branch `archive/v1-web`.
 5. Primary build & test loop runs **locally** via `scripts/gradle_local.sh` against the workspace-scoped portable `.toolchain/` (OpenJDK 17 + Gradle 8.10.2 + Android SDK 35, `--offline` inside sandbox after cache warmup; D-06). Laptop has 16 CPU cores + `NVIDIA RTX A2000 (4 GB VRAM)` GPU available for heavy procedural asset/ephemeris tasks.
-6. Release versioning: Phase 2 ships as `1.0.1` (`versionCode 2`); completion of all 4 phases targets `1.1.0`.
+6. Release versioning: Phase 2 shipped as `1.0.1` (`versionCode 2`); **closing Phase 3 (`K-07b` + `K-10` + `K-08a`) triggers the next GitHub Release** (signed `Lunarium.apk`, next version bump) before moving into Phase 4; completion of all 4 phases targets `1.1.0`.
 7. **Parallel-by-Default Executor Rule:** when a wave splits into `2–3` independent non-overlapping file tracks, Architect MUST launch `2–3` parallel `executor` workers in isolated `workspace: "share"` working copies with per-worker passports/receipts, reserving sequential runs only for true file/artifact dependencies.
 
 ---
@@ -35,14 +35,14 @@
 - `✓` **K-05** — [Offline `AlarmManager` notification hub (Full/New Moon) & opt-in update check (Variant B)](tasks/K-05-offline-notifications-and-optin-updates.md)
 - `✓` **K-05b** — [Seamless in-app APK self-update (direct download, SHA-256 verification & native Android installer)](tasks/K-05b-in-app-seamless-update.md)
 
-## Phase 3 — Astronomy+, Visuals & Night Stargazing
+## Phase 3 — Astronomy+, Visuals, "My Moon" & Living World (GitHub Release Milestone)
 - `✓` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
 - `✓` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
-- `■` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
+- `▷` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
+- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility, biorhythms & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 4]`
 - `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md)
-- `■` **K-08b** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 2]`
 
-## Phase 4 — "Moon World", "My Moon" & Release Polish
+## Phase 4 — Visual Themes, "Moon World" & Release Polish
+- `■` **K-08b** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 2]`
 - `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 2]`
-- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 3]`
 - `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)

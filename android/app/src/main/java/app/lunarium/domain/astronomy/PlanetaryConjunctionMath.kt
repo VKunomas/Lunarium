@@ -11,6 +11,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 enum class SkyPlanet {
+    MERCURY,
     VENUS,
     MARS,
     JUPITER,
@@ -56,6 +57,10 @@ object PlanetaryConjunctionMath {
     )
 
     private val PLANETS: Map<SkyPlanet, OrbitalElements> = mapOf(
+        SkyPlanet.MERCURY to OrbitalElements(
+            0.38709927, 0.00000037, 0.20563593, 0.00001906, 7.00497902, -0.00594749,
+            252.25032350, 149472.67411175, 77.45779628, 0.16047689, 48.33076593, -0.12534081,
+        ),
         SkyPlanet.VENUS to OrbitalElements(
             0.72333566, 0.00000390, 0.00677672, -0.00004107, 3.39467605, -0.00078890,
             181.97909950, 58517.81538729, 131.60246718, 0.00268329, 76.67984255, -0.27769418,

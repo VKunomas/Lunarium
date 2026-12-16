@@ -11,9 +11,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -108,13 +106,8 @@ object LunariumHaptics {
 
     @Volatile
     var enabled: Boolean = true
-    private val skyAmbientMuteDepth = AtomicInteger(0)
     private var lastWelcomePulseElapsedMs = -1L
     private var cachedTouchAttrs: Any? = null
-
-    val isSkyAmbientAllowed: Boolean get() = skyAmbientMuteDepth.get() <= 0
-    fun pushSkyAmbientMute() { skyAmbientMuteDepth.incrementAndGet() }
-    fun popSkyAmbientMute() { skyAmbientMuteDepth.updateAndGet { cur -> if (cur > 0) cur - 1 else 0 } }
 
     fun load(context: Context): Boolean {
         val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -200,8 +193,11 @@ object LunariumHaptics {
     }
 
     fun tickTabSwitch(view: View) {
-        val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK
-        performTick(view, code, fallbackMs = 10L, fallbackAmp = 84)
+        if (!enabled) return
+        if (!vibrateOneShot(view.context, 12L, 118)) {
+            val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
+            performTick(view, code, fallbackMs = 12L, fallbackAmp = 118)
+        }
     }
 
     fun tickLensDetent(view: View) {
@@ -214,20 +210,33 @@ object LunariumHaptics {
 
     suspend fun playWelcomePulse(view: View, reducedMotion: Boolean) {
         if (!enabled) return
-        delay(320L)
+        repeat(5) {
+            if (view.hasWindowFocus()) return@repeat
+            delay(50L)
+        }
         if (!enabled) return
         val now = SystemClock.elapsedRealtime()
         if (lastWelcomePulseElapsedMs >= 0L && now - lastWelcomePulseElapsedMs < 2500L) return
         lastWelcomePulseElapsedMs = now
+        val confirmCode = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
         if (reducedMotion) {
-            if (!vibrateOneShot(view.context, 34L, 105)) tickSoftTap(view)
+            if (!vibrateOneShot(view.context, 34L, 120)) performTick(view, confirmCode, fallbackMs = 34L, fallbackAmp = 120)
             return
         }
-        val sent = vibrateWaveform(view.context, longArrayOf(0L, 38L, 170L, 52L), intArrayOf(0, 120, 0, 185))
-        if (!sent) {
-            tickSoftTap(view)
-            delay(170L)
-            if (enabled) accentMilestone(view)
+        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) resolveVibrator(view.context) else null
+        val waveformSent = if (vib != null && vib.hasAmplitudeControl()) {
+            vibrateWaveform(view.context, longArrayOf(0L, 42L, 165L, 58L), intArrayOf(0, 175, 0, 235))
+        } else {
+            false
+        }
+        if (!waveformSent) {
+            val gestureCode = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.CONTEXT_CLICK
+            val sentFirst = vibrateOneShot(view.context, 42L, 175)
+            if (!sentFirst) performTick(view, gestureCode, fallbackMs = 42L, fallbackAmp = 175)
+            delay(190L)
+            if (!enabled) return
+            val sentSecond = vibrateOneShot(view.context, 58L, 235)
+            if (!sentSecond) performTick(view, confirmCode, fallbackMs = 58L, fallbackAmp = 235)
         }
     }
 
@@ -253,22 +262,34 @@ object LunariumHaptics {
     }
 
     suspend fun playBrightMeteorPulse(view: View, canContinue: () -> Boolean = { true }) {
-        if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
-        if (!vibrateOneShot(view.context, 15L, 70)) {
-            tickDay(view)
+        if (!enabled || !canContinue()) return
+        if (!vibrateOneShot(view.context, 24L, 125)) {
+            val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK
+            performTick(view, code, fallbackMs = 24L, fallbackAmp = 125)
         }
     }
 
     suspend fun playSputnikBeep(view: View, canContinue: () -> Boolean = { true }) {
-        val timings = longArrayOf(0L, 38L, 130L, 32L)
-        val amplitudes = intArrayOf(0, 145, 0, 112)
+        val timings = longArrayOf(0L, 32L, 135L, 28L)
+        val amplitudes = intArrayOf(0, 125, 0, 100)
+        val beepCode = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
         for (beat in 0 until 48) {
-            if (!enabled || !isSkyAmbientAllowed || !canContinue()) return
-            val sent = vibrateWaveform(view.context, timings, amplitudes)
+            if (!enabled || !canContinue()) return
+            val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) resolveVibrator(view.context) else null
+            val sent = if (vib != null && vib.hasAmplitudeControl()) {
+                vibrateWaveform(view.context, timings, amplitudes)
+            } else {
+                false
+            }
             if (!sent) {
-                tickSoftTap(view)
-                delay(130L)
-                if (enabled && isSkyAmbientAllowed && canContinue()) tickSoftTap(view)
+                if (!vibrateOneShot(view.context, 32L, 125)) {
+                    performTick(view, beepCode, fallbackMs = 32L, fallbackAmp = 125)
+                }
+                delay(135L)
+                if (!enabled || !canContinue()) return
+                if (!vibrateOneShot(view.context, 28L, 100)) {
+                    performTick(view, beepCode, fallbackMs = 28L, fallbackAmp = 100)
+                }
             }
             if (beat < 47) delay(620L)
         }
@@ -326,10 +347,6 @@ object LunariumHaptics {
     }.getOrNull()
 }
 
+// No-op stub kept temporarily so parallel branches calling SuppressSkyAmbientHaptics() still compile.
 @Composable
-fun SuppressSkyAmbientHaptics() {
-    DisposableEffect(Unit) {
-        LunariumHaptics.pushSkyAmbientMute()
-        onDispose { LunariumHaptics.popSkyAmbientMute() }
-    }
-}
+fun SuppressSkyAmbientHaptics() {}

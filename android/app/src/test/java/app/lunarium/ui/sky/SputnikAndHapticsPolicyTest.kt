@@ -156,9 +156,9 @@ class SputnikAndHapticsPolicyTest {
             assertEquals(1f, s!!.dir, 1e-6f)
         }
 
-        val firstCometStart = (320..420).firstOrNull { cometPassAt(it * 0.1f) != null }?.let { it * 0.1f }
-        assertNotNull("Expected first comet around 32-42s", firstCometStart)
-        assertTrue("First comet started at $firstCometStart", firstCometStart!! in 32f..42f)
+        val firstCometStart = (120..200).firstOrNull { cometPassAt(it * 0.1f) != null }?.let { it * 0.1f }
+        assertNotNull("Expected first comet within 12-20s", firstCometStart)
+        assertTrue("First comet started at $firstCometStart", firstCometStart!! in 12f..20f)
 
         val cometStarts = mutableListOf<Float>()
         val dirs = mutableSetOf<Float>()
@@ -168,6 +168,9 @@ class SputnikAndHapticsPolicyTest {
         var sawSputnik = false
         var sawComet = false
         var prevCometPassId = -1
+        var prevCometDir: Float? = null
+        var prevCometYFrac: Float? = null
+        var prevCometAngleDeg: Float? = null
 
         for (tick in 0..4000) {
             val sec = tick * 0.25f
@@ -180,21 +183,38 @@ class SputnikAndHapticsPolicyTest {
             if (c != null) {
                 sawComet = true
                 assertFalse(c.gossamerBoost)
+                val angleDeg = kotlin.math.abs(kotlin.math.atan(c.slope)) * (180f / kotlin.math.PI.toFloat())
                 if (c.passId != prevCometPassId) {
+                    prevCometDir?.let { assertTrue("Comet dir repeated at pass ${c.passId}", c.dir != it) }
+                    prevCometYFrac?.let {
+                        assertTrue(
+                            "Comet yFrac too close (${c.yFrac} vs $it)",
+                            kotlin.math.abs(c.yFrac - it) >= 0.15f,
+                        )
+                    }
+                    prevCometAngleDeg?.let {
+                        assertTrue(
+                            "Comet angle repeated ($angleDeg vs $it)",
+                            kotlin.math.abs(angleDeg - it) >= 1.5f,
+                        )
+                    }
                     prevCometPassId = c.passId
+                    prevCometDir = c.dir
+                    prevCometYFrac = c.yFrac
+                    prevCometAngleDeg = angleDeg
                     cometStarts.add(sec)
                 }
                 dirs.add(c.dir)
                 shapes.add(c.shape)
                 palettes.add(c.palette)
-                val angleDeg = kotlin.math.abs(kotlin.math.atan(c.slope)) * (180f / kotlin.math.PI.toFloat())
-                assertTrue("dur=${c.dur} out of 20..28s", c.dur in 20f..28f)
-                assertTrue("yFrac=${c.yFrac} out of 0.08..0.68", c.yFrac in 0.08f..0.68f)
-                assertTrue("angleDeg=$angleDeg out of 6..30", angleDeg in 5.99f..30.01f)
-                assertTrue("scale=${c.scale} out of 0.45..0.78", c.scale in 0.45f..0.78f)
-                assertTrue("ionLenDp=${c.ionLenDp} out of 110..195", c.ionLenDp in 110f..195f)
-                assertTrue("dustLenDp=${c.dustLenDp} out of 110..195", c.dustLenDp in 110f..195f)
-                assertTrue("particles=${c.particleCount} out of 14..20", c.particleCount in 14..20)
+                assertTrue("dur=${c.dur} out of 28..36s", c.dur in 28f..36f)
+                assertTrue("yFrac=${c.yFrac} out of 0.08..0.78", c.yFrac in 0.08f..0.78f)
+                assertTrue("angleDeg=$angleDeg out of 8..32", angleDeg in 7.99f..32.01f)
+                assertTrue("scale=${c.scale} out of 0.58..1.05", c.scale in 0.58f..1.05f)
+                assertTrue("ionLenDp=${c.ionLenDp} out of 215..340", c.ionLenDp in 215f..340f)
+                assertTrue("dustLenDp=${c.dustLenDp} out of 195..315", c.dustLenDp in 195f..315f)
+                assertTrue("fanWidth=${c.dustFanWidthDp} out of 22..65", c.dustFanWidthDp in 22f..65f)
+                assertTrue("particles=${c.particleCount} out of 22..31", c.particleCount in 22..31)
             }
             if (cUnlocked != null) {
                 assertTrue(cUnlocked.gossamerBoost)
@@ -210,8 +230,14 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("Expected >= 5 comet passes in 1000s, got ${cometStarts.size}", cometStarts.size >= 5)
         for (i in 1 until cometStarts.size) {
             val gap = cometStarts[i] - cometStarts[i - 1]
-            assertTrue("Comet recurrence gap=$gap outside 150..195s", gap in 150f..195f)
+            assertTrue("Comet recurrence gap=$gap outside 150..210s", gap in 150f..210f)
         }
+        val sampleComet = cometPassAt(firstCometStart)!!
+        val x25 = cometHeadPosition(sampleComet.copy(elapsed = sampleComet.dur * 0.25f), 1080f, 2400f, 3f).x
+        val x50 = cometHeadPosition(sampleComet.copy(elapsed = sampleComet.dur * 0.50f), 1080f, 2400f, 3f).x
+        val x75 = cometHeadPosition(sampleComet.copy(elapsed = sampleComet.dur * 0.75f), 1080f, 2400f, 3f).x
+        assertEquals(540f, x50, 1f)
+        assertEquals(x50 - x25, x75 - x50, 1f)
     }
 
     @Test
@@ -277,5 +303,79 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("Expected rear occulted arc in synodic sweep", sawRearArc)
         assertTrue("Expected negative off-edge X < -0.58f, got $minVisibleX", minVisibleX < -0.58f)
         assertTrue("Expected positive off-edge X > 0.58f, got $maxVisibleX", maxVisibleX > 0.58f)
+    }
+
+    @Test
+    fun deterministicSuppressionDoesNotLockOutMeteorsOrSubsequentSputnikPasses() {
+        assertTrue(canFireAmbientHaptic(isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = false))
+        assertFalse(canFireAmbientHaptic(isResumed = true, reducedMotion = false, hapticsEnabled = true, suppressAmbientHaptics = true))
+
+        val gate = AmbientHapticGate(meteorCooldownMs = METEOR_HAPTIC_COOLDOWN_MS)
+
+        // Suppressed modal/scrub state must block triggers without consuming cooldown or pass IDs.
+        assertFalse(
+            gate.tryTriggerBrightMeteor(
+                isGlow = true, nowMs = 5000L, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = true, sputnikActive = false,
+            ),
+        )
+        assertFalse(
+            gate.tryStartSputnikPassBeep(
+                satActive = true, fade = 0.9f, passId = 1, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = true,
+            ),
+        )
+        assertFalse(
+            gate.tryTriggerCometPeakWhisper(
+                cometActive = true, progress = 0.50f, passId = 1, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = true, sputnikActive = false,
+            ),
+        )
+
+        // Immediately once modal/scrub suppression clears, meteor, Sputnik pass 1, and comet fire cleanly.
+        assertTrue(
+            gate.tryTriggerBrightMeteor(
+                isGlow = true, nowMs = 5500L, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
+            ),
+        )
+        assertTrue(
+            gate.tryStartSputnikPassBeep(
+                satActive = true, fade = 0.9f, passId = 1, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false,
+            ),
+        )
+        assertFalse(
+            gate.tryStartSputnikPassBeep(
+                satActive = true, fade = 0.9f, passId = 1, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false,
+            ),
+        )
+        assertTrue(
+            gate.tryTriggerCometPeakWhisper(
+                cometActive = true, progress = 0.50f, passId = 1, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
+            ),
+        )
+
+        // Subsequent Sputnik passes (passId = 3, 5) and post-cooldown meteors remain unlocked mid-session.
+        assertTrue(
+            gate.tryStartSputnikPassBeep(
+                satActive = true, fade = 0.9f, passId = 3, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false,
+            ),
+        )
+        assertTrue(
+            gate.tryTriggerBrightMeteor(
+                isGlow = true, nowMs = 15_500L, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
+            ),
+        )
+        assertTrue(
+            gate.tryStartSputnikPassBeep(
+                satActive = true, fade = 0.9f, passId = 5, isResumed = true, reducedMotion = false,
+                hapticsEnabled = true, suppressAmbientHaptics = false,
+            ),
+        )
     }
 }

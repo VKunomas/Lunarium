@@ -32,9 +32,9 @@ private data class StarLayer(val tileDp: Float, val parallaxDp: Float, val alpha
 private const val VAULT_ECLIPTIC_Y_RATIO = 0.24f
 
 private val STAR_LAYERS = listOf(
-    StarLayer(400f, 18f, 0.58f, false, listOf(StarPt(20f, 30f, 1f, Color.White), StarPt(140f, 80f, 1f, Color(0xFFCFD8FF)), StarPt(230f, 160f, 1.5f, Color.White), StarPt(310f, 40f, 1f, Color(0xFFDFE6FF)), StarPt(90f, 220f, 1f, Color.White), StarPt(360f, 260f, 1.5f, Color.White), StarPt(40f, 330f, 1f, Color(0xFFCFD8FF)), StarPt(270f, 350f, 1f, Color.White))),
-    StarLayer(290f, 20f, 0.44f, false, listOf(StarPt(60f, 120f, 1f, Color.White), StarPt(180f, 260f, 1f, Color(0xFFE8ECFF)), StarPt(250f, 60f, 1.8f, Color(0xF0FFFFFF)), StarPt(120f, 40f, 1f, Color.White))),
-    StarLayer(340f, 22f, 0.72f, true, listOf(StarPt(52f, 64f, 1.6f, Color.White), StarPt(196f, 44f, 1.2f, Color(0xFFD8E4FF)), StarPt(118f, 178f, 1.38f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 1.52f, Color(0xFFE6EEFF)), StarPt(236f, 278f, 1.28f, Color.White))),
+    StarLayer(400f, 42f, 0.58f, false, listOf(StarPt(20f, 30f, 1f, Color.White), StarPt(140f, 80f, 1f, Color(0xFFCFD8FF)), StarPt(230f, 160f, 1.5f, Color.White), StarPt(310f, 40f, 1f, Color(0xFFDFE6FF)), StarPt(90f, 220f, 1f, Color.White), StarPt(360f, 260f, 1.5f, Color.White), StarPt(40f, 330f, 1f, Color(0xFFCFD8FF)), StarPt(270f, 350f, 1f, Color.White))),
+    StarLayer(290f, 62f, 0.44f, false, listOf(StarPt(60f, 120f, 1f, Color.White), StarPt(180f, 260f, 1f, Color(0xFFE8ECFF)), StarPt(250f, 60f, 1.8f, Color(0xF0FFFFFF)), StarPt(120f, 40f, 1f, Color.White))),
+    StarLayer(340f, 86f, 0.72f, true, listOf(StarPt(52f, 64f, 1.6f, Color.White), StarPt(196f, 44f, 1.2f, Color(0xFFD8E4FF)), StarPt(118f, 178f, 1.38f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 1.52f, Color(0xFFE6EEFF)), StarPt(236f, 278f, 1.28f, Color.White))),
 )
 
 private class TwinkleSlot(var seedIdx: Int = 0, var startSec: Float = 0f, var durSec: Float = 5f)
@@ -148,6 +148,7 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
     var isResumed by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
+    var syncedPolicyEpoch by remember { mutableIntStateOf(sessionPolicy.epoch) }
 
     LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context) }
 
@@ -157,7 +158,7 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
             when (event) {
                 Lifecycle.Event.ON_RESUME -> isResumed = true
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
-                    if (isResumed) LunariumHaptics.cancelActive(context)
+                    LunariumHaptics.cancelActive(context)
                     isResumed = false; sessionPolicy.markBackgrounded()
                 }
                 Lifecycle.Event.ON_DESTROY -> { isResumed = false; sessionPolicy.markBackgrounded() }
@@ -168,7 +169,9 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
         onDispose { isResumed = false; LunariumHaptics.cancelActive(context); lifecycleOwner.lifecycle.removeObserver(obs) }
     }
     LaunchedEffect(isResumed) {
-        if (sessionPolicy.onLifecycleOrFocusChanged(isResumed, isWindowFocused = true)) {
+        sessionPolicy.onLifecycleOrFocusChanged(isResumed, isWindowFocused = true)
+        if (sessionPolicy.epoch != syncedPolicyEpoch) {
+            syncedPolicyEpoch = sessionPolicy.epoch
             SkySessionClock.sessionSec = 0f; engine.resetMoratorium(timeSec); hapticGate.resetForNewSession()
         }
     }
@@ -179,18 +182,22 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
         var lastNs = 0L; var activeSputnikPassId = -1
-        val canPulse = { currentResumed && !currentSuppress && !reducedMotion && LunariumHaptics.isSkyAmbientAllowed }
+        val canPulse = { currentResumed && !currentSuppress && !reducedMotion }
         while (true) {
             withFrameNanos { ns ->
                 val dt = if (lastNs == 0L) 0.016f else min(0.05f, (ns - lastNs) / 1_000_000_000f)
                 lastNs = ns; timeSec += dt; SkySessionClock.frameTimeSec = timeSec
                 val activeSec = sessionPolicy.step(dt, currentResumed, isWindowFocused = true)
+                if (sessionPolicy.epoch != syncedPolicyEpoch) {
+                    syncedPolicyEpoch = sessionPolicy.epoch
+                    engine.resetMoratorium(timeSec); hapticGate.resetForNewSession()
+                }
                 SkySessionClock.sessionSec = activeSec; engine.step(dt, timeSec, activeSec)
                 val pass = sputnikPassAt(activeSec); val satProg = pass?.progress ?: 0f
                 val satFade = if (pass != null) sputnikPassFade(satProg) else 0f
                 val sputnikVisible = pass != null && satFade > 0.15f
                 activeSputnikPassId = pass?.takeIf { sputnikVisible }?.passId ?: -1
-                val ambientMuted = currentSuppress || !LunariumHaptics.isSkyAmbientAllowed
+                val ambientMuted = currentSuppress
                 for (m in engine.meteors) if (!m.hapticChecked && m.elapsedSec >= m.crossSec * 0.24f) {
                     m.hapticChecked = true
                     if (hapticGate.tryTriggerBrightMeteor(m.glow, SystemClock.elapsedRealtime(), currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted, sputnikVisible)) {

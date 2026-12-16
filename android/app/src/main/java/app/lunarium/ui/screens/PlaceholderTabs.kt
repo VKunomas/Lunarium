@@ -11,13 +11,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +64,11 @@ private val ARCANA_GLINTS = listOf(
 )
 
 @Composable
-fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modifier) {
+fun MoonWorldPlaceholderTab(
+    strings: LunariumStrings,
+    modifier: Modifier = Modifier,
+    onSecretsOverlayChange: (Boolean) -> Unit = {},
+) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val facts = remember(context, strings.lang) {
@@ -75,37 +79,32 @@ fun MoonWorldPlaceholderTab(strings: LunariumStrings, modifier: Modifier = Modif
     }
     var secretsExpanded by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val viewportHeight = maxHeight
+    LaunchedEffect(secretsExpanded) { onSecretsOverlayChange(secretsExpanded) }
+    DisposableEffect(Unit) { onDispose { onSecretsOverlayChange(false) } }
+
+    Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .heightIn(min = viewportHeight)
-                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                MoonWorldFlipCard(
-                    strings = strings,
-                    facts = facts,
+            MoonWorldFlipCard(
+                strings = strings,
+                facts = facts,
+                reducedMotion = reducedMotion,
+            )
+            if (tarotCard != null) {
+                TarotArcanaCard(
+                    title = tarotCard.first,
+                    body = tarotCard.second,
                     reducedMotion = reducedMotion,
                 )
-                if (tarotCard != null) {
-                    TarotArcanaCard(
-                        title = tarotCard.first,
-                        body = tarotCard.second,
-                        reducedMotion = reducedMotion,
-                    )
-                }
             }
             LunariumSecretsTriggerCard(
                 strings = strings,
                 onOpen = { secretsExpanded = true },
-                modifier = Modifier.padding(top = 10.dp),
             )
         }
         LunariumSecretsUpwardOverlay(
@@ -141,10 +140,10 @@ private fun TarotArcanaCard(title: String, body: String, reducedMotion: Boolean)
             if (!reducedMotion) {
                 ArcanaShimmerCanvas(phase = shimmerPhase, modifier = Modifier.matchParentSize())
             }
-            Column(modifier = Modifier.padding(18.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp)) {
                 Text(title, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(6.dp))
-                Text(body, color = LunariumColors.Text, fontSize = 14.sp, lineHeight = 20.5.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(body, color = LunariumColors.AccentSilver, fontSize = 14.sp, lineHeight = 19.sp)
             }
         }
     }
@@ -162,7 +161,7 @@ private fun ArcanaShimmerCanvas(phase: Float, modifier: Modifier = Modifier) {
             val center = Offset(w * g.xFrac, h * g.yFrac)
             val arm = g.radiusDp * density * (0.65f + 0.40f * wave)
             val waist = arm * 0.20f
-            val col = if (g.isGold) LunariumColors.AccentGold else Color(0xFFF4F6FB)
+            val col = if (g.isGold) LunariumColors.AccentGold else LunariumColors.AccentSilver
             drawCircle(Brush.radialGradient(listOf(col.copy(alpha = alpha * 0.30f), Color.Transparent), center, arm * 2.1f), arm * 2.1f, center)
             starPath.reset()
             starPath.moveTo(center.x, center.y - arm)

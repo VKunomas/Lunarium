@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -34,6 +33,7 @@ import app.lunarium.ui.components.CalendarDaySkyMarker
 import app.lunarium.ui.components.CalendarEventLegend
 import app.lunarium.ui.components.CalendarHeroAstronomySummary
 import app.lunarium.ui.components.CalendarNextPhasesMiniRow
+import app.lunarium.ui.components.LunariumGoldIconCircleButton
 import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.components.QuarterDot
 import app.lunarium.ui.components.buildMonthSkyMarkers
@@ -91,7 +91,6 @@ fun CalendarScreen(
     }
 
     fun shiftMonth(delta: Int) {
-        LunariumHaptics.tickSoftTap(view)
         val c = Calendar.getInstance().apply { clear(); set(viewYear, viewMonth - 1, 1); add(Calendar.MONTH, delta) }
         viewYear = c.get(Calendar.YEAR)
         viewMonth = c.get(Calendar.MONTH) + 1
@@ -104,15 +103,14 @@ fun CalendarScreen(
         val viewportHeight = maxHeight
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], strings, onPreviewOnMoon)
-            Spacer(Modifier.height(10.dp))
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    NavCircleBtn(LunariumIcons.ChevronLeft, strings.prevMonthCd) { shiftMonth(-1) }
+                    LunariumGoldIconCircleButton(LunariumIcons.ChevronLeft, strings.prevMonthCd, { shiftMonth(-1) })
                     Text(formatMonthYear(viewYear, viewMonth, strings.lang), color = LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    NavCircleBtn(LunariumIcons.ChevronRight, strings.nextMonthCd) { shiftMonth(1) }
+                    LunariumGoldIconCircleButton(LunariumIcons.ChevronRight, strings.nextMonthCd, { shiftMonth(1) })
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -165,7 +163,7 @@ private fun CalendarDayHero(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
                     MoonDiskCanvas(
-                        phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 94.dp,
+                        phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 104.dp,
                         accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
                     )
                 }
@@ -174,14 +172,6 @@ private fun CalendarDayHero(
             CalendarNextPhasesMiniRow(cell.moonInfo.nextNewMillis, cell.moonInfo.nextFullMillis, strings)
         }
     }
-}
-
-@Composable
-private fun NavCircleBtn(icon: ImageVector, cd: String, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(Color(0x0AFFFFFF)).border(1.dp, LunariumColors.Border, RoundedCornerShape(10.dp)),
-    ) { Icon(icon, contentDescription = cd, tint = LunariumColors.Text, modifier = Modifier.size(16.dp)) }
 }
 
 @Composable

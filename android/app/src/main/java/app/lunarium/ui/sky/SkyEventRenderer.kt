@@ -125,7 +125,7 @@ class AmbientHapticGate(
         if (!isGlow || sputnikActive) return false
         if (!canFireAmbientHaptic(isResumed, reducedMotion, hapticsEnabled, suppressAmbientHaptics, isWindowFocused)) return false
         val prev = lastMeteorElapsedMs
-        if (prev != null && nowMs - prev < meteorCooldownMs) return false
+        if (prev != null && nowMs >= prev && nowMs - prev < meteorCooldownMs) return false
         lastMeteorElapsedMs = nowMs
         return true
     }
@@ -232,7 +232,7 @@ internal fun sputnikPassAt(sessionSec: Float): SputnikPass? {
     if (idx % 2 != 0) return null
     val inSlot = rel - idx * RARE_EVENT_SLOT_SEC
     val rng = Random(idx * 7919L + 104729L)
-    val dur = 13.5f + rng.nextFloat() * 1.8f
+    val dur = if (idx == 0) 8.2f + rng.nextFloat() * 0.9f else 13.5f + rng.nextFloat() * 1.8f
     if (inSlot >= dur) return null
     return SputnikPass(
         passId = idx + 1, elapsed = inSlot, dur = dur,

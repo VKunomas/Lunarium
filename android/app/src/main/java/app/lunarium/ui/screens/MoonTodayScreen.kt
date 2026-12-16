@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
@@ -44,10 +45,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.sin
+import kotlin.random.Random
 
 @Composable
 fun MoonTodayScreen(
@@ -129,18 +134,18 @@ fun MoonTodayScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isLandscape = maxWidth > maxHeight && maxHeight < 520.dp
-        val diskSize = if (isLandscape) min(192.dp, maxHeight * 0.58f).coerceAtLeast(136.dp) else minOf(maxWidth * 0.62f, maxHeight * 0.44f).coerceIn(156.dp, 240.dp)
+        val diskSize = if (isLandscape) min(215.dp, maxHeight * 0.64f).coerceAtLeast(150.dp) else minOf(maxWidth * 0.68f, maxHeight * 0.485f).coerceIn(170.dp, 268.dp)
         Box(Modifier.fillMaxSize()) {
             if (isLandscape) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CosmosStage(info, subsolarLatDeg, diskSize, isDragging, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1.1f).fillMaxHeight())
+                    CosmosStage(info, subsolarLatDeg, diskSize, isDragging, reducedMotion, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1.1f).fillMaxHeight())
                     Column(Modifier.weight(0.9f).fillMaxHeight(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                         TimeScrubDial(nowMillis, shownMillis, info, offsetDays, isDragging, isReturning, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange)
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    CosmosStage(info, subsolarLatDeg, diskSize, isDragging, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1f).fillMaxWidth())
+                    CosmosStage(info, subsolarLatDeg, diskSize, isDragging, reducedMotion, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, Modifier.weight(1f).fillMaxWidth())
                     Spacer(Modifier.height(4.dp))
                     TimeScrubDial(nowMillis, shownMillis, info, offsetDays, isDragging, isReturning, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange)
                     Spacer(Modifier.height(10.dp))
@@ -154,7 +159,7 @@ fun MoonTodayScreen(
 @Composable
 private fun CosmosStage(
     info: MoonInfo, subsolarLatDeg: Double, diskSize: Dp,
-    isDragging: Boolean, strings: LunariumStrings,
+    isDragging: Boolean, reducedMotion: Boolean, strings: LunariumStrings,
     onDragStart: () -> Unit, onDragDeltaDays: (Double) -> Unit, onDragEnd: () -> Unit,
     onScrubActiveChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
 ) {
@@ -169,6 +174,61 @@ private fun CosmosStage(
             isDragging = isDragging, interactive = false, subsolarLatDeg = subsolarLatDeg,
             modifier = Modifier.horizontalScrub(moonPxPerDay, { activeDrag }, { activeDrag = it }, onScrubActiveChange, onDragStart, onDragDeltaDays, onDragEnd),
         )
+        ForegroundMoonMeteorOverlay(reducedMotion = reducedMotion, modifier = Modifier.matchParentSize())
+    }
+}
+
+@Composable
+private fun ForegroundMoonMeteorOverlay(reducedMotion: Boolean, modifier: Modifier = Modifier) {
+    if (reducedMotion) return
+    var progress by remember { mutableFloatStateOf(-1f) }
+    var seed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(45_000L + Random.nextLong(40_001L))
+            seed = Random.nextInt(10_000)
+            val startNs = withFrameNanos { it }
+            val durNs = 620_000_000L
+            while (true) {
+                val p = ((withFrameNanos { it } - startNs).toFloat() / durNs).coerceIn(0f, 1f)
+                progress = p
+                if (p >= 1f) break
+            }
+            progress = -1f
+        }
+    }
+    if (progress !in 0f..1f) return
+    Canvas(modifier = modifier) {
+        val rng = Random(seed * 4999L + 71L)
+        val fromLeft = rng.nextBoolean()
+        val angRad = (28f + rng.nextFloat() * 24f) * (PI.toFloat() / 180f)
+        val dx = (if (fromLeft) 1f else -1f) * cos(angRad)
+        val dy = sin(angRad)
+        val span = minOf(size.width, size.height) * 0.92f
+        val tailLen = minOf(size.width, size.height) * 0.18f
+        val cx = size.width * (0.5f + (rng.nextFloat() - 0.5f) * 0.22f)
+        val cy = size.height * (0.48f + (rng.nextFloat() - 0.5f) * 0.24f)
+        val headD = (progress - 0.5f) * span
+        val tailD = headD - tailLen
+        val hx = cx + dx * headD; val hy = cy + dy * headD
+        val tx = cx + dx * tailD; val ty = cy + dy * tailD
+        val fade = sin(PI.toFloat() * progress).coerceIn(0f, 1f) * 0.86f
+        val strokePx = 1.25.dp.toPx()
+        drawLine(
+            brush = Brush.linearGradient(
+                0f to Color.Transparent,
+                0.62f to Color(0xFFDCE6FF).copy(alpha = 0.42f * fade),
+                1f to Color.White.copy(alpha = fade),
+                start = Offset(tx, ty),
+                end = Offset(hx, hy),
+            ),
+            start = Offset(tx, ty),
+            end = Offset(hx, hy),
+            strokeWidth = strokePx,
+            cap = StrokeCap.Round,
+        )
+        val glowR = strokePx * 2.8f
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.9f * fade), Color.Transparent), Offset(hx, hy), glowR), glowR, Offset(hx, hy))
     }
 }
 
@@ -193,8 +253,8 @@ private fun TimeScrubDial(
         DockedDateHeader(shownMillis, info, offsetDays, isActive, headerAlpha, strings)
         Spacer(Modifier.height(5.dp))
         Box(
-            modifier = Modifier.fillMaxWidth(0.86f).height(46.dp).clip(shape).background(Color(0x16FFFFFF))
-                .border(0.8.dp, LunariumColors.Border, shape)
+            modifier = Modifier.fillMaxWidth(0.86f).height(46.dp).clip(shape).background(LunariumColors.SurfaceGlass)
+                .border(0.85.dp, LunariumColors.Border, shape)
                 .onSizeChanged { dialWidthPx = it.width.toFloat() }
                 .horizontalScrub(dialPxPerDay, { activeDrag }, { activeDrag = it }, onScrubActiveChange, onDragStart, onDragDeltaDays, onDragEnd),
             contentAlignment = Alignment.Center,

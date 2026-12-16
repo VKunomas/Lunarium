@@ -1,16 +1,10 @@
 package app.lunarium.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -35,7 +29,7 @@ data class LunariumOrbitPoint(
 )
 
 object LunariumOrreryMath {
-    const val VISUAL_ECCENTRICITY = 0.22
+    const val VISUAL_ECCENTRICITY = 0.18
     const val TILT_DEG = 24.0
     const val ROLL_DEG = -6.0
     private const val DEG_TO_RAD = PI / 180.0
@@ -48,6 +42,18 @@ object LunariumOrreryMath {
         if (delta > 0.5) delta -= 1.0
         if (delta < -0.5) delta += 1.0
         return positiveMod(aMod + delta * t.coerceIn(0.0, 1.0), 1.0)
+    }
+
+    /** Kepler's 2nd-law true-anomaly shaping (θ_true = M + 2e·sin M) relative to Perigee. */
+    fun keplerTruePhase(
+        meanPhase: Double,
+        perigeePhase: Double,
+        eccentricity: Double = VISUAL_ECCENTRICITY,
+    ): Double {
+        val e = eccentricity.coerceIn(0.0, 0.30)
+        val m = 2.0 * PI * positiveMod(meanPhase - perigeePhase, 1.0)
+        val trueAnomaly = m + 2.0 * e * sin(m)
+        return positiveMod(perigeePhase + trueAnomaly / (2.0 * PI), 1.0)
     }
 
     fun orbitPoint(
@@ -70,23 +76,28 @@ object LunariumOrreryMath {
 
 private data class OrreryStar(val xFrac: Float, val yFrac: Float, val rDp: Float, val alpha: Float, val speed: Float, val phase: Float, val warm: Boolean)
 
-private fun buildOrreryStars(count: Int = 60): List<OrreryStar> {
+private fun smoothStep(edge0: Float, edge1: Float, x: Float): Float {
+    val t = ((x - edge0) / (edge1 - edge0)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+private fun buildOrreryStars(count: Int = 70): List<OrreryStar> {
     var seed = 0x4C554E41L
     fun nextFloat(): Float {
         seed = seed * 6364136223846793005L + 1442695040888963407L
         return ((seed ushr 40).toInt() and 0xFFFFFF) / 16777215f
     }
     return List(count) { idx ->
-        OrreryStar(0.03f + nextFloat() * 0.94f, 0.06f + nextFloat() * 0.88f, 0.65f + nextFloat() * 0.95f, 0.18f + nextFloat() * 0.48f, 1.2f + nextFloat() * 2.2f, nextFloat() * 6.28318f, idx % 5 == 0)
+        OrreryStar(0.02f + nextFloat() * 0.96f, 0.06f + nextFloat() * 0.88f, 0.65f + nextFloat() * 0.95f, 0.20f + nextFloat() * 0.50f, 1.2f + nextFloat() * 2.2f, nextFloat() * 6.28318f, idx % 5 == 0)
     }
 }
 
 @Composable
 fun LunariumOrreryCard(
     phase: Double, perigeePhase: Double, scaleFactor: Float, reducedMotion: Boolean,
-    isRu: Boolean, activeLandmarkLabel: String?, landmarkAlpha: Float, modifier: Modifier = Modifier,
+    isRu: Boolean, modifier: Modifier = Modifier,
 ) {
-    val stars = remember { buildOrreryStars(60) }
+    val stars = remember { buildOrreryStars(70) }
     val textMeasurer = rememberTextMeasurer()
     var animSec by remember { mutableFloatStateOf(0f) }
 
@@ -101,36 +112,23 @@ fun LunariumOrreryCard(
         }
     }
 
-    val shape = RoundedCornerShape(18.dp)
-    val earthShiftX = 10.dp
     val earthSpinDeg = if (reducedMotion) 36.0 else 36.0 + animSec * 14.0
     val apogeePhase = LunariumOrreryMath.positiveMod(perigeePhase + 0.5, 1.0)
     val perigeeLabel = if (isRu) "Перигей" else "Perigee"
     val apogeeLabel = if (isRu) "Апогей" else "Apogee"
 
-    Box(
-        modifier = modifier.clip(shape)
-            .background(Brush.horizontalGradient(0.0f to Color(0xFF100E15), 0.28f to Color(0xFF080C17), 1.0f to Color(0xFF060912)))
-            .border(1.dp, LunariumColors.Border, shape),
-    ) {
+    BoxWithConstraints(modifier = modifier) {
+        val earthShiftX = maxWidth * 0.05f
         Canvas(Modifier.fillMaxSize()) {
             drawStarsAndLeftSun(stars, animSec, reducedMotion)
-            drawOrbitLayer(earthShiftX.toPx(), phase, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = false, textMeasurer)
+            drawOrbitLayer(phase, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = false, textMeasurer)
         }
         NasaEarthOrb(
-            moonPhase = 0.25, spinLonDeg = earthSpinDeg, orbSize = 46.dp, fixedSunLeft = true,
+            moonPhase = 0.25, spinLonDeg = earthSpinDeg, orbSize = 64.dp, fixedSunLeft = true,
             modifier = Modifier.align(Alignment.Center).offset(x = earthShiftX),
         )
         Canvas(Modifier.fillMaxSize()) {
-            drawOrbitLayer(earthShiftX.toPx(), phase, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = true, textMeasurer)
-        }
-        if (activeLandmarkLabel != null && landmarkAlpha > 0.01f) {
-            Text(
-                text = activeLandmarkLabel, color = LunariumColors.AccentGold, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 10.dp)
-                    .graphicsLayer { alpha = landmarkAlpha }.clip(CircleShape).background(Color(0xCC0D111A))
-                    .border(1.dp, LunariumColors.AccentGold.copy(alpha = 0.52f), CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
-            )
+            drawOrbitLayer(phase, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = true, textMeasurer)
         }
     }
 }
@@ -138,36 +136,100 @@ fun LunariumOrreryCard(
 private fun toScreen(focus: Offset, orbitScale: Float, pt: LunariumOrbitPoint): Offset =
     Offset(focus.x + pt.x * orbitScale * pt.perspectiveScale, focus.y + pt.y * orbitScale * pt.perspectiveScale)
 
+private fun phaseDist(a: Double, b: Double): Double {
+    val d = abs(LunariumOrreryMath.positiveMod(a, 1.0) - LunariumOrreryMath.positiveMod(b, 1.0))
+    return min(d, 1.0 - d)
+}
+
+private val APSIS_LABEL_WHITE = Color(0xFFEDF2FA)
+private val CARDINAL_PHASES = doubleArrayOf(0.0, 0.25, 0.50, 0.75)
+
 private fun DrawScope.drawOrbitLayer(
-    earthShiftPx: Float, phase: Double, perigeePhase: Double, apogeePhase: Double, scaleFactor: Float,
+    phase: Double, perigeePhase: Double, apogeePhase: Double, scaleFactor: Float,
     perigeeLabel: String, apogeeLabel: String, frontLayer: Boolean, textMeasurer: TextMeasurer,
 ) {
-    val focus = Offset(size.width * 0.5f + earthShiftPx, size.height * 0.5f)
-    val orbitScale = min(size.width * 0.34f, size.height * 0.63f)
+    val focus = Offset(size.width * 0.55f, size.height * 0.5f)
+    val rightRoom = size.width * 0.45f - 24.dp.toPx()
+    val leftRoom = size.width * 0.55f - 34.dp.toPx()
+    val maxRx = min(rightRoom, leftRoom) / (1f + LunariumOrreryMath.VISUAL_ECCENTRICITY.toFloat())
+    val maxRy = (size.height * 0.5f - 20.dp.toPx()) / 0.56f
+    val orbitScale = min(size.width * 0.42f, size.height * 0.78f).coerceAtMost(min(maxRx, maxRy))
+    val displayPhase = LunariumOrreryMath.keplerTruePhase(phase, perigeePhase)
     drawOrbitHalf(focus, orbitScale, perigeePhase, frontLayer)
-    drawApsisIfLayer(focus, orbitScale, perigeePhase, perigeePhase, perigeeLabel, Color(0xFFE9C272), frontLayer, textMeasurer)
-    drawApsisIfLayer(focus, orbitScale, apogeePhase, perigeePhase, apogeeLabel, LunariumColors.AccentSilver, frontLayer, textMeasurer)
-    val moonPt = LunariumOrreryMath.orbitPoint(phase, perigeePhase)
+    drawPhaseSymbolsIfLayer(focus, orbitScale, displayPhase, perigeePhase, frontLayer)
+    drawApsisIfLayer(focus, orbitScale, perigeePhase, perigeePhase, perigeeLabel, APSIS_LABEL_WHITE, frontLayer, textMeasurer)
+    drawApsisIfLayer(focus, orbitScale, apogeePhase, perigeePhase, apogeeLabel, APSIS_LABEL_WHITE, frontLayer, textMeasurer)
+    val moonPt = LunariumOrreryMath.orbitPoint(displayPhase, perigeePhase)
     if (moonPt.inFront == frontLayer) {
         val moonPos = toScreen(focus, orbitScale, moonPt)
-        drawLine(LunariumColors.AccentSilver.copy(alpha = if (frontLayer) 0.36f else 0.22f), focus, moonPos, 0.85.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 5f)))
+        drawLine(LunariumColors.AccentSilver.copy(alpha = if (frontLayer) 0.36f else 0.22f), focus, moonPos, 1.0.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.5f, 5.5f)))
         drawMiniMoon(focus, moonPos, moonPt.perspectiveScale, scaleFactor)
     }
 }
 
+private fun DrawScope.drawPhaseSymbolsIfLayer(
+    focus: Offset, orbitScale: Float, displayPhase: Double, perigeePhase: Double, frontLayer: Boolean,
+) {
+    val r = 3.6.dp.toPx()
+    val radialGap = 11.5.dp.toPx()
+    val pad = r + 4.dp.toPx()
+    for (cardinal in CARDINAL_PHASES) {
+        val pt = LunariumOrreryMath.orbitPoint(cardinal, perigeePhase)
+        if (pt.inFront != frontLayer) continue
+        val pos = toScreen(focus, orbitScale, pt)
+        val dx = pos.x - focus.x; val dy = pos.y - focus.y
+        val len = hypot(dx, dy).coerceAtLeast(1f)
+        val cx = (pos.x + (dx / len) * radialGap).coerceIn(pad, size.width - pad)
+        val cy = (pos.y + (dy / len) * radialGap).coerceIn(pad, size.height - pad)
+        val center = Offset(cx, cy)
+        val active = smoothStep(0.09f, 0.0f, phaseDist(displayPhase, cardinal).toFloat())
+        val alpha = 0.55f + 0.40f * active
+        when (cardinal) {
+            0.50 -> {
+                if (active > 0.08f) drawCircle(Color(0xFFF6F8FF).copy(alpha = 0.16f * active), r * 1.6f, center)
+                drawCircle(Color(0xFFF6F8FF).copy(alpha = alpha), r, center)
+            }
+            0.0 -> {
+                drawCircle(Color(0xFF0A0E18), r, center)
+                drawCircle(Color(0xFFE4ECF8).copy(alpha = alpha), r, center, style = Stroke(0.9.dp.toPx()))
+            }
+            else -> {
+                drawCircle(Color(0xFF0A0E18).copy(alpha = 0.85f + 0.15f * active), r, center)
+                drawArc(
+                    color = Color(0xFFF2F5FC).copy(alpha = alpha),
+                    startAngle = 90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(cx - r, cy - r),
+                    size = Size(r * 2f, r * 2f),
+                )
+                drawCircle(Color(0xFFDCE4F2).copy(alpha = alpha * 0.78f), r, center, style = Stroke(0.85.dp.toPx()))
+            }
+        }
+    }
+}
+
 private fun DrawScope.drawStarsAndLeftSun(stars: List<OrreryStar>, animSec: Float, reducedMotion: Boolean) {
-    val sunCenter = Offset(10.dp.toPx(), size.height * 0.5f)
-    val glowR = max(size.height * 0.92f, size.width * 0.32f)
+    val nebulaCenter = Offset(size.width * 0.52f, size.height * 0.52f)
+    val nebulaR = max(size.width * 0.56f, size.height * 0.85f)
+    drawCircle(
+        brush = Brush.radialGradient(0.0f to Color(0x550B1224), 0.62f to Color(0x28080D1A), 1.0f to Color.Transparent, center = nebulaCenter, radius = nebulaR),
+        radius = nebulaR, center = nebulaCenter,
+    )
+    val sunCenter = Offset(15.dp.toPx(), size.height * 0.5f)
+    val glowR = max(size.height * 0.92f, size.width * 0.38f)
     drawCircle(
         brush = Brush.radialGradient(0.0f to Color(0x46FFC86B), 0.28f to Color(0x20FFA63D), 0.65f to Color(0x0AFF8C24), 1.0f to Color.Transparent, center = sunCenter, radius = glowR),
         radius = glowR, center = sunCenter,
     )
     for (s in stars) {
+        val vFade = smoothStep(0.0f, 0.16f, s.yFrac) * smoothStep(1.0f, 0.80f, s.yFrac)
+        val hFade = smoothStep(0.0f, 0.08f, s.xFrac) * smoothStep(1.0f, 0.92f, s.xFrac)
         val twinkle = if (reducedMotion) 1f else 0.58f + 0.42f * sin(animSec * s.speed + s.phase)
         val c = if (s.warm) Color(0xFFFFE7C2) else Color(0xFFD8E4FF)
-        drawCircle(c.copy(alpha = (s.alpha * twinkle).coerceIn(0.05f, 0.78f)), s.rDp.dp.toPx(), Offset(s.xFrac * size.width, s.yFrac * size.height))
+        drawCircle(c.copy(alpha = (s.alpha * twinkle * vFade * hFade).coerceIn(0.0f, 0.80f)), s.rDp.dp.toPx(), Offset(s.xFrac * size.width, s.yFrac * size.height))
     }
-    val sunR = 3.6.dp.toPx()
+    val sunR = 4.7.dp.toPx()
     drawCircle(Color(0x44FFD685), sunR * 2.5f, sunCenter)
     drawCircle(Color(0xFFFFE6A3), sunR, sunCenter)
     for (k in 0 until 8) {
@@ -176,7 +238,7 @@ private fun DrawScope.drawStarsAndLeftSun(stars: List<OrreryStar>, animSec: Floa
             Color(0xAAFFD98E),
             Offset(sunCenter.x + (cos(a) * sunR * 1.25f).toFloat(), sunCenter.y + (sin(a) * sunR * 1.25f).toFloat()),
             Offset(sunCenter.x + (cos(a) * sunR * 2.05f).toFloat(), sunCenter.y + (sin(a) * sunR * 2.05f).toFloat()),
-            0.9.dp.toPx(), StrokeCap.Round,
+            1.15.dp.toPx(), StrokeCap.Round,
         )
     }
 }
@@ -185,7 +247,7 @@ private fun DrawScope.drawOrbitHalf(focus: Offset, orbitScale: Float, perigeePha
     val segs = 96
     var prevPt = LunariumOrreryMath.orbitPoint(0.0, perigeePhase)
     var prevPos = toScreen(focus, orbitScale, prevPt)
-    val strokeW = (if (frontHalf) 1.55f else 1.05f).dp.toPx()
+    val strokeW = (if (frontHalf) 1.75f else 1.20f).dp.toPx()
     val strokeColor = if (frontHalf) Color(0xB8E6D7B8) else LunariumColors.AccentSilver.copy(alpha = 0.24f)
     for (i in 1..segs) {
         val pt = LunariumOrreryMath.orbitPoint(i.toDouble() / segs.toDouble(), perigeePhase)
@@ -202,18 +264,21 @@ private fun DrawScope.drawApsisIfLayer(
     val pt = LunariumOrreryMath.orbitPoint(targetPhase, perigeePhase)
     if (pt.inFront != frontLayer) return
     val pos = toScreen(focus, orbitScale, pt)
-    drawCircle(tint.copy(alpha = if (frontLayer) 0.85f else 0.45f), 2.3.dp.toPx(), pos)
-    val layout = textMeasurer.measure(label, TextStyle(fontSize = 8.5.sp, fontWeight = FontWeight.Medium))
+    drawCircle(tint.copy(alpha = if (frontLayer) 0.72f else 0.45f), 2.7.dp.toPx(), pos)
+    val layout = textMeasurer.measure(label, TextStyle(fontSize = 9.sp, fontWeight = FontWeight.Medium))
     val dx = pos.x - focus.x; val dy = pos.y - focus.y
     val len = hypot(dx, dy).coerceAtLeast(1f)
-    val pad = 6.dp.toPx()
-    val tx = (pos.x + (dx / len) * 8.dp.toPx() - layout.size.width * 0.5f).coerceIn(24.dp.toPx(), size.width - layout.size.width - pad)
-    val ty = (pos.y + (dy / len) * 7.dp.toPx() - layout.size.height * 0.5f).coerceIn(pad, size.height - layout.size.height - pad)
-    drawText(layout, color = tint.copy(alpha = if (frontLayer) 0.78f else 0.50f), topLeft = Offset(tx, ty))
+    val ux = dx / len; val uy = dy / len
+    val minCardDist = CARDINAL_PHASES.minOf { phaseDist(targetPhase, it) }
+    val tangBoost = if (minCardDist < 0.08) ((0.08 - minCardDist) / 0.08).toFloat() * 20.dp.toPx() else 0f
+    val pad = 8.dp.toPx()
+    val tx = (pos.x + ux * 10.dp.toPx() - uy * tangBoost - layout.size.width * 0.5f).coerceIn(30.dp.toPx(), size.width - layout.size.width - pad)
+    val ty = (pos.y + uy * 9.dp.toPx() + ux * tangBoost - layout.size.height * 0.5f).coerceIn(pad, size.height - layout.size.height - pad)
+    drawText(layout, color = tint.copy(alpha = if (frontLayer) 0.72f else 0.50f), topLeft = Offset(tx, ty))
 }
 
 private fun DrawScope.drawMiniMoon(focus: Offset, pos: Offset, perspectiveScale: Float, scaleFactor: Float) {
-    val r = (6.2.dp.toPx() * perspectiveScale * (1f + (scaleFactor - 1f) * 0.65f)).coerceIn(4.6.dp.toPx(), 8.2.dp.toPx())
+    val r = (8.0.dp.toPx() * perspectiveScale * (1f + (scaleFactor - 1f) * 0.65f)).coerceIn(6.0.dp.toPx(), 10.7.dp.toPx())
     drawCircle(Color(0x28E8DEC2), r * 1.45f, pos)
     val circlePath = Path().apply { addOval(Rect(pos.x - r, pos.y - r, pos.x + r, pos.y + r)) }
     clipPath(circlePath) {
@@ -228,7 +293,7 @@ private fun DrawScope.drawMiniMoon(focus: Offset, pos: Offset, perspectiveScale:
         )
         drawCircle(Brush.radialGradient(0.70f to Color.Transparent, 1.0f to Color(0x7004060D), center = pos, radius = r), r, pos)
     }
-    drawCircle(Color(0x55E2D9C4), r, pos, style = Stroke(0.6.dp.toPx()))
+    drawCircle(Color(0x55E2D9C4), r, pos, style = Stroke(0.7.dp.toPx()))
     val dx = focus.x - pos.x; val dy = focus.y - pos.y
     val dist = hypot(dx, dy).coerceAtLeast(1f)
     val ux = dx / dist; val uy = dy / dist
@@ -236,6 +301,6 @@ private fun DrawScope.drawMiniMoon(focus: Offset, pos: Offset, perspectiveScale:
         LunariumColors.AccentGold.copy(alpha = 0.85f),
         Offset(pos.x + ux * (r * 0.72f), pos.y + uy * (r * 0.72f)),
         Offset(pos.x + ux * (r * 1.18f), pos.y + uy * (r * 1.18f)),
-        1.2.dp.toPx(), StrokeCap.Round,
+        1.4.dp.toPx(), StrokeCap.Round,
     )
 }

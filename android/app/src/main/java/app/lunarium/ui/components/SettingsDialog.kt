@@ -34,13 +34,12 @@ import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.UpdateUiState
 import app.lunarium.ui.haptics.LunariumHaptics
-import app.lunarium.ui.haptics.SuppressSkyAmbientHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import app.lunarium.update.UpdateActions
 import app.lunarium.update.UpdateDownloadState
 
-private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, HAPTICS, UPDATES }
+private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, HAPTICS, UPDATES, ABOUT }
 
 @Composable
 fun SettingsDialog(
@@ -61,7 +60,6 @@ fun SettingsDialog(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    SuppressSkyAmbientHaptics()
     val view = LocalView.current
     val isRu = lang == AppLanguage.RU
     val astroCopy = remember(lang) { astroCopyFor(lang) }
@@ -133,6 +131,7 @@ fun SettingsDialog(
     } else notifCopy.remindersOff
     val hapticsSummary = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
     val updatesSummary = "v${updateState.version}" + if (updateState.available) " · ${strings.updateAvailable}" else ""
+    val aboutSummary = "${strings.brand} · v${updateState.version}"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -278,8 +277,14 @@ fun SettingsDialog(
                     UpdateSection(strings = strings, updateCopy = updateCopy, updateState = updateState, downloadState = downloadState, actions = updateActions)
                 }
 
-                    Text(strings.offlineNote, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
-                    Text(strings.credit, color = LunariumColors.Muted, fontSize = 11.sp)
+                    SettingsAccordionCard(
+                        title = if (isRu) "О приложении" else "About",
+                        summary = aboutSummary,
+                        expanded = expandedSection == SettingsSectionId.ABOUT,
+                        onToggle = { toggleSection(SettingsSectionId.ABOUT) },
+                    ) {
+                        AboutAppSection(strings = strings, version = updateState.version, isRu = isRu)
+                    }
                 }
             }
         }

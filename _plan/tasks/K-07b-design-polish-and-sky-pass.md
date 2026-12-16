@@ -1,11 +1,55 @@
 # K-07b — Unified Gold UI Polish, Frameless 3D Lunarium, Comets/Parallax, Sky Planets & Telescope Sky
 
 ## Live Handoff Block
-- **Status:** `■` queued (ready to execute in fresh chat on `!`)
-- **Stop Point:** Wave 1–3 committed cleanly (`93/93` JVM tests passing, release APK `2.77 MiB <= 8 MB`, all 30 modified/new `.kt` files `<= 346` lines).
-- **Previous Baseline:** Clean Earth-view main screen, panoramic 3D Lunarium in Moon Dance, slow misty comets, interactive Sputnik tap + golden rim reward, uniform `14.dp` bottom baseline, always-Moon start, `USAGE_TOUCH` haptics, uniform `✕` close & tap-outside dismiss, and all Tamagotchi / My Moon ideas persisted in `_plan/IDEAS.md`.
-- **Next Concrete Step:** Read ONLY this card (`K-07b`), split the 9 approved polish items below into `2–3` strictly disjoint parallel `executor` waves in `workspace: "share"`, verify full offline `:app:testDebugUnitTest` + `:app:assembleRelease` + `scripts/verify_apk.py`, and deliver direct clickable `Lunarium.apk` path on its own line.
-- **Files Likely in Flight:** `LunariumChrome.kt`, `LunariumApp.kt`, `LunariumHaptics.kt`, `MoonTodayScreen.kt`, `CometPassRenderer.kt`, `StarDustField.kt`, `StarSkyCanvas.kt`, `MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`, `MoonWorldFlipCard.kt`, `PlaceholderTabs.kt`, `SkyDomeCanvas.kt`, `SkyDomeMath.kt`, `MoonAstronomySheet.kt`, `MoonBinocularsOverlay.kt`, `SettingsDialog.kt`, `CityPickerDialog.kt`, `CalendarMoonOverlay.kt`, `FullMoonShowcaseDialog.kt`, `LunariumSecretsCard.kt`.
+- **Status:** `▷` Pass 1–5 landed & verified (`99/99` tests, `2.79 MiB` APK `APK_OK`, all `.kt` `<= 390` lines) -> **4 final micro-polish items (Pass 6 below) recorded for next fresh chat; owner about to commit current baseline**
+- **Stop Point:** Pass 5 verified (`receipt-p5-verify.md`, fresh `Lunarium.apk` `2.79 MiB` `APK_OK`, `99/99` tests). Owner approved Sky scale (`~1/10` bottom horizon), Telescope transparency & collapsible craters, and wider comets; gave 4 final immersive refinements recorded in **Pass 6** below.
+- **Previous Baseline:** Wave 1–3 committed cleanly (`4b08948` plan commit + `a779ffd` code baseline; `93/93` -> `97/97` -> `98/98` -> `99/99` tests, `2.79 MiB <= 8 MB`, all `.kt` files `<= 390` lines).
+- **Next Concrete Step:** In a **fresh chat** (after owner's commit or on `!`), execute the 4 Pass 6 micro-polish items below (`SkyDomeCanvas.kt`, `SkyDomeHorizonSilhouette.kt`, `MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`), verify `:app:testDebugUnitTest --offline` + `:app:assembleRelease --offline` + `scripts/verify_apk.py`, mark `K-07b` `✓` in `_plan/PLAN.md` on `! коммит`, and start `K-10` («Моя Луна», incl. empty-state preview badges & Telescope high-res NASA LRO relief map).
+
+---
+
+## Pass 6 — Final Immersive Micro-Polish (Recorded 2026-12-16)
+1. **Sky Atlas — Fixed Ecliptic Label (`SkyDomeCanvas.kt`):** Anchor the `"Эклиптика"` / `"Ecliptic"` label to **one fixed celestial point** on the ecliptic arc so it rotates naturally with the sky instead of crawling along the line as the user pans.
+2. **Sky Atlas — Bold Recognizable Spruce/Pine Forest Horizon (`SkyDomeHorizonSilhouette.kt`):** Replace the tiny jagged horizon bumps with **distinct, noticeably taller and clearly recognizable layered pine/spruce silhouettes** (a closer forest feel — bolder varied heights + crisp tiered conifer profiles + gentle rolling hills) so the horizon reads unmistakably as an atmospheric night forest.
+3. **Moon Dance — Ephemeral Lit Phase Icons (`LunariumOrreryCanvas.kt`):** Hide the 4 cardinal phase symbols when inactive; **smoothly fade in and illuminate a slightly larger symbol ONLY as the orbiting Moon passes through** Full Moon, New Moon, or a Quarter.
+4. **Moon Dance — Wider Calm Libration Bar Without Decimals (`MoonDanceDialog.kt`):** Stretch the bottom libration + slider strip wider horizontally so labels & values never crowd/overlap, and **drop decimal tenths** (display calm integer degrees & percentages — zero frantic flickering numbers for serene immersion).
+- **Files Modified in Pass 3 (20 `.kt` files, all `<= 381` lines):**
+  - Track A: `LunariumApp.kt`, `LunariumChrome.kt`, `CometPassRenderer.kt`, `MoonWorldFlipCard.kt`, `PlaceholderTabs.kt`, `LunariumHaptics.kt`, `StarSkyCanvas.kt`, `SkyEventRenderer.kt`, `SettingsDialog.kt`, `CityPickerDialog.kt`, `SputnikAndHapticsPolicyTest.kt`
+  - Track B: `MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`
+  - Track C: `SkyDomeMath.kt`, `SkyDomeCanvas.kt`, `SkyDomeOverlayRenderer.kt`, `MoonAstronomySheet.kt`, `MoonBinocularsOverlay.kt`, `MoonMapViewport.kt`, `SkyDomeMathTest.kt`
+
+---
+
+## Pass 3 — Final On-Device Micro-Polish (Owner Feedback 2026-12-16)
+
+1. **Welcome Double-Vibration Timing (`LunariumApp.kt`):**
+   - Double pulse now works reliably! Delay it by **`+500ms`** (`~0.5s` later) so it fires right once the Moon is clearly visible on screen and feels like a greeting directly from the Moon.
+2. **Richer, Mistier Comet Tails (`CometPassRenderer.kt`):**
+   - Nucleus looks good; make the tail **more expansive, wider, and genuinely misty/foggy** — less "glassy", less bright/thin/liquid, with richer soft multi-layered nebulous dust fullness.
+3. **Bottom 4-Tab Bar Translucency (`LunariumChrome.kt`):**
+   - Slightly **reduce blue saturation and increase transparency a bit more** so the bottom footer matches Calendar's subtle starry glass identically.
+4. **Moon World Upper Card Breathing Room (`MoonWorldFlipCard.kt`):**
+   - Now that there is generous free space below «Секреты Лунариума», expand the upper Lunar Stories (`FactsFace`) card height by **roughly `+1 full line` (`~+22–26.dp`)** so fact text has even less overlap with the translucent arrow bar while keeping zero vertical scroll.
+5. **Sky Atlas Milky Way Neutral-White Tint (`SkyDomeOverlayRenderer.kt`):**
+   - Shift the photographic Milky Way palette to be **whiter / cleaner pale silvery starlight**, dialing back the excess yellowish/bluish tint while keeping its realistic dark dust rifts.
+6. **Sky Atlas Top Coordinates Pill (`MoonAstronomySheet.kt`):**
+   - Remove the word `"Небо"` / `"Sky"` from the top pill and place a crisp **location pin icon** next to the city & coordinates so **both latitude AND full longitude fit cleanly with zero `"..."` ellipsis**.
+7. **Sky Atlas Horizon Stability & Zero Milky-Way Bleed (`SkyDomeMath.kt`, `SkyDomeCanvas.kt`, `SkyDomeOverlayRenderer.kt`, `MoonAstronomySheet.kt`):**
+   - Fix two issues: (a) the horizon still wanders too far up and down vertically -> **sharply reduce vertical pitch/horizon travel amplitude** (keep the horizon calmly anchored near the lower edge with minimal vertical movement, and lock pitch during horizontal drags — large vertical wandering feels confusing and unnecessary); (b) a blurry muddy band of the Milky Way currently bleeds past the horizon line into the black ground -> draw/clip the opaque dark ground mask cleanly **strictly ON TOP OF** the Milky Way and all sky layers right up to the exact crisp horizon curve (zero blurry band leaking below the horizon!).
+8. **Telescope Sky Color Unity (`MoonBinocularsOverlay.kt`, `MoonMapViewport.kt`):**
+   - Telescope's sky background is noticeably **too blue** compared to all other screens -> unify it to the exact same deep dark cosmic sky (`LunariumColors.Bg`) used across the rest of the app (keep the richer bluish cosmic glow strictly in **Moon Dance**'s 3D model where it provides great contrast).
+9. **Moon Dance — 1.5× Narrower Libration Bar & +30% Larger 3D Model (`MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`):**
+   - Make the bottom libration + slider card **~1.5× narrower (`~0.62–0.66f` width) and even subtler/more compact**, using the freed space to **enlarge the 3D Lunarium model by ~+30%**!
+10. **Moon Dance — Fix Perigee Right-Side Hitch & Remove Perigee/Apogee Popup Badges (`MoonDanceDialog.kt`, `LunariumOrreryCanvas.kt`):**
+    - Diagnose and fix why the 3D Moon model visibly **slows/hitches on the right side near Perigee** (ensure smooth fluid orbital motion without layout-reflow stutters or inverted speed).
+    - **Completely remove the Perigee/Apogee popup badges** (the existing on-orbit label text is already completely sufficient — zero competing badge overwriting Full Moon!), and style both Apogee and Perigee labels in the same clean understated white.
+11. **Permanent Fix for Disappearing Sputnik & Meteor Vibrations (`LunariumApp.kt`, `LunariumHaptics.kt`, `StarSkyCanvas.kt`, `SkyEventRenderer.kt`):**
+    - **Root Cause #1 (Mutual Contradiction in `LunariumApp.kt:203` & `207`!):** `LunariumApp.kt:203` calls `if (currentTab != LunariumTab.MOON) SuppressSkyAmbientHaptics()`, while line `207` sets `drawSputnik = (currentTab != LunariumTab.MOON)`! That literally muted ALL Sputnik & meteor vibrations on every tab where Sputnik is visible (Calendar, My Moon, Moon World)!
+      - Fix: **Remove `if (currentTab != LunariumTab.MOON) SuppressSkyAmbientHaptics()`** (keep `SuppressSkyAmbientHaptics()` ONLY inside full-screen modal overlays/dialogs like Settings, CityPicker, Telescope, MoonDance, SkyAtlas) so meteor & Sputnik haptics work cleanly across all main tabs whenever no modal covers the starry sky!
+    - **Root Cause #2 (Sub-Threshold Amplitudes + Mute-Depth Leak Risk in `LunariumHaptics.kt`):**
+      - `playBrightMeteorPulse` (`15ms`, amp `70`) and `playSputnikBeep` (`26ms/amp 92`, `22ms/amp 68`) are below real phone haptic-motor perceptibility on many devices and easily dropped by Android's vibrator HAL. Raise to crisp, unmistakable yet gentle tactile pulses (`playBrightMeteorPulse`: `~24ms` / amp `125` + `performHapticFeedback` fallback; `playSputnikBeep`: `~32ms / 135ms / 28ms` at amps `125 / 100` — clear & cozy, never silent!).
+      - Replace fragile global `skyAmbientMuteDepth` `AtomicInteger` push/pop with deterministic Compose state (`hasModalOverlay = exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null || showSecrets`) passed directly into `StarSkyCanvas(suppressAmbientHaptics = isScrubbingMoon || hasModalOverlay)` so mute state can NEVER leak or get stuck `true`!
+      - Also audit `isScrubbingMoon` reset on gesture cancellation and `StarSkyCanvas` `isResumed` initialization (`lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)`) + `SkyEventHapticGate` cooldowns so ambient haptics NEVER silently stop mid-session.
 
 ---
 

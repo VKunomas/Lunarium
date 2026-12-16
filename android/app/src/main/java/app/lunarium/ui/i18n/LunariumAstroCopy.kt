@@ -141,6 +141,7 @@ private val RU_ASTRO_COPY = LunariumAstroCopy(
         MoonlightQuality.POOR to "яркая Луна",
     ),
     planetNames = mapOf(
+        SkyPlanet.MERCURY to "Меркурий",
         SkyPlanet.VENUS to "Венера",
         SkyPlanet.MARS to "Марс",
         SkyPlanet.JUPITER to "Юпитер",
@@ -221,6 +222,7 @@ private val EN_ASTRO_COPY = LunariumAstroCopy(
         MoonlightQuality.POOR to "bright Moon",
     ),
     planetNames = mapOf(
+        SkyPlanet.MERCURY to "Mercury",
         SkyPlanet.VENUS to "Venus",
         SkyPlanet.MARS to "Mars",
         SkyPlanet.JUPITER to "Jupiter",

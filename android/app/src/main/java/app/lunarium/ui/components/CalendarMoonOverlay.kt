@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -106,7 +104,7 @@ fun CalendarMoonOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        OverlayStepButton(LunariumIcons.ChevronLeft, strings.prevDayCd) { dayOffset-- }
+                        LunariumGoldIconCircleButton(LunariumIcons.ChevronLeft, strings.prevDayCd, { dayOffset-- })
                         Crossfade(
                             targetState = targetMillis,
                             animationSpec = if (reducedMotion) snap() else tween(320),
@@ -120,7 +118,7 @@ fun CalendarMoonOverlay(
                                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        OverlayStepButton(LunariumIcons.ChevronRight, strings.nextDayCd) { dayOffset++ }
+                        LunariumGoldIconCircleButton(LunariumIcons.ChevronRight, strings.nextDayCd, { dayOffset++ })
                     }
                     Spacer(Modifier.height(14.dp))
                     Box(contentAlignment = Alignment.Center) {
@@ -158,14 +156,6 @@ fun CalendarMoonOverlay(
             }
         }
     }
-}
-
-@Composable
-private fun OverlayStepButton(icon: ImageVector, cd: String, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(36.dp).clip(CircleShape).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, CircleShape),
-    ) { Icon(icon, contentDescription = cd, tint = LunariumColors.Text, modifier = Modifier.size(16.dp)) }
 }
 
 @Composable
