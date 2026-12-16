@@ -21,7 +21,7 @@ import androidx.glance.layout.size
 import app.lunarium.R
 
 internal object WidgetOpacityState {
-    const val DEFAULT_LEVEL = 1
+    const val DEFAULT_LEVEL = 2
     const val KIND_TODAY = "today"
     const val KIND_WEEK = "week"
     const val KIND_COUNTDOWN = "countdown"
@@ -78,7 +78,7 @@ internal fun OpacityToggleButton(widgetKind: String) {
         Image(
             provider = ImageProvider(R.drawable.ic_widget_opacity),
             contentDescription = "Widget appearance settings",
-            modifier = GlanceModifier.size(14.dp),
+            modifier = GlanceModifier.size(13.dp),
         )
     }
 }
