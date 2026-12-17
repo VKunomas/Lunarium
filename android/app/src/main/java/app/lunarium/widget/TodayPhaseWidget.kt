@@ -25,8 +25,10 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import app.lunarium.domain.astronomy.IntradayLunarWindow
 import app.lunarium.domain.astronomy.TodayWidgetModel
 import app.lunarium.domain.astronomy.WidgetForecastMath
+import java.util.Calendar
 
 class TodayPhaseWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
@@ -36,6 +38,8 @@ class TodayPhaseWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val nowMillis = System.currentTimeMillis()
+        val localHour = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY)
+        val window = IntradayLunarWindow.forHour(localHour)
         val model = WidgetForecastMath.buildTodayModel(nowMillis)
         val copy = WidgetStrings.load(context)
         val moonBitmap = WidgetMoonRenderer.renderHeroBitmap(
@@ -44,7 +48,7 @@ class TodayPhaseWidget : GlanceAppWidget() {
             illum = model.moonInfo.illum,
         )
         provideContent {
-            TodayPhaseContent(model = model, copy = copy, moonBitmap = moonBitmap)
+            TodayPhaseContent(model = model, copy = copy, window = window, moonBitmap = moonBitmap)
         }
     }
 }
@@ -57,6 +61,7 @@ class TodayPhaseWidgetReceiver : GlanceAppWidgetReceiver() {
 private fun TodayPhaseContent(
     model: TodayWidgetModel,
     copy: WidgetCopy,
+    window: IntradayLunarWindow,
     moonBitmap: Bitmap,
 ) {
     val prefs = currentState<Preferences>()
@@ -99,7 +104,11 @@ private fun TodayPhaseContent(
                         )
                         Spacer(GlanceModifier.height(2.dp))
                         Text(
-                            text = "${copy.ageShort} ${copy.formatAge(model.ageDays)}",
+                            text = if (width >= 175.dp) {
+                                "${copy.ageShort} ${copy.formatAge(model.ageDays)} · ${copy.diurnalLine(window)}"
+                            } else {
+                                "${copy.ageShort} ${copy.formatAge(model.ageDays)}"
+                            },
                             style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
                             maxLines = 1,
                         )
@@ -123,7 +132,7 @@ private fun TodayPhaseContent(
                         )
                         Spacer(GlanceModifier.height(2.dp))
                         Text(
-                            text = "${copy.illumShort} ${model.illumPercent}% · ${copy.ageShort} ${copy.formatAge(model.ageDays)}",
+                            text = "${copy.illumShort} ${model.illumPercent}% · ${copy.diurnalLine(window)}",
                             style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
                             maxLines = 1,
                         )

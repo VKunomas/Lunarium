@@ -1,4 +1,4 @@
-<!-- ideas-index: K-08b:2, K-09:2, K-10:4 -->
+<!-- ideas-index: K-08a:3, K-08b:4, K-09:2 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -13,6 +13,7 @@
 5. Primary build & test loop runs **locally** via `scripts/gradle_local.sh` against the workspace-scoped portable `.toolchain/` (OpenJDK 17 + Gradle 8.10.2 + Android SDK 35, `--offline` inside sandbox after cache warmup; D-06). Laptop has 16 CPU cores + `NVIDIA RTX A2000 (4 GB VRAM)` GPU available for heavy procedural asset/ephemeris tasks.
 6. Release versioning: Phase 2 shipped as `1.0.1` (`versionCode 2`); **closing Phase 3 (`K-07b` + `K-10` + `K-08a`) triggers the next GitHub Release** (signed `Lunarium.apk`, next version bump) before moving into Phase 4; completion of all 4 phases targets `1.1.0`.
 7. **Parallel-by-Default Executor Rule:** when a wave splits into `2–3` independent non-overlapping file tracks, Architect MUST launch `2–3` parallel `executor` workers in isolated `workspace: "share"` working copies with per-worker passports/receipts, reserving sequential runs only for true file/artifact dependencies.
+8. **Mandatory Side-by-Side Test Build Rule (`Lunarium-Test.apk`):** before official release or `! коммит`, ALWAYS deliver phone-test builds via `assembleLocalTest -PtestBuildLetter=<next>` (sequential letter: `1.0.6-test.a` -> `1.0.6-test.b` -> `1.0.6-test.c`, package `app.lunarium.test`, output `android/app/build/outputs/apk/localTest/Lunarium-Test.apk`), verified via `scripts/verify_apk.py` and `output-metadata.json`. Never offer only `release` APK for live testing.
 
 ---
 
@@ -39,10 +40,14 @@
 - `✓` **K-06** — [Supermoons/distance, eclipses, meteor showers, planetary conjunctions & offline city rise/set](tasks/K-06-extended-astronomy-and-offline-cities.md)
 - `✓` **K-07** — [Interactive crater/sea map, "Visible Today in Binoculars" & "Moon Dance" time-lapse with libration](tasks/K-07-craters-binoculars-and-moon-dance.md)
 - `✓` **K-07b** — [Unified gold UI polish, frameless 3D Lunarium, comets/parallax, Sky planets & Telescope sky](tasks/K-07b-design-polish-and-sky-pass.md)
-- `■` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility, biorhythms & journal](tasks/K-10-my-moon-passport-compatibility-journal.md) `[ideas: 4]`
-- `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md)
+- `✓` **K-10** — [My Moon: rich Birthday Moon, privacy-first Lunar Passport export, Two-Birthdays Compatibility, biorhythms & journal](tasks/K-10-my-moon-passport-compatibility-journal.md)
+- `✓` **K-10c** — [My Moon magic: 4 Focus Lenses, Hold-to-Reveal Tarot, Friend's Forecast shimmer, Evening Echo, Lunar Pattern & 4-mode Lunar Breathing](tasks/K-10c-my-moon-magic-and-polish.md)
+- `✓` **K-10e** — [My Moon live-test polish (`1.0.6-test.a`): letter test versioning, layout de-clutter, 2×2 verdict grid, `Тело/Эмоции/Ум`, real Vibrator breathing wave & 3 themes, Telescope VP8L normal map](tasks/K-10c-my-moon-magic-and-polish.md)
+- `✓` **K-10f** — [Visual Polish Wave 1 (`1.0.6-test.b`, `54d2681`) + remaining «Моя Луна» / «Мир Луны» delivered in `K-10g.1` (`1.0.6-test.c`)](tasks/K-10f-mymoon-calm-redesign-sky-orrery.md)
+- `▷` **K-10g** — [2-Chat Unified My Moon Upgrade: Wave 1 `✓` (`1.0.6-test.c`, `5.64 MiB`, 161/161 tests: Calm Luxury, classic −100..+100 biorhythms, 3-level Breathing vibration, 3 Voices `Точный/Тёплый/Собранный`, 2-tier anytime calibration, 4 intraday windows & live «Мир Луны») -> Wave 2 `■` (`1.0.6-test.d`: Lunar Tarot Sanctuary)](tasks/K-10g-lunar-compass-calibration-and-tarot-sanctuary.md)
+- `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md) `[ideas: 3]`
 
 ## Phase 4 — Visual Themes, "Moon World" & Release Polish
-- `■` **K-08b** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 2]`
+- `■` **K-08b** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 4]`
 - `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 2]`
 - `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)

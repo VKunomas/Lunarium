@@ -19,6 +19,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -143,22 +144,45 @@ fun SettingsAccordionCard(
     }
 }
 
+private val MatteChipSelectedBg = Color(0x1FFFFFFF)
+
 @Composable
 internal fun goldSwitchColors() = SwitchDefaults.colors(
     checkedThumbColor = LunariumColors.AccentGold,
-    checkedTrackColor = LunariumColors.AccentGold.copy(alpha = 0.35f),
+    checkedTrackColor = LunariumColors.AccentGold.copy(alpha = 0.28f),
+    uncheckedThumbColor = LunariumColors.Muted,
+    uncheckedTrackColor = Color(0x22161E30),
 )
+
+@Composable
+internal fun SettingsSwitchRow(
+    title: String,
+    subtitle: String?,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = if (enabled) LunariumColors.Text else LunariumColors.Muted, fontSize = 14.sp, lineHeight = 18.sp)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 14.sp)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, colors = goldSwitchColors())
+    }
+}
 
 @Composable
 internal fun SettingsGridChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(12.dp),
-        color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.2f) else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border),
+        color = if (selected) MatteChipSelectedBg else Color.Transparent,
+        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.55f) else LunariumColors.Border),
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (selected) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+            Text(label, color = if (selected) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
         }
     }
 }
@@ -167,10 +191,10 @@ internal fun SettingsGridChip(label: String, selected: Boolean, modifier: Modifi
 internal fun SettingsPillChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = CircleShape,
-        color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.2f) else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border),
+        color = if (selected) MatteChipSelectedBg else Color.Transparent,
+        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.55f) else LunariumColors.Border),
     ) {
-        Text(label, color = if (selected) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
+        Text(label, color = if (selected) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
     }
 }
 

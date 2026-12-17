@@ -42,11 +42,20 @@ private val HUD_HEADER_BG = Color(0x360E1220)
 private val HUD_HAIRLINE = Color(0x24D4DAE6)
 
 @Composable
-fun MoonBinocularsOverlay(shownMillis: Long, strings: LunariumStrings, onDismiss: () -> Unit) =
-    MoonBinocularsOverlay(shownMillis, strings.lang, onDismiss)
+fun MoonBinocularsOverlay(
+    shownMillis: Long,
+    strings: LunariumStrings,
+    initialFeatureId: String? = null,
+    onDismiss: () -> Unit,
+) = MoonBinocularsOverlay(shownMillis, strings.lang, initialFeatureId, onDismiss)
 
 @Composable
-fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () -> Unit) {
+fun MoonBinocularsOverlay(
+    shownMillis: Long,
+    lang: AppLanguage,
+    initialFeatureId: String? = null,
+    onDismiss: () -> Unit,
+) {
     val view = LocalView.current
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -73,7 +82,7 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
         LunarLibrationAndBinocularsMath.visibleInBinoculars(shownMillis, features = LunarFeaturesCatalog.ALL, limit = 14)
     }
 
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var selectedId by remember(initialFeatureId) { mutableStateOf(initialFeatureId) }
     var cratersExpanded by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var scaleKm by remember { mutableIntStateOf(500) }
@@ -86,9 +95,10 @@ fun MoonBinocularsOverlay(shownMillis: Long, lang: AppLanguage, onDismiss: () ->
     val listItems = remember(visibleToday) {
         visibleToday.map { ExploreListItem(it.feature, it.visibilityKind == BinocularVisibilityKind.TERMINATOR_SHADOW) }
     }
-    val markers = remember(projected, visibleSet, copy) {
-        projected.filter { p -> p.visibleZ > 0.05 && (p.solarAltDeg > 0.5 || visibleSet.containsKey(p.feature.id)) }
-            .map { p ->
+    val markers = remember(projected, visibleSet, selectedId, copy) {
+        projected.filter { p ->
+            p.visibleZ > 0.05 && (p.solarAltDeg > 0.5 || visibleSet.containsKey(p.feature.id) || p.feature.id == selectedId)
+        }.map { p ->
                 MoonMapMarker(
                     feature = p.feature, nx = p.nx, ny = p.ny,
                     isPrimeTerminator = visibleSet[p.feature.id]?.visibilityKind == BinocularVisibilityKind.TERMINATOR_SHADOW,

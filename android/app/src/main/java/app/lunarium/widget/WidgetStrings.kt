@@ -62,6 +62,8 @@ internal data class WidgetCopy(
 
     fun formatDaysBadge(days: Long): String = if (days <= 0L) todayLabel else "$days$dayUnit"
 
+    fun diurnalLine(window: IntradayLunarWindow): String = MyMoonK10gCopy.windowWidgetLine(window, lang)
+
     fun skyEventTitle(ev: SkyEvent): String = when (ev.kind) {
         SkyEventKind.LUNAR_ECLIPSE -> astroCopy.lunarEclipse
         SkyEventKind.SOLAR_ECLIPSE -> astroCopy.solarEclipse

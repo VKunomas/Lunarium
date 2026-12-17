@@ -8,6 +8,9 @@ import app.lunarium.domain.astronomy.MoonEphemerisTables.MP_COEFFS
 import app.lunarium.domain.astronomy.MoonEphemerisTables.MS_PER_DAY_LONG
 import app.lunarium.domain.astronomy.MoonEphemerisTables.M_COEFFS
 import app.lunarium.domain.astronomy.MoonEphemerisTables.O_COEFFS
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -17,6 +20,9 @@ enum class LunarReminderCategory {
     FULL_MOON,
     NEW_MOON,
     LUNAR_ECLIPSE,
+    LUNAR_RETURN,
+    DAILY_PERSONAL,
+    DAILY_IMPULSE_SECOND,
 }
 
 data class LunarReminderConfig(
@@ -26,9 +32,22 @@ data class LunarReminderConfig(
     val leadHours: Int = 0,
     val lastFiredEventKey: String? = null,
     val customEclipseEpochsMillis: List<Long> = emptyList(),
+    val lunarReturnEnabled: Boolean = false,
+    val dailyPersonalEnabled: Boolean = false,
+    val dailyPersonalHour: Int = 9,
+    val dailySecondImpulseEnabled: Boolean = false,
+    val dailySecondImpulseHour: Int = 18,
+    val birthNoonMillis: Long? = null,
+    val pureAstronomy: Boolean = false,
+    val utcOffsetMillis: Long = 0L,
 ) {
     val anyEnabled: Boolean
-        get() = fullMoonEnabled || newMoonEnabled || eclipseEnabled
+        get() = fullMoonEnabled ||
+            newMoonEnabled ||
+            eclipseEnabled ||
+            (lunarReturnEnabled && birthNoonMillis != null) ||
+            (dailyPersonalEnabled && birthNoonMillis != null) ||
+            (dailySecondImpulseEnabled && birthNoonMillis != null)
 
     val normalizedLeadHours: Int
         get() = clampLeadHours(leadHours)
@@ -175,9 +194,98 @@ object LunarReminderMath {
             }
         }
 
+        val birthNoon = config.birthNoonMillis
+        if (config.lunarReturnEnabled && birthNoon != null) {
+            val birthPhase = MoonCalculator.info(birthNoon).phase
+            val firstReturn = MyMoonInsightsMath.findNextPhaseMatchMillis(birthPhase, nowMillis)
+            val candidate = buildCandidate(
+                LunarReminderCategory.LUNAR_RETURN, firstReturn, nowMillis, leadHours, leadMs, config.lastFiredEventKey,
+            ) ?: buildCandidate(
+                LunarReminderCategory.LUNAR_RETURN,
+                MyMoonInsightsMath.findNextPhaseMatchMillis(birthPhase, firstReturn + 1L),
+                nowMillis, leadHours, leadMs, config.lastFiredEventKey,
+            )
+            candidate?.let { candidates.add(it) }
+        }
+
+        if (config.dailyPersonalEnabled && birthNoon != null) {
+            candidates.add(
+                scheduleDailySlot(
+                    category = LunarReminderCategory.DAILY_PERSONAL,
+                    hour = config.dailyPersonalHour,
+                    keyPrefix = "daily_personal",
+                    nowMillis = nowMillis,
+                    utcOffsetMillis = config.utcOffsetMillis,
+                    lastFiredEventKey = config.lastFiredEventKey,
+                ),
+            )
+        }
+
+        if (config.dailySecondImpulseEnabled && birthNoon != null) {
+            candidates.add(
+                scheduleDailySlot(
+                    category = LunarReminderCategory.DAILY_IMPULSE_SECOND,
+                    hour = config.dailySecondImpulseHour,
+                    keyPrefix = "daily_impulse_2",
+                    nowMillis = nowMillis,
+                    utcOffsetMillis = config.utcOffsetMillis,
+                    lastFiredEventKey = config.lastFiredEventKey,
+                ),
+            )
+        }
+
         return candidates.minWithOrNull(
             compareBy<ScheduledLunarReminder> { it.triggerAtMillis }.thenBy { it.eventEpochMillis },
         )
+    }
+
+    private fun scheduleDailySlot(
+        category: LunarReminderCategory,
+        hour: Int,
+        keyPrefix: String,
+        nowMillis: Long,
+        utcOffsetMillis: Long,
+        lastFiredEventKey: String?,
+    ): ScheduledLunarReminder {
+        var target = nextLocalHourMillis(nowMillis, hour.coerceIn(0, 23), utcOffsetMillis)
+        var key = "${keyPrefix}_${localYmd(target, utcOffsetMillis)}"
+        if (lastFiredEventKey == key) {
+            target += MS_PER_DAY_LONG
+            key = "${keyPrefix}_${localYmd(target, utcOffsetMillis)}"
+        }
+        return ScheduledLunarReminder(
+            category = category,
+            eventKey = key,
+            eventEpochMillis = target,
+            triggerAtMillis = target,
+            leadHours = 0,
+        )
+    }
+
+    private fun localYmd(epochMillis: Long, utcOffsetMillis: Long): String {
+        val cal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            timeInMillis = epochMillis + utcOffsetMillis
+        }
+        return String.format(
+            Locale.US,
+            "%04d-%02d-%02d",
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH),
+        )
+    }
+
+    private fun nextLocalHourMillis(nowMillis: Long, hour: Int, utcOffsetMillis: Long): Long {
+        val localNow = nowMillis + utcOffsetMillis
+        val localDay = floorDiv(localNow, MS_PER_DAY_LONG)
+        val todayTargetUtc = localDay * MS_PER_DAY_LONG + hour.toLong() * MS_PER_HOUR - utcOffsetMillis
+        return if (todayTargetUtc > nowMillis) todayTargetUtc else todayTargetUtc + MS_PER_DAY_LONG
+    }
+
+    private fun floorDiv(a: Long, b: Long): Long {
+        var q = a / b
+        if ((a xor b) < 0L && q * b != a) q -= 1L
+        return q
     }
 
     private fun isSyzygyAlreadyFired(lastKey: String?, syzygyEpoch: Long, eventEpoch: Long): Boolean {

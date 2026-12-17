@@ -13,10 +13,16 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import app.lunarium.MainActivity
 import app.lunarium.R
+import app.lunarium.data.UserProfilePrefs
+import app.lunarium.domain.astronomy.IntradayLunarWindow
 import app.lunarium.domain.astronomy.LunarReminderCategory
+import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.ui.i18n.LunariumNotificationCopy
+import app.lunarium.ui.i18n.MyMoonK10gCopy
+import app.lunarium.ui.i18n.myMoonK10bCopyFor
 import app.lunarium.ui.i18n.notificationCopyFor
 import app.lunarium.widget.LunariumWidgetUpdater
+import java.util.Calendar
 
 class LunarAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -69,13 +75,27 @@ class LunarAlarmReceiver : BroadcastReceiver() {
         ensureChannel(manager, copy)
 
         val config = LunarReminderPrefs.loadConfig(context)
+        val openTab = when (category) {
+            LunarReminderCategory.LUNAR_RETURN,
+            LunarReminderCategory.DAILY_PERSONAL,
+            LunarReminderCategory.DAILY_IMPULSE_SECOND,
+            -> "MY_MOON"
+            else -> "MOON"
+        }
+        val notifId = when (category) {
+            LunarReminderCategory.DAILY_IMPULSE_SECOND -> NOTIF_ID_SECOND_IMPULSE
+            LunarReminderCategory.LUNAR_RETURN,
+            LunarReminderCategory.DAILY_PERSONAL,
+            -> NOTIF_ID_PERSONAL
+            else -> NOTIF_ID
+        }
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.EXTRA_OPEN_TAB, "MOON")
+            putExtra(MainActivity.EXTRA_OPEN_TAB, openTab)
         }
         val contentPi = PendingIntent.getActivity(
             context,
-            NOTIF_ID,
+            notifId,
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
@@ -86,15 +106,60 @@ class LunarAlarmReceiver : BroadcastReceiver() {
             @Suppress("DEPRECATION")
             Notification.Builder(context)
         }
+        val (title, body) = resolveTitleAndBody(context, category, eventEpochMillis, config, copy, lang)
         val notification = builder
             .setSmallIcon(R.drawable.ic_stat_moon)
-            .setContentTitle(copy.notificationTitle(category))
-            .setContentText(copy.notificationBody(category, eventEpochMillis, config.normalizedLeadHours, lang))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(Notification.BigTextStyle().bigText(body))
             .setContentIntent(contentPi)
             .setAutoCancel(true)
             .build()
 
-        manager.notify(NOTIF_ID, notification)
+        manager.notify(notifId, notification)
+    }
+
+    private fun resolveTitleAndBody(
+        context: Context,
+        category: LunarReminderCategory,
+        eventEpochMillis: Long,
+        config: app.lunarium.domain.astronomy.LunarReminderConfig,
+        copy: LunariumNotificationCopy,
+        lang: app.lunarium.ui.i18n.AppLanguage,
+    ): Pair<String, String> {
+        if (category == LunarReminderCategory.DAILY_PERSONAL ||
+            category == LunarReminderCategory.DAILY_IMPULSE_SECOND
+        ) {
+            val profile = UserProfilePrefs.load(context)
+            val nowMillis = System.currentTimeMillis()
+            val localHour = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY)
+            val window = IntradayLunarWindow.forHour(localHour)
+            val phaseIndex = MoonCalculator.info(nowMillis).nameIndex
+            val k10bCopy = myMoonK10bCopyFor(lang)
+            val title = if (profile.pureAstronomy) {
+                k10bCopy.dailyVerdictPushPureTitle
+            } else {
+                "${copy.notificationTitle(category)} · ${MyMoonK10gCopy.windowTitle(window, lang)}"
+            }
+            val body = MyMoonK10gCopy.dailyImpulseText(
+                voice = profile.guidanceVoice,
+                window = window,
+                phaseIndex = phaseIndex,
+                pureAstronomy = profile.pureAstronomy,
+                gender = profile.gender,
+                lang = lang,
+            )
+            if (body.isNotBlank()) {
+                return title to body
+            }
+        }
+        return copy.notificationTitle(category) to copy.notificationBody(
+            category = category,
+            eventEpochMillis = eventEpochMillis,
+            leadHours = config.normalizedLeadHours,
+            lang = lang,
+            pureAstronomy = config.pureAstronomy,
+        )
     }
 
     private fun ensureChannel(manager: NotificationManager, copy: LunariumNotificationCopy) {
@@ -113,6 +178,8 @@ class LunarAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val CHANNEL_ID = "lunar_events"
         private const val NOTIF_ID = 4202
+        private const val NOTIF_ID_PERSONAL = 4203
+        private const val NOTIF_ID_SECOND_IMPULSE = 4204
         private const val ACTION_QUICKBOOT_POWERON = "android.intent.action.QUICKBOOT_POWERON"
     }
 }

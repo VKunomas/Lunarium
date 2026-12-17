@@ -25,17 +25,31 @@ data class LunariumNotificationCopy(
     val eclipseNotifTitle: String,
     val peakAtPrefix: String,
     val peakNowSuffix: String,
+    val lunarReturnLabel: String = "",
+    val dailyPersonalLabel: String = "",
+    val lunarReturnNotifTitle: String = "",
+    val dailyPersonalNotifTitle: String = "",
+    val dailyPersonalPureAstroBody: String = "",
+    val dailyPersonalSymbolicBody: String = "",
+    val secondImpulseLabel: String = "",
+    val secondImpulseNotifTitle: String = "",
 ) {
     fun categoryLabel(category: LunarReminderCategory): String = when (category) {
         LunarReminderCategory.FULL_MOON -> fullMoonLabel
         LunarReminderCategory.NEW_MOON -> newMoonLabel
         LunarReminderCategory.LUNAR_ECLIPSE -> eclipseLabel
+        LunarReminderCategory.LUNAR_RETURN -> lunarReturnLabel
+        LunarReminderCategory.DAILY_PERSONAL -> dailyPersonalLabel
+        LunarReminderCategory.DAILY_IMPULSE_SECOND -> secondImpulseLabel
     }
 
     fun notificationTitle(category: LunarReminderCategory): String = when (category) {
         LunarReminderCategory.FULL_MOON -> fullMoonNotifTitle
         LunarReminderCategory.NEW_MOON -> newMoonNotifTitle
         LunarReminderCategory.LUNAR_ECLIPSE -> eclipseNotifTitle
+        LunarReminderCategory.LUNAR_RETURN -> lunarReturnNotifTitle
+        LunarReminderCategory.DAILY_PERSONAL -> dailyPersonalNotifTitle
+        LunarReminderCategory.DAILY_IMPULSE_SECOND -> secondImpulseNotifTitle
     }
 
     fun formatLead(leadHours: Int, lang: AppLanguage): String = when {
@@ -57,7 +71,13 @@ data class LunariumNotificationCopy(
         eventEpochMillis: Long,
         leadHours: Int,
         lang: AppLanguage,
+        pureAstronomy: Boolean = false,
     ): String {
+        if (category == LunarReminderCategory.DAILY_PERSONAL ||
+            category == LunarReminderCategory.DAILY_IMPULSE_SECOND
+        ) {
+            return if (pureAstronomy) dailyPersonalPureAstroBody else dailyPersonalSymbolicBody
+        }
         val whenText = formatDateTime(eventEpochMillis, lang)
         val leadText = formatLead(leadHours, lang)
         return "${categoryLabel(category)} · $leadText ($peakAtPrefix $whenText)"
@@ -87,6 +107,14 @@ private val RU_NOTIFICATION_COPY = LunariumNotificationCopy(
     eclipseNotifTitle = "Лунное затмение",
     peakAtPrefix = "пик",
     peakNowSuffix = "в момент события",
+    lunarReturnLabel = "Лунный возврат",
+    dailyPersonalLabel = "Личная сводка дня",
+    lunarReturnNotifTitle = "Ваш лунный возврат",
+    dailyPersonalNotifTitle = "Моя Луна сегодня",
+    dailyPersonalPureAstroBody = "Готова астрономическая сводка дня: фаза, освещённость и лунные сутки.",
+    dailyPersonalSymbolicBody = "Ваш лунный ритм дня, карта Таро и биоритмы уже готовы в «Моей Луне».",
+    secondImpulseLabel = "Второй импульс дня",
+    secondImpulseNotifTitle = "Лунный импульс",
 )
 
 private val EN_NOTIFICATION_COPY = LunariumNotificationCopy(
@@ -112,6 +140,14 @@ private val EN_NOTIFICATION_COPY = LunariumNotificationCopy(
     eclipseNotifTitle = "Lunar Eclipse",
     peakAtPrefix = "peak",
     peakNowSuffix = "at the moment",
+    lunarReturnLabel = "Lunar Return",
+    dailyPersonalLabel = "Daily personal brief",
+    lunarReturnNotifTitle = "Your Lunar Return",
+    dailyPersonalNotifTitle = "My Moon Today",
+    dailyPersonalPureAstroBody = "Today's astronomy summary is ready: lunar phase, illumination, and lunar day.",
+    dailyPersonalSymbolicBody = "Your daily lunar rhythm, Tarot arcana, and biorhythm forecast await in My Moon.",
+    secondImpulseLabel = "Second daily impulse",
+    secondImpulseNotifTitle = "Lunar Impulse",
 )
 
 fun notificationCopyFor(lang: AppLanguage): LunariumNotificationCopy = when (lang) {

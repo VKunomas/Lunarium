@@ -27,9 +27,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import app.lunarium.data.UserProfileState
+import app.lunarium.domain.astronomy.GuidanceVoice
+import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.LunarReminderConfig
 import app.lunarium.domain.astronomy.LunarReminderMath
 import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.astronomy.VerdictFocusLens
 import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.UpdateUiState
@@ -58,12 +62,18 @@ fun SettingsDialog(
     onToggleHaptics: (Boolean) -> Unit,
     onSelectLang: (AppLanguage) -> Unit,
     onDismiss: () -> Unit,
+    onTogglePureAstronomy: (Boolean) -> Unit = {},
+    onDefaultLensChange: (VerdictFocusLens) -> Unit = {},
+    onGenderChange: (ProfileGender) -> Unit = {},
+    onToggleBlueSpaceBackdrop: (Boolean) -> Unit = {},
+    onGuidanceVoiceChange: (GuidanceVoice) -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val isRu = lang == AppLanguage.RU
     val astroCopy = remember(lang) { astroCopyFor(lang) }
     val notifCopy = remember(lang) { notificationCopyFor(lang) }
+    val myMoonCopy = remember(lang) { myMoonK10CopyFor(lang) }
     val updateCopy = remember(lang) { updateCopyFor(lang) }
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
 
@@ -71,6 +81,11 @@ fun SettingsDialog(
     var fullEnabled by remember { mutableStateOf(initialCfg.fullMoonEnabled) }
     var newEnabled by remember { mutableStateOf(initialCfg.newMoonEnabled) }
     var eclipseEnabled by remember { mutableStateOf(initialCfg.eclipseEnabled) }
+    var lunarReturnEnabled by remember { mutableStateOf(initialCfg.lunarReturnEnabled) }
+    var dailyPersonalEnabled by remember { mutableStateOf(initialCfg.dailyPersonalEnabled) }
+    var dailyPersonalHour by remember { mutableIntStateOf(initialCfg.dailyPersonalHour) }
+    var dailySecondEnabled by remember { mutableStateOf(initialCfg.dailySecondImpulseEnabled) }
+    var dailySecondHour by remember { mutableIntStateOf(initialCfg.dailySecondImpulseHour) }
     var leadHours by remember { mutableIntStateOf(initialCfg.normalizedLeadHours) }
     val isPreset = initialCfg.normalizedLeadHours in LunarReminderConfig.PRESET_LEAD_HOURS
     var showCustomEditor by remember { mutableStateOf(!isPreset) }
@@ -89,6 +104,29 @@ fun SettingsDialog(
         fullEnabled = full; newEnabled = newM; eclipseEnabled = eclipse
         leadHours = LunarReminderConfig.clampLeadHours(lead)
         LunarReminderPrefs.saveTogglesAndLead(context, full, newM, eclipse, leadHours)
+        LunarAlarmScheduler.reschedule(context)
+    }
+
+    fun applyPersonalChange(
+        lunarReturn: Boolean,
+        dailyPersonal: Boolean,
+        hour: Int,
+        secondEnabled: Boolean = dailySecondEnabled,
+        secondHour: Int = dailySecondHour,
+    ) {
+        lunarReturnEnabled = lunarReturn
+        dailyPersonalEnabled = dailyPersonal
+        dailyPersonalHour = hour.coerceIn(0, 23)
+        dailySecondEnabled = secondEnabled
+        dailySecondHour = secondHour.coerceIn(0, 23)
+        LunarReminderPrefs.savePersonalConfig(
+            context = context,
+            lunarReturnEnabled = lunarReturnEnabled,
+            dailyPersonalEnabled = dailyPersonalEnabled,
+            dailyPersonalHour = dailyPersonalHour,
+            dailySecondImpulseEnabled = dailySecondEnabled,
+            dailySecondImpulseHour = dailySecondHour,
+        )
         LunarAlarmScheduler.reschedule(context)
     }
 
@@ -116,9 +154,27 @@ fun SettingsDialog(
         }
     }
 
+    val hasBirthDate = !userProfile.birthYmd.isNullOrBlank()
+    val birthNoonMillis = remember(userProfile.birthYmd) {
+        userProfile.birthYmd?.let { LunarCalendarMath.parseAndValidateBirthDate(it, isRussianFormat = false) }
+    }
     val masterEnabled = fullEnabled || newEnabled || eclipseEnabled
-    val currentConfig = LunarReminderConfig(fullEnabled, newEnabled, eclipseEnabled, leadHours, initialCfg.lastFiredEventKey)
-    val nextReminder = remember(fullEnabled, newEnabled, eclipseEnabled, leadHours) {
+    val currentConfig = LunarReminderConfig(
+        fullMoonEnabled = fullEnabled,
+        newMoonEnabled = newEnabled,
+        eclipseEnabled = eclipseEnabled,
+        leadHours = leadHours,
+        lastFiredEventKey = initialCfg.lastFiredEventKey,
+        lunarReturnEnabled = lunarReturnEnabled,
+        dailyPersonalEnabled = dailyPersonalEnabled,
+        dailyPersonalHour = dailyPersonalHour,
+        dailySecondImpulseEnabled = dailyPersonalEnabled && dailySecondEnabled,
+        dailySecondImpulseHour = dailySecondHour,
+        birthNoonMillis = birthNoonMillis,
+        pureAstronomy = userProfile.pureAstronomy,
+        utcOffsetMillis = initialCfg.utcOffsetMillis,
+    )
+    val nextReminder = remember(currentConfig) {
         LunarReminderMath.nextReminder(System.currentTimeMillis(), currentConfig)
     }
     val nextSummary = if (nextReminder != null) {
@@ -129,19 +185,20 @@ fun SettingsDialog(
     val notifSummary = if (nextReminder != null) {
         "${notifCopy.categoryLabel(nextReminder.category)} · ${notifCopy.formatLead(nextReminder.leadHours, lang)}"
     } else notifCopy.remindersOff
-    val hapticsSummary = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
+    val hapticsBase = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
+    val hapticsSummary = if (userProfile.pureAstronomy) "$hapticsBase · ${myMoonCopy.pureAstronomyTitle}" else hapticsBase
     val updatesSummary = "v${updateState.version}" + if (updateState.available) " · ${strings.updateAvailable}" else ""
     val aboutSummary = "${strings.brand} · v${updateState.version}"
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true, usePlatformDefaultWidth = false),
     ) {
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, LunariumColors.Border),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
@@ -174,6 +231,9 @@ fun SettingsDialog(
                         name = userProfile.name, birthYmd = userProfile.birthYmd, selectedCity = selectedCity, lang = lang,
                         onNameChange = onNameChange, onBirthYmdChange = onBirthYmdChange,
                         onOpenCityPicker = onOpenCityPicker, onClearCity = onClearCity,
+                        defaultVerdictLens = userProfile.defaultVerdictLens, gender = userProfile.gender,
+                        onDefaultLensChange = onDefaultLensChange, onGenderChange = onGenderChange,
+                        guidanceVoice = userProfile.guidanceVoice, onGuidanceVoiceChange = onGuidanceVoiceChange,
                     )
                 }
 
@@ -183,19 +243,9 @@ fun SettingsDialog(
                     expanded = expandedSection == SettingsSectionId.NOTIFICATIONS,
                     onToggle = { toggleSection(SettingsSectionId.NOTIFICATIONS) },
                 ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(notifCopy.masterLabel, color = LunariumColors.Text, fontSize = 14.sp)
-                            Text(notifCopy.masterSubtitle, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 14.sp)
-                        }
-                        Switch(
-                            checked = masterEnabled,
-                            onCheckedChange = { checked ->
-                                if (checked) requestEnableWithPermission { applyReminderChange(true, true, true, leadHours) }
-                                else applyReminderChange(false, false, false, leadHours)
-                            },
-                            colors = goldSwitchColors(),
-                        )
+                    SettingsSwitchRow(notifCopy.masterLabel, notifCopy.masterSubtitle, masterEnabled) { checked ->
+                        if (checked) requestEnableWithPermission { applyReminderChange(true, true, true, leadHours) }
+                        else applyReminderChange(false, false, false, leadHours)
                     }
                     Text(notifCopy.leadLabel, color = LunariumColors.Muted, fontSize = 13.sp)
                     val presets = notifCopy.leadChips
@@ -244,6 +294,31 @@ fun SettingsDialog(
                             ) { Text(notifCopy.customApplyLabel, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         }
                     }
+                    HorizontalDivider(color = LunariumColors.Border)
+                    SettingsImpulseControls(
+                        lang = lang,
+                        hasBirthDate = hasBirthDate,
+                        myMoonCopy = myMoonCopy,
+                        lunarReturnEnabled = lunarReturnEnabled,
+                        dailyPersonalEnabled = dailyPersonalEnabled,
+                        dailyPersonalHour = dailyPersonalHour,
+                        dailySecondImpulseEnabled = dailySecondEnabled,
+                        dailySecondImpulseHour = dailySecondHour,
+                        onToggleLunarReturn = { checked ->
+                            if (checked) requestEnableWithPermission { applyPersonalChange(true, dailyPersonalEnabled, dailyPersonalHour) }
+                            else applyPersonalChange(false, dailyPersonalEnabled, dailyPersonalHour)
+                        },
+                        onToggleDailyPersonal = { checked ->
+                            if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, true, dailyPersonalHour) }
+                            else applyPersonalChange(lunarReturnEnabled, false, dailyPersonalHour)
+                        },
+                        onSelectFirstHour = { h -> applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, h) },
+                        onToggleSecondImpulse = { checked ->
+                            if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, true, dailySecondHour) }
+                            else applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, false, dailySecondHour)
+                        },
+                        onSelectSecondHour = { h -> applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, h) },
+                    )
                     Text(nextSummary, color = if (nextReminder != null) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp)
                     if (permissionDeniedHint) Text(notifCopy.permissionHint, color = LunariumColors.ScrubGold, fontSize = 11.sp, lineHeight = 15.sp)
                 }
@@ -254,16 +329,18 @@ fun SettingsDialog(
                     expanded = expandedSection == SettingsSectionId.HAPTICS,
                     onToggle = { toggleSection(SettingsSectionId.HAPTICS) },
                 ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(strings.hapticsLabel, color = LunariumColors.Text, fontSize = 14.sp)
-                            Text(strings.hapticsSubtitle, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 14.sp)
-                        }
-                        Switch(
-                            checked = hapticsEnabled,
-                            onCheckedChange = { checked -> onToggleHaptics(checked); if (checked) LunariumHaptics.tickSoftTap(view) },
-                            colors = goldSwitchColors(),
-                        )
+                    SettingsSwitchRow(strings.hapticsLabel, strings.hapticsSubtitle, hapticsEnabled) { checked ->
+                        onToggleHaptics(checked)
+                        if (checked) LunariumHaptics.tickSoftTap(view)
+                    }
+                    SettingsSwitchRow(
+                        if (isRu) "Синий оттенок космоса" else "Midnight blue cosmos",
+                        if (isRu) "По умолчанию — глубокий бархатный чёрный" else "Default is deep velvet black",
+                        userProfile.blueSpaceBackdrop,
+                        onCheckedChange = onToggleBlueSpaceBackdrop,
+                    )
+                    SettingsSwitchRow(myMoonCopy.pureAstronomyTitle, myMoonCopy.pureAstronomySubtitle, userProfile.pureAstronomy) { checked ->
+                        onTogglePureAstronomy(checked)
                     }
                 }
 
