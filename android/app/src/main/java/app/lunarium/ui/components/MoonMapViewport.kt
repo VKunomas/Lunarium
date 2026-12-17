@@ -114,7 +114,7 @@ fun MoonMapViewport(
         key2 = (subsolarLatDeg * 10.0).roundToInt(),
     ) {
         value = withContext(Dispatchers.Default) {
-            MoonTextureCache.renderMoonImageBitmap(context, 1024, phase, illum, subsolarLatDeg)
+            MoonTextureCache.renderMoonImageBitmap(context, 3072, phase, illum, subsolarLatDeg, reliefStrength = 1.05f)
         }
     }
 

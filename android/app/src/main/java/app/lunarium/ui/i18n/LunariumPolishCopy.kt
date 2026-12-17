@@ -18,6 +18,10 @@ data class LunariumPolishCopy(
     val swipeLeftWord: String,
     val swipeMiddle: String,
     val swipeRightWord: String,
+    val danceSameSideCd: String,
+    val danceSpeed1x: String,
+    val danceSpeedHalf: String,
+    val danceSpeedCd: String,
 )
 
 private val RU_FULL_MOONS = listOf(
@@ -68,6 +72,10 @@ private val RU_POLISH_COPY = LunariumPolishCopy(
     swipeLeftWord = "влево",
     swipeMiddle = " и ",
     swipeRightWord = "вправо",
+    danceSameSideCd = "Показать приливный захват Луны",
+    danceSpeed1x = "1×",
+    danceSpeedHalf = "0,5×",
+    danceSpeedCd = "Переключить скорость цикла",
 )
 
 private val EN_POLISH_COPY = LunariumPolishCopy(
@@ -88,6 +96,10 @@ private val EN_POLISH_COPY = LunariumPolishCopy(
     swipeLeftWord = "left",
     swipeMiddle = " and ",
     swipeRightWord = "right",
+    danceSameSideCd = "Toggle Moon tidal-lock view",
+    danceSpeed1x = "1×",
+    danceSpeedHalf = "0.5×",
+    danceSpeedCd = "Toggle cycle speed",
 )
 
 fun polishCopyFor(lang: AppLanguage): LunariumPolishCopy = when (lang) {

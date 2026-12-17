@@ -1,7 +1,5 @@
 package app.lunarium.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.*
@@ -29,8 +27,6 @@ import kotlin.random.Random
 
 private data class DustGrain(val azDeg: Float, val altDeg: Float, val rDp: Float, val alpha: Float, val phase: Float, val color: Color)
 
-private data class EclipticLabelSpot(val sx: Double, val sy: Double, val tsx1: Double, val tsy1: Double, val tsx2: Double, val tsy2: Double)
-
 private val DUST_TINTS = arrayOf(Color(0xFFFFFFFF), Color(0xFFD2E1FF), Color(0xFFBBD2FF), Color(0xFFFFECC9), Color(0xFFE6ECF8))
 
 private val SKY_DUST_GRAINS: List<DustGrain> = Random(7919).let { rng ->
@@ -48,8 +44,13 @@ private val SKY_DUST_GRAINS: List<DustGrain> = Random(7919).let { rng ->
 
 @Composable
 fun SkyAtlasFullScreenCanvas(
-    frame: SkyAtlasFrame, lang: AppLanguage, showConstellationLines: Boolean,
-    onPanZoom: (dAzDeg: Double, dAltDeg: Double, zoomFactor: Float) -> Unit, onDoubleTapReset: () -> Unit, modifier: Modifier = Modifier,
+    frame: SkyAtlasFrame,
+    lang: AppLanguage,
+    showConstellationLines: Boolean,
+    blueSpaceBackdrop: Boolean = false,
+    onPanZoom: (dAzDeg: Double, dAltDeg: Double, zoomFactor: Float) -> Unit,
+    onDoubleTapReset: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current.density
@@ -111,9 +112,6 @@ fun SkyAtlasFullScreenCanvas(
         value = withContext(Dispatchers.Default) {
             MoonTextureCache.renderMoonImageBitmap(context, 160, frame.moon.phase, frame.moon.illum, subsolarLatDeg)
         }
-    }
-    val milkyWayTex by produceState<Pair<Bitmap, BitmapShader>?>(initialValue = null) {
-        value = withContext(Dispatchers.Default) { MilkyWayTextureCache.getBitmapAndShader() }
     }
     val guestAnchorAz = remember { frame.viewAzDeg }
     val projectedDust = remember(frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg) {
@@ -187,11 +185,9 @@ fun SkyAtlasFullScreenCanvas(
                             val zoom = if (pressed >= 2) event.calculateZoom() else 1f
                             val scaleDim = max(1f, min(size.width, size.height) * 0.5f)
                             val degPerPx = (currentFov * 0.54) / scaleDim
-                            val cosAlt = cos(Math.toRadians(currentAlt)).coerceAtLeast(0.62)
-                            if (abs(pan.x) > 0.2f || abs(pan.y) > 0.2f || abs(zoom - 1f) > 0.002f) {
-                                val mostlyHoriz = abs(pan.x) >= abs(pan.y) * 0.85f
-                                val effPanY = if (mostlyHoriz) 0f else pan.y * 0.32f
-                                currentPanZoom(-(pan.x * degPerPx) / cosAlt, effPanY * degPerPx, zoom)
+                            val cosAlt = cos(Math.toRadians(currentAlt)).coerceAtLeast(0.28)
+                            if (abs(pan.x) > 0.2f || abs(zoom - 1f) > 0.002f) {
+                                currentPanZoom(-(pan.x * degPerPx) / cosAlt, 0.0, zoom)
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
                         }
@@ -200,16 +196,21 @@ fun SkyAtlasFullScreenCanvas(
             },
     ) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
-        drawRect(Color(0xFF03050C))
         val cx = size.width * 0.5f; val cy = size.height * 0.5f
         val halfSpan = min(size.width, size.height) * 0.5f
-        drawRect(Brush.radialGradient(listOf(Color(0xFF0D1B3D).copy(alpha = 0.40f), Color(0xFF060C1E).copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy * 0.85f), max(size.width, size.height) * 0.85f))
+        if (blueSpaceBackdrop) {
+            drawRect(Color(0xFF030612))
+            drawRect(Brush.radialGradient(listOf(Color(0xFF0D1B3D).copy(alpha = 0.40f), Color(0xFF060C1E).copy(alpha = 0.16f), Color.Transparent), Offset(cx, cy * 0.85f), max(size.width, size.height) * 0.85f))
+        } else {
+            drawRect(Color(0xFF000000))
+            drawRect(Brush.verticalGradient(0.0f to Color.Transparent, 0.76f to Color.Transparent, 1.0f to Color(0xFF070709).copy(alpha = 0.52f)))
+        }
         fun toPx(sx: Double, sy: Double): Offset = Offset(cx + sx.toFloat() * halfSpan, cy + sy.toFloat() * halfSpan)
 
         drawBackgroundDust(projectedDust, density, timeSec, reducedMotion, constellationEmphasis, cx, cy, halfSpan)
-        drawAtlasMilkyWay(frame.milkyWayNodes, milkyWayTex, halfSpan, frame.fovDeg, constellationEmphasis, ::toPx)
+        drawStarryMilkyWay(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg, density, timeSec, reducedMotion, constellationEmphasis, blueSpaceBackdrop)
         drawEclipticArc(frame.eclipticRuns, eclipticLabelLayout, eclipticLabelSpot, ::toPx)
-        drawBodyTrajectories(moonTrajectory, planetTrajectories, ::toPx)
+        drawBodyTrajectories(frame, moonTrajectory, planetTrajectories, density, ::toPx)
 
         if (constellationEmphasis > 0.01f) {
             val lineColor = Color(0xFFE6ECF8).copy(alpha = 0.46f * constellationEmphasis)
@@ -263,78 +264,12 @@ private fun DrawScope.drawBackgroundDust(
     dust: List<Pair<DustGrain, Offset>>, density: Float, timeSec: Float, reducedMotion: Boolean,
     emphasis: Float, cx: Float, cy: Float, halfSpan: Float,
 ) {
-    val dim = 1f - 0.22f * emphasis
+    val dim = (1f - 0.22f * emphasis) * 0.58f
     for ((g, sxy) in dust) {
         val px = cx + sxy.x * halfSpan; val py = cy + sxy.y * halfSpan
         if (px < -4f || px > size.width + 4f || py < -4f || py > size.height + 4f) continue
         val wave = if (reducedMotion) 1f else 0.80f + 0.20f * sin(timeSec * 0.85f + g.phase)
-        drawCircle(g.color.copy(alpha = (g.alpha * wave * dim).coerceIn(0.10f, 0.74f)), g.rDp * density, Offset(px, py))
-    }
-}
-
-private fun DrawScope.drawEclipticArc(
-    runs: List<List<Pair<Double, Double>>>,
-    labelLayout: TextLayoutResult,
-    labelSpot: EclipticLabelSpot?,
-    toPx: (Double, Double) -> Offset,
-) {
-    val dash = PathEffect.dashPathEffect(floatArrayOf(0.5.dp.toPx(), 8.dp.toPx()), 0f)
-    for (run in runs) {
-        if (run.size < 2) continue
-        val path = Path().apply {
-            val p0 = toPx(run[0].first, run[0].second); moveTo(p0.x, p0.y)
-            for (i in 1 until run.size) { val pt = toPx(run[i].first, run[i].second); lineTo(pt.x, pt.y) }
-        }
-        drawPath(path, LunariumColors.AccentGold.copy(alpha = 0.28f), style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
-    }
-    if (labelSpot != null) {
-        val pt = toPx(labelSpot.sx, labelSpot.sy)
-        val marginX = labelLayout.size.width * 0.5f + 12.dp.toPx()
-        if (pt.x in marginX..(size.width - marginX) && pt.y in 68.dp.toPx()..(size.height - 56.dp.toPx())) {
-            val t1 = toPx(labelSpot.tsx1, labelSpot.tsy1)
-            val t2 = toPx(labelSpot.tsx2, labelSpot.tsy2)
-            val dx = t2.x - t1.x; val dy = t2.y - t1.y
-            var ang = if (hypot(dx, dy) > 0.5f) (atan2(dy, dx) * 180.0 / PI).toFloat() else 0f
-            if (ang > 90f) ang -= 180f else if (ang <= -90f) ang += 180f
-            val rad = ang * PI.toFloat() / 180f
-            val pivot = Offset(pt.x + sin(rad) * 9.dp.toPx(), pt.y - cos(rad) * 9.dp.toPx())
-            withTransform({ rotate(ang, pivot) }) {
-                drawText(labelLayout, topLeft = Offset(pivot.x - labelLayout.size.width * 0.5f, pivot.y - labelLayout.size.height * 0.5f))
-            }
-        }
-    }
-}
-
-private fun DrawScope.drawBodyTrajectories(
-    moonTrajectory: BodyTrajectory,
-    planetTrajectories: List<Pair<SkyPlanet, BodyTrajectory>>,
-    toPx: (Double, Double) -> Offset,
-) {
-    val planetDash = PathEffect.dashPathEffect(floatArrayOf(0.4.dp.toPx(), 8.5.dp.toPx()), 0f)
-    val planetStroke = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round, pathEffect = planetDash)
-    val planetColor = Color.White.copy(alpha = 0.24f)
-    for ((_, traj) in planetTrajectories) {
-        drawTrajectoryRuns(traj.runs, planetColor, planetStroke, toPx)
-    }
-
-    val moonDash = PathEffect.dashPathEffect(floatArrayOf(0.5.dp.toPx(), 7.5.dp.toPx()), 0f)
-    val moonStroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, pathEffect = moonDash)
-    drawTrajectoryRuns(moonTrajectory.runs, Color.White.copy(alpha = 0.38f), moonStroke, toPx)
-}
-
-private fun DrawScope.drawTrajectoryRuns(
-    runs: List<List<TrajectoryPoint>>,
-    color: Color,
-    stroke: Stroke,
-    toPx: (Double, Double) -> Offset,
-) {
-    for (run in runs) {
-        if (run.size < 2) continue
-        val path = Path().apply {
-            val p0 = toPx(run[0].sx, run[0].sy); moveTo(p0.x, p0.y)
-            for (i in 1 until run.size) { val pt = toPx(run[i].sx, run[i].sy); lineTo(pt.x, pt.y) }
-        }
-        drawPath(path, color, style = stroke)
+        drawCircle(g.color.copy(alpha = (g.alpha * wave * dim).coerceIn(0.05f, 0.45f)), g.rDp * density, Offset(px, py))
     }
 }
 

@@ -25,22 +25,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
+import app.lunarium.ui.sky.SkyCompassNeedleIcon
+import app.lunarium.ui.sky.SkyOrientationHud
+import app.lunarium.ui.sky.isSkyCompassAvailable
+import app.lunarium.ui.sky.rememberSkyCompassHeading
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -55,8 +53,10 @@ fun MoonAstronomySheet(
     selectedCity: OfflineCity?,
     lang: AppLanguage,
     onOpenCityPicker: () -> Unit,
+    blueSpaceBackdrop: Boolean = false,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val copy = remember(lang) { astroCopyFor(lang) }
@@ -70,11 +70,21 @@ fun MoonAstronomySheet(
         SkyDomeMath.defaultSkyView(mh.azDeg, mh.altDeg)
     }
     var viewAzDeg by remember(defaultPose) { mutableDoubleStateOf(defaultPose.azDeg) }
-    var viewAltDeg by remember(defaultPose) { mutableDoubleStateOf(defaultPose.altDeg) }
     var fovDeg by remember { mutableDoubleStateOf(SkyDomeMath.DEFAULT_ATLAS_FOV_DEG) }
+    val viewAltDeg = SkyDomeMath.horizonAnchoredAltDeg(fovDeg)
     var resetJob by remember { mutableStateOf<Job?>(null) }
     var showConstellationLines by remember { mutableStateOf(false) }
+    var compassEnabled by remember { mutableStateOf(false) }
+    val compassAvailable = remember(context) { isSkyCompassAvailable(context) }
     var eventsExpanded by remember { mutableStateOf(false) }
+
+    val compassHeading = rememberSkyCompassHeading(enabled = compassEnabled && compassAvailable, latDeg = lat, lonDeg = lon)
+    LaunchedEffect(compassEnabled, compassHeading) {
+        if (compassEnabled && compassHeading != null) {
+            resetJob?.cancel()
+            viewAzDeg = compassHeading.azDeg
+        }
+    }
 
     BackHandler { if (eventsExpanded) eventsExpanded = false else onDismiss() }
 
@@ -100,7 +110,7 @@ fun MoonAstronomySheet(
 
     val blockerInteraction = remember { MutableInteractionSource() }
     Box(
-        Modifier.fillMaxSize().background(Color(0xFF03050C))
+        Modifier.fillMaxSize().background(if (blueSpaceBackdrop) Color(0xFF030612) else Color(0xFF000000))
             .clickable(interactionSource = blockerInteraction, indication = null) {}
             .pointerInput(Unit) {
                 awaitPointerEventScope { while (true) { awaitPointerEvent().changes.forEach { it.consume() } } }
@@ -108,22 +118,24 @@ fun MoonAstronomySheet(
     ) {
         SkyAtlasFullScreenCanvas(
             frame = skyFrame, lang = lang, showConstellationLines = showConstellationLines,
-            onPanZoom = { dAz, dAlt, zoom ->
+            blueSpaceBackdrop = blueSpaceBackdrop,
+            onPanZoom = { dAz, _, zoom ->
                 resetJob?.cancel()
+                if (compassEnabled) compassEnabled = false
                 viewAzDeg = LunarDistanceAndEvents.normalizeDeg(viewAzDeg + dAz)
-                viewAltDeg = SkyDomeMath.clampAtlasAlt(viewAltDeg + dAlt)
-                fovDeg = SkyDomeMath.clampAtlasFov(fovDeg / zoom.toDouble())
+                if (abs(zoom - 1f) > 0.002f) {
+                    fovDeg = SkyDomeMath.clampAtlasFov(fovDeg / zoom.toDouble())
+                }
             },
             onDoubleTapReset = {
                 LunariumHaptics.tickSoftTap(view)
                 resetJob?.cancel()
+                compassEnabled = false
                 val startAz = viewAzDeg; val dAz = ((defaultPose.azDeg - startAz + 540.0) % 360.0) - 180.0
-                val startAlt = viewAltDeg; val dAlt = defaultPose.altDeg - startAlt
                 val startFov = fovDeg; val dFov = SkyDomeMath.DEFAULT_ATLAS_FOV_DEG - startFov
                 resetJob = scope.launch {
                     Animatable(0f).animateTo(1f, tween(420, easing = FastOutSlowInEasing)) {
                         viewAzDeg = LunarDistanceAndEvents.normalizeDeg(startAz + dAz * value)
-                        viewAltDeg = SkyDomeMath.clampAtlasAlt(startAlt + dAlt * value)
                         fovDeg = SkyDomeMath.clampAtlasFov(startFov + dFov * value)
                     }
                 }
@@ -154,7 +166,9 @@ fun MoonAstronomySheet(
                     }
                 }
             }
-            ConstellationTogglePill(showConstellationLines, isRu) { LunariumHaptics.tickSoftTap(view); showConstellationLines = !showConstellationLines }
+            AtlasTogglePill(showConstellationLines, copy.skyConstellationsLabel, { LunariumHaptics.tickSoftTap(view); showConstellationLines = !showConstellationLines }) { fg ->
+                BigDipperIcon(color = fg, modifier = Modifier.size(13.dp))
+            }
             LunariumGoldCloseButton(onClick = onDismiss, contentDescription = copy.closeLabel)
         }
 
@@ -180,13 +194,23 @@ fun MoonAstronomySheet(
                 )
             }
             if (!eventsExpanded) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier.clip(CircleShape).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, CircleShape)
-                        .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); eventsExpanded = true }.padding(horizontal = 16.dp, vertical = 9.dp),
-                ) {
-                    if (hasNearbyEvent) Box(Modifier.size(6.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
-                    Text(if (isRu) "События неба ▲" else "Sky events ▲", color = LunariumColors.Text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (compassAvailable) {
+                        AtlasTogglePill(
+                            active = compassEnabled,
+                            label = copy.skyCompassLabel,
+                            onClick = { LunariumHaptics.tickSoftTap(view); resetJob?.cancel(); compassEnabled = !compassEnabled },
+                            icon = { fg -> SkyCompassNeedleIcon(color = fg, modifier = Modifier.size(13.dp)) },
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        modifier = Modifier.clip(CircleShape).background(LunariumColors.SurfaceGlass).border(1.dp, LunariumColors.Border, CircleShape)
+                            .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); eventsExpanded = true }.padding(horizontal = 16.dp, vertical = 9.dp),
+                    ) {
+                        if (hasNearbyEvent) Box(Modifier.size(6.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
+                        Text(if (isRu) "События неба ▲" else "Sky events ▲", color = LunariumColors.Text, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
@@ -258,21 +282,17 @@ fun MoonAstronomySheet(
 }
 
 @Composable
-private fun ConstellationTogglePill(active: Boolean, isRu: Boolean, onClick: () -> Unit) {
+private fun AtlasTogglePill(active: Boolean, label: String, onClick: () -> Unit, icon: @Composable (Color) -> Unit) {
     val border = if (active) LunariumColors.AccentGold.copy(alpha = 0.82f) else LunariumColors.Border
     val bg = if (active) LunariumColors.AccentGold.copy(alpha = 0.24f) else LunariumColors.SurfaceGlass
     val fg = if (active) LunariumColors.AccentGold else LunariumColors.Muted
     Row(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier.clip(CircleShape).background(bg).border(if (active) 1.2.dp else 1.dp, border, CircleShape)
-            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 9.dp, vertical = 7.dp),
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp),
     ) {
-        BigDipperIcon(color = fg, modifier = Modifier.size(13.dp))
-        Text(
-            if (isRu) "Созвездия" else "Constellations",
-            color = fg, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1, softWrap = false,
-        )
+        icon(fg)
+        Text(label, color = fg, fontSize = 11.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
 
@@ -297,49 +317,6 @@ private fun formatMoonReadout(moon: SkyAtlasMoon, isRu: Boolean): String {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(dateText, color = accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(70.dp))
         Text(title, color = LunariumColors.Text, fontSize = 11.5.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun SkyOrientationHud(viewAzDeg: Double, viewAltDeg: Double, isRu: Boolean) {
-    val textMeasurer = rememberTextMeasurer()
-    val density = LocalDensity.current.density
-    val compassLayouts = remember(isRu, density) {
-        val st = TextStyle(color = Color(0xFFD0D8E8), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp)
-        SkyDomeMath.compassCardinals().map { (en, ru, az) -> az to textMeasurer.measure(if (isRu) ru else en, st) }
-    }
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Box(
-            modifier = Modifier.clip(CircleShape).background(Color(0x88070B16))
-                .border(0.75.dp, LunariumColors.Border, CircleShape).padding(horizontal = 11.dp, vertical = 4.dp),
-        ) {
-            Text(SkyDomeMath.formatCompassHeading(viewAzDeg, viewAltDeg, isRu), color = LunariumColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-        }
-        Canvas(
-            modifier = Modifier.widthIn(min = 210.dp, max = 250.dp).height(24.dp).clip(CircleShape)
-                .background(Color(0x78070B16)).border(0.75.dp, LunariumColors.Border.copy(alpha = 0.7f), CircleShape),
-        ) {
-            val cx = size.width * 0.5f; val cy = size.height * 0.5f; val halfSpanDeg = 76.0
-            val pxPerDeg = (size.width * 0.5f / halfSpanDeg).toFloat()
-            for (step in 0 until 24) {
-                val az = step * 15.0
-                val delta = ((az - viewAzDeg + 540.0) % 360.0) - 180.0
-                if (abs(delta) > halfSpanDeg) continue
-                val x = cx + delta.toFloat() * pxPerDeg
-                val fade = (1f - (abs(delta) / halfSpanDeg).toFloat().let { it * it }).coerceIn(0f, 1f)
-                val major = step % 3 == 0
-                drawLine(Color(0xFFD0D8E8).copy(alpha = (if (major) 0.45f else 0.22f) * fade), Offset(x, size.height - (if (major) 5f else 3.5f) * density), Offset(x, size.height), 1.dp.toPx())
-            }
-            for ((az, layout) in compassLayouts) {
-                val delta = ((az - viewAzDeg + 540.0) % 360.0) - 180.0
-                if (abs(delta) > halfSpanDeg - 8.0) continue
-                val x = cx + delta.toFloat() * pxPerDeg
-                val fade = (1f - (abs(delta) / (halfSpanDeg - 6.0)).toFloat().let { it * it }).coerceIn(0f, 1f)
-                drawText(layout, alpha = 0.9f * fade, topLeft = Offset(x - layout.size.width * 0.5f, cy - layout.size.height * 0.52f))
-            }
-            drawLine(LunariumColors.AccentGold, Offset(cx, 0f), Offset(cx, 5.5.dp.toPx()), 1.8.dp.toPx(), StrokeCap.Round)
-            drawCircle(LunariumColors.AccentGold, 1.8.dp.toPx(), Offset(cx, size.height - 2.dp.toPx()))
-        }
     }
 }
 

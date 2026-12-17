@@ -112,13 +112,21 @@ class SkyDomeMathTest {
 
     @Test
     fun defaultSkyViewAimsAtHighMoonOrFallsBackSouth() {
+        val nearZenith = SkyDomeMath.defaultSkyView(moonAzDeg = 245.0, moonAltDeg = 85.0)
+        assertEquals(245.0, nearZenith.azDeg, 1e-6)
+        assertEquals(SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, nearZenith.altDeg, 1e-6)
+
         val high = SkyDomeMath.defaultSkyView(moonAzDeg = 245.0, moonAltDeg = 75.0)
         assertEquals(245.0, high.azDeg, 1e-6)
-        assertEquals(SkyDomeMath.MAX_ATLAS_ALT_DEG, high.altDeg, 1e-6)
+        assertEquals(SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, high.altDeg, 1e-6)
 
         val mid = SkyDomeMath.defaultSkyView(moonAzDeg = 112.0, moonAltDeg = 38.0)
         assertEquals(112.0, mid.azDeg, 1e-6)
-        assertEquals(38.0, mid.altDeg, 1e-6)
+        assertEquals(SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, mid.altDeg, 1e-6)
+
+        val lowVisible = SkyDomeMath.defaultSkyView(moonAzDeg = 135.0, moonAltDeg = 6.0)
+        assertEquals(135.0, lowVisible.azDeg, 1e-6)
+        assertEquals(SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, lowVisible.altDeg, 1e-6)
 
         val low = SkyDomeMath.defaultSkyView(moonAzDeg = 90.0, moonAltDeg = 2.5)
         assertEquals(180.0, low.azDeg, 1e-6)
@@ -143,8 +151,7 @@ class SkyDomeMathTest {
 
     @Test
     fun clampsAtlasFovAndFormatsCompassHeadingAndProjectsEcliptic() {
-        assertEquals(45.0, SkyDomeMath.DEFAULT_ATLAS_FOV_DEG, 1e-6)
-        assertTrue("Default FOV must be <= 48°", SkyDomeMath.DEFAULT_ATLAS_FOV_DEG <= 48.0)
+        assertEquals(54.0, SkyDomeMath.DEFAULT_ATLAS_FOV_DEG, 1e-6)
         assertEquals(28.0, SkyDomeMath.clampAtlasFov(18.0), 1e-6)
         assertEquals(84.0, SkyDomeMath.clampAtlasFov(115.0), 1e-6)
         assertEquals(64.0, SkyDomeMath.clampAtlasFov(64.0), 1e-6)
@@ -167,33 +174,29 @@ class SkyDomeMathTest {
     }
 
     @Test
-    fun lowerAnchoredHorizonBoundsKeepHorizonInLowerViewport() {
-        assertEquals(36.0, SkyDomeMath.MIN_ATLAS_ALT_DEG, 1e-6)
-        assertEquals(40.0, SkyDomeMath.MAX_ATLAS_ALT_DEG, 1e-6)
+    fun horizonAnchoredAltDegLocksHorizonPixelPositionAcrossZoom() {
+        assertEquals(18.0, SkyDomeMath.MIN_ATLAS_ALT_DEG, 1e-6)
+        assertEquals(60.0, SkyDomeMath.MAX_ATLAS_ALT_DEG, 1e-6)
         assertEquals(38.0, SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, 1e-6)
         assertEquals(SkyDomeMath.MIN_ATLAS_ALT_DEG, SkyDomeMath.clampAtlasAlt(5.0), 1e-6)
         assertEquals(SkyDomeMath.MAX_ATLAS_ALT_DEG, SkyDomeMath.clampAtlasAlt(88.0), 1e-6)
-        assertEquals(38.0, SkyDomeMath.clampAtlasAlt(38.0), 1e-6)
+        assertEquals(38.5, SkyDomeMath.clampAtlasAlt(38.5), 1e-6)
+        assertEquals(SkyDomeMath.DEFAULT_ATLAS_ALT_DEG, SkyDomeMath.horizonAnchoredAltDeg(SkyDomeMath.DEFAULT_ATLAS_FOV_DEG), 1e-6)
 
-        val lowVisibleMoon = SkyDomeMath.defaultSkyView(moonAzDeg = 135.0, moonAltDeg = 12.0)
-        assertEquals(135.0, lowVisibleMoon.azDeg, 1e-6)
-        assertEquals(SkyDomeMath.MIN_ATLAS_ALT_DEG, lowVisibleMoon.altDeg, 1e-6)
-
-        val lowestFrame = SkyDomeMath.projectSkyAtlas(
-            epochMillis = sampleEpochMillis, latDeg = 50.0, lonDeg = 15.0,
-            viewAzDeg = 180.0, viewAltDeg = 5.0, fovDeg = SkyDomeMath.MAX_ATLAS_FOV_DEG,
-        )
-        assertEquals(SkyDomeMath.MIN_ATLAS_ALT_DEG, lowestFrame.viewAltDeg, 1e-6)
-        val southLow = lowestFrame.compassPoints.first { it.labelEn == "S" }
-        assertTrue("Horizon center at min alt must stay cleanly in lower viewport (sy >= 0.72), was ${southLow.sy}", southLow.sy >= 0.72)
-
-        val highestFrame = SkyDomeMath.projectSkyAtlas(
-            epochMillis = sampleEpochMillis, latDeg = 50.0, lonDeg = 15.0,
-            viewAzDeg = 180.0, viewAltDeg = 88.0, fovDeg = SkyDomeMath.DEFAULT_ATLAS_FOV_DEG,
-        )
-        assertEquals(SkyDomeMath.MAX_ATLAS_ALT_DEG, highestFrame.viewAltDeg, 1e-6)
-        val southHigh = highestFrame.compassPoints.first { it.labelEn == "S" }
-        assertTrue("Horizon center at max alt must stay cleanly in lower viewport (sy >= 0.72), was ${southHigh.sy}", southHigh.sy >= 0.72)
+        val defaultPt = SkyDomeMath.projectHorizontalToAtlas(
+            altDeg = 0.0, azDeg = 180.0, viewAzDeg = 180.0,
+            viewAltDeg = SkyDomeMath.horizonAnchoredAltDeg(SkyDomeMath.DEFAULT_ATLAS_FOV_DEG),
+            fovDeg = SkyDomeMath.DEFAULT_ATLAS_FOV_DEG,
+        )!!
+        for (fov in listOf(28.0, 40.0, 54.0, 70.0, 84.0)) {
+            val anchoredAlt = SkyDomeMath.horizonAnchoredAltDeg(fov)
+            val pt = SkyDomeMath.projectHorizontalToAtlas(
+                altDeg = 0.0, azDeg = 180.0, viewAzDeg = 180.0,
+                viewAltDeg = anchoredAlt, fovDeg = fov,
+            )
+            assertTrue("Horizon center must project at fov=$fov", pt != null)
+            assertEquals("Horizon sy must stay pixel-locked at fov=$fov", defaultPt.second, pt!!.second, 1e-4)
+        }
 
         val defaultFrame = SkyDomeMath.projectSkyAtlas(
             epochMillis = sampleEpochMillis, latDeg = 50.0, lonDeg = 15.0,
@@ -201,9 +204,7 @@ class SkyDomeMathTest {
         )
         val southDefault = defaultFrame.compassPoints.first { it.labelEn == "S" }
         val yFractionOn360x760 = 0.5 + southDefault.sy * (180.0 / 760.0)
-        val yFractionOn412x915 = 0.5 + southDefault.sy * (206.0 / 915.0)
-        assertTrue("Default horizon must sit at 86-93% of 360x760 viewport, was $yFractionOn360x760", yFractionOn360x760 in 0.86..0.93)
-        assertTrue("Default horizon must sit at 86-93% of 412x915 viewport, was $yFractionOn412x915", yFractionOn412x915 in 0.86..0.93)
+        assertTrue("Default 38° horizon with 54° FOV sits in lower viewport (0.78..0.90), was $yFractionOn360x760", yFractionOn360x760 in 0.78..0.90)
     }
 
     @Test
@@ -306,5 +307,29 @@ class SkyDomeMathTest {
             "Saturn trajectory runs must contain the exact dt=0 Saturn center",
             saturnTraj.runs.flatten().any { it.dtMillis == 0L && abs(it.sx - saturnProj.sx) < 1e-9 && abs(it.sy - saturnProj.sy) < 1e-9 },
         )
+
+        val allMoonPts = moonTraj.runs.flatten()
+        assertTrue("Moon diurnal arc points must remain above horizon (alt >= 0)", allMoonPts.all { it.altDeg >= -1e-6 })
+        val spanHours = (allMoonPts.last().dtMillis - allMoonPts.first().dtMillis) / 3_600_000.0
+        assertTrue("Moon diurnal arc must be an open rise-to-set arc (<22h), was ${spanHours}h", spanHours in 2.0..22.0)
+    }
+
+    @Test
+    fun eclipticAcrossVernalEquinoxHasSingleSeamlessRunWithNoZero360Break() {
+        val equinoxEpoch = (0 until 24).map { sampleEpochMillis + it * 3_600_000L }.first { t ->
+            val lst = SkyDomeMath.localSiderealDeg(t, 15.0)
+            SkyDomeMath.equatorialToHorizontal(0.0, 0.0, 50.0, lst).altDeg >= 25.0
+        }
+        val lst = SkyDomeMath.localSiderealDeg(equinoxEpoch, 15.0)
+        val vernalHoriz = SkyDomeMath.equatorialToHorizontal(0.0, 0.0, 50.0, lst)
+        val frame = SkyDomeMath.projectSkyAtlas(
+            epochMillis = equinoxEpoch, latDeg = 50.0, lonDeg = 15.0,
+            viewAzDeg = vernalHoriz.azDeg, viewAltDeg = vernalHoriz.altDeg, fovDeg = SkyDomeMath.DEFAULT_ATLAS_FOV_DEG,
+        )
+        assertEquals("Ecliptic across 0°/360° Vernal Equinox must form a single continuous run", 1, frame.eclipticRuns.size)
+        val run = frame.eclipticRuns.first()
+        assertTrue("Ecliptic run should have dense points (>= 30), had ${run.size}", run.size >= 30)
+        val maxStep = run.zipWithNext { a, b -> hypot(b.first - a.first, b.second - a.second) }.maxOrNull() ?: 0.0
+        assertTrue("Ecliptic run must have smooth step spacing with zero seam jump, max=$maxStep", maxStep < 0.25)
     }
 }

@@ -10,6 +10,7 @@
 - [2026-12-15 — D-07: Phase 2 Permission Policy for Offline Reminders, Reboot Persistence & Glance](#2026-12-15--d-07-phase-2-permission-policy-for-offline-reminders-reboot-persistence--glance)
 - [2026-12-15 — D-08: Direct-Distribution Seamless In-App APK Self-Update (`REQUEST_INSTALL_PACKAGES`)](#2026-12-15--d-08-direct-distribution-seamless-in-app-apk-self-update-request_install_packages)
 - [2026-12-15 — D-09: Immersive & Hypnotic Night-Sky Motion Canon](#2026-12-15--d-09-immersive--hypnotic-night-sky-motion-canon)
+- [2026-12-17 — D-10: Test-First Side-by-Side APK Policy & Executor-Only Builds](#2026-12-17--d-10-test-first-side-by-side-apk-policy--executor-only-builds)
 
 ---
 
@@ -59,3 +60,8 @@
 - **Decision:** Host secondary inspection experiences (such as Calendar's Moon Window) as serene dimmed full-screen overlays (`AnimatedVisibility` fade/scale with `BackHandler` and scrim dismiss) directly over the active tab with zero auto-dismiss timers, zero forced tab switches, and target-state crossfaded labels decoupled from smooth Moon phase interpolation (`tween(520, FastOutSlowInEasing)`). Pair this with calm dark-glass secondary accents (`CountdownBg`/`CountdownBorder`/`CountdownText`), multi-layer starfield + Milky Way stardust parallax (`StarDustField`), shuffled counter-free fact cards, and `isSystemReducedMotion`-gated animations.
 - **Why:** Abruptly hijacking Tab 1 -> Tab 0 and auto-rewinding after 3 seconds flashed intermediate phases/weekdays and disoriented the user, while loud gold/blue secondary pills competed with the Moon focal point. Calm dimmed overlays, deep multi-layer parallax, and unhurried eased motion keep the Moon serene and central while respecting system reduced-motion preferences.
 - **Rejected Alternatives:** Cross-tab navigation with auto-rewind (`CalendarMoonPreview` — disorienting tab switch and flashing intermediate text); static un-animated modal swap (loses the hypnotic lunar feel).
+
+### 2026-12-17 — D-10: Test-First Side-by-Side APK Policy & Executor-Only Builds
+- **Decision:** Do **not** build release APKs (`Lunarium.apk`) until changes are visually reviewed and approved by the owner in the side-by-side test build (`Lunarium-Test.apk`, «Лунариум Тест»). Delegate all APK builds and heavy verification suites strictly to an `executor` worker rather than running them directly from Architect.
+- **Why:** Building both release and test APKs during iteration wastes build time and duplicates work before UI/visual changes are confirmed on-device, while delegating builds to `executor` preserves Architect context and respects the 5-role budget.
+- **Rejected Alternatives:** Building both `assembleRelease` and `assembleLocalTest` on every visual iteration (slow double work); running APK builds directly as Architect.

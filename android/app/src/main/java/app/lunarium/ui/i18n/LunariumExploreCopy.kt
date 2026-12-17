@@ -27,6 +27,7 @@ data class LunariumExploreCopy(
     val sizeLabel: String,
     val pauseLabel: String,
     val playLabel: String,
+    val tidalLockHint: String,
     val isRu: Boolean,
     val features: Map<String, FeatureCopy>,
 ) {
@@ -160,6 +161,7 @@ private val RU_EXPLORE_COPY = LunariumExploreCopy(
     sizeLabel = "Масштаб",
     pauseLabel = "Пауза",
     playLabel = "Играть",
+    tidalLockHint = "Одной стороной к Земле · 27,3 дн.",
     isRu = true,
     features = RU_FEATURES,
 )
@@ -186,6 +188,7 @@ private val EN_EXPLORE_COPY = LunariumExploreCopy(
     sizeLabel = "Size",
     pauseLabel = "Pause",
     playLabel = "Play",
+    tidalLockHint = "Same side to Earth · 27.3 d",
     isRu = false,
     features = EN_FEATURES,
 )
