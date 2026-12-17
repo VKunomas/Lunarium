@@ -2,6 +2,7 @@ package app.lunarium.domain.astronomy
 
 import app.lunarium.ui.sky.EARTH_SYNODIC_MONTH_DAYS
 import app.lunarium.ui.sky.computeEarthOrbitPose
+import app.lunarium.ui.sky.oppositeEarthPhase
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -156,5 +157,18 @@ class MoonLightingAndScrubTest {
             }
         }
         assertTrue(sawLeftHalf && sawRightHalf)
+    }
+
+    @Test
+    fun oppositeEarthPhaseAndPoseWrapSmoothlyAcrossSynodicBoundary() {
+        val before = oppositeEarthPhase(0.999)
+        val after = oppositeEarthPhase(0.001)
+        val delta = ((after - before + 1.0) % 1.0)
+        assertEquals(0.002, delta, 1e-6)
+
+        val endPose = computeEarthOrbitPose(scrubOffsetDays = EARTH_SYNODIC_MONTH_DAYS - 0.01, moonPhase = 0.999, idleSec = 0f)
+        val startPose = computeEarthOrbitPose(scrubOffsetDays = 0.01, moonPhase = 0.001, idleSec = 0f)
+        assertEquals(endPose.visible, startPose.visible)
+        assertTrue(kotlin.math.abs(startPose.offsetXFrac - endPose.offsetXFrac) < 0.02f)
     }
 }

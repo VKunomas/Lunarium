@@ -108,6 +108,8 @@ fun LunariumApp(
     }
     var stoppedSinceResume by remember { mutableStateOf(false) }
     var welcomePending by remember { mutableStateOf(true) }
+    var lastHandledMoonReset by remember { mutableIntStateOf(moonResetSignal) }
+    var overlayResetEpoch by remember { mutableIntStateOf(0) }
 
     fun dismissTransientOverlays() {
         overlayEpochMillis = null
@@ -154,12 +156,26 @@ fun LunariumApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(moonResetSignal) {
-        if (moonResetSignal > 0) {
-            dismissTransientOverlays()
-            isScrubbingMoon = false
-            navigateToPage(LunariumTab.MOON.ordinal, animate = false, playHaptic = false)
+    if (moonResetSignal != lastHandledMoonReset) {
+        lastHandledMoonReset = moonResetSignal
+        dismissTransientOverlays()
+        isScrubbingMoon = false
+        overlayResetEpoch++
+        if (requestedTab == null) {
+            lastHapticPage = LunariumTab.MOON.ordinal
+            programmaticTargetPage = null
+            tabTransition.snapToPageSync(LunariumTab.MOON.ordinal)
             welcomePending = true
+        } else {
+            welcomePending = requestedTab == LunariumTab.MOON
+        }
+    }
+
+    LaunchedEffect(moonResetSignal) {
+        if (moonResetSignal > 0 && requestedTab == null &&
+            (pagerState.currentPage != LunariumTab.MOON.ordinal || pagerState.currentPageOffsetFraction != 0f)
+        ) {
+            navigateToPage(LunariumTab.MOON.ordinal, animate = false, playHaptic = false)
         }
     }
 
@@ -211,11 +227,13 @@ fun LunariumApp(
 
     val currentTab = LunariumTab.entries[pagerState.currentPage]
     val hasModalOverlay = exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null || showSecrets || activeMyMoonSheet != null
-    val chromeAlpha by animateFloatAsState(
-        targetValue = if (showSecrets) 0f else 1f,
-        animationSpec = tween(if (reducedMotion) 0 else 300),
-        label = "secrets_chrome_fade",
-    )
+    val chromeAlpha by key(overlayResetEpoch) {
+        animateFloatAsState(
+            targetValue = if (showSecrets) 0f else 1f,
+            animationSpec = tween(if (reducedMotion) 0 else 300),
+            label = "secrets_chrome_fade",
+        )
+    }
 
     LunariumTheme {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -323,43 +341,45 @@ fun LunariumApp(
                 }
             }
 
-            LunariumAppOverlays(
-                context = context,
-                prefs = prefs,
-                lang = lang,
-                strings = strings,
-                updateState = updateState,
-                downloadState = downloadState,
-                updateActions = updateActions,
-                hapticsEnabled = hapticsEnabled,
-                reducedMotion = reducedMotion,
-                userProfile = userProfile,
-                cities = cities,
-                selectedCity = selectedCity,
-                exploreOverlay = exploreOverlay,
-                showSettings = showSettings,
-                showCityPicker = showCityPicker,
-                overlayEpochMillis = overlayEpochMillis,
-                lastOverlayMillis = lastOverlayMillis,
-                showSecrets = showSecrets,
-                activeMyMoonSheet = activeMyMoonSheet,
-                activeMyMoonEval = activeMyMoonEval,
-                activeMyMoonYmd = activeMyMoonYmd,
-                activeMyMoonLens = activeMyMoonLens,
-                latestVerdictQuote = latestVerdictQuote,
-                selectedBreathingMode = selectedBreathingMode,
-                onUserProfileChange = { userProfile = it },
-                onLangChange = { lang = it },
-                onHapticsChange = { hapticsEnabled = it },
-                onClearExploreOverlay = { exploreOverlay = null },
-                onShowCityPicker = { showCityPicker = true },
-                onDismissCityPicker = { showCityPicker = false },
-                onDismissSettings = { showSettings = false },
-                onDismissCalendarOverlay = { overlayEpochMillis = null },
-                onDismissSecrets = { showSecrets = false },
-                onDismissMyMoonSheet = { activeMyMoonSheet = null },
-                onJournalChanged = { count -> journalCount = count; journalRefreshTick++ },
-            )
+            key(overlayResetEpoch) {
+                LunariumAppOverlays(
+                    context = context,
+                    prefs = prefs,
+                    lang = lang,
+                    strings = strings,
+                    updateState = updateState,
+                    downloadState = downloadState,
+                    updateActions = updateActions,
+                    hapticsEnabled = hapticsEnabled,
+                    reducedMotion = reducedMotion,
+                    userProfile = userProfile,
+                    cities = cities,
+                    selectedCity = selectedCity,
+                    exploreOverlay = exploreOverlay,
+                    showSettings = showSettings,
+                    showCityPicker = showCityPicker,
+                    overlayEpochMillis = overlayEpochMillis,
+                    lastOverlayMillis = lastOverlayMillis,
+                    showSecrets = showSecrets,
+                    activeMyMoonSheet = activeMyMoonSheet,
+                    activeMyMoonEval = activeMyMoonEval,
+                    activeMyMoonYmd = activeMyMoonYmd,
+                    activeMyMoonLens = activeMyMoonLens,
+                    latestVerdictQuote = latestVerdictQuote,
+                    selectedBreathingMode = selectedBreathingMode,
+                    onUserProfileChange = { userProfile = it },
+                    onLangChange = { lang = it },
+                    onHapticsChange = { hapticsEnabled = it },
+                    onClearExploreOverlay = { exploreOverlay = null },
+                    onShowCityPicker = { showCityPicker = true },
+                    onDismissCityPicker = { showCityPicker = false },
+                    onDismissSettings = { showSettings = false },
+                    onDismissCalendarOverlay = { overlayEpochMillis = null },
+                    onDismissSecrets = { showSecrets = false },
+                    onDismissMyMoonSheet = { activeMyMoonSheet = null },
+                    onJournalChanged = { count -> journalCount = count; journalRefreshTick++ },
+                )
+            }
         }
     }
 }

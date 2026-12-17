@@ -1,0 +1,221 @@
+package app.lunarium.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.lunarium.data.JournalMood
+import app.lunarium.domain.astronomy.MoonInfo
+import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.astronomy.VerdictFocusLens
+import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.MyMoonK10Copy
+import app.lunarium.ui.i18n.MyMoonK10cVerdictCopy
+import app.lunarium.ui.i18n.myMoonK10cCopyFor
+import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.theme.LunariumColors
+import java.util.Locale
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
+/**
+ * Journal entry editor card with live textured MoonDiskCanvas, reflection prompt,
+ * optional verdict quote chip, mood pills, and note input.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun JournalEditorCard(
+    copy: MyMoonK10Copy,
+    locale: Locale,
+    liveMoon: MoonInfo,
+    isEditingExisting: Boolean,
+    selectedMood: JournalMood,
+    note: String,
+    onMoodChange: (JournalMood) -> Unit,
+    onNoteChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+    lang: AppLanguage = AppLanguage.RU,
+    activeLens: VerdictFocusLens = VerdictFocusLens.GENERAL,
+    gender: ProfileGender = ProfileGender.UNSPECIFIED,
+    verdictQuote: String? = null,
+) {
+    val view = LocalView.current
+    val k10cCopy = remember(lang) { myMoonK10cCopyFor(lang) }
+    val liveLunarDay = remember(liveMoon.age) { floor(liveMoon.age).toInt().coerceIn(0, 29) + 1 }
+    val liveIllumPct = remember(liveMoon.illum) { (liveMoon.illum * 100.0).roundToInt().coerceIn(0, 100) }
+    val liveDayLabel = remember(copy.passportLunarDayTemplate, liveLunarDay, locale) {
+        String.format(locale, copy.passportLunarDayTemplate, liveLunarDay)
+    }
+    val reflectionPrompt = remember(lang, gender, liveMoon.nameIndex, activeLens) {
+        MyMoonK10cVerdictCopy.journalReflectionPrompt(lang, gender, liveMoon.nameIndex, activeLens)
+    }
+    val trimmedQuote = remember(verdictQuote) { verdictQuote?.trim().orEmpty() }
+
+    Surface(
+        color = LunariumColors.SurfaceGlass,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.38f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (isEditingExisting) copy.journalEditTitle else copy.journalAddButton,
+                    color = LunariumColors.AccentGold,
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = liveDayLabel,
+                            color = LunariumColors.AccentSilver,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                        Text(
+                            text = "$liveIllumPct%",
+                            color = LunariumColors.AccentGold,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                        )
+                    }
+                    MoonDiskCanvas(
+                        phase = liveMoon.phase,
+                        illum = liveMoon.illum,
+                        diskSize = 44.dp,
+                        renderSizePx = 192,
+                        interactive = false,
+                        animateIdle = false,
+                        accessibilityLabel = "$liveDayLabel · $liveIllumPct%",
+                    )
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                JournalMood.entries.forEach { mood ->
+                    val selected = mood == selectedMood
+                    Surface(
+                        color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.20f) else Color(0x42101524),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border),
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onMoodChange(mood) },
+                    ) {
+                        Text(
+                            text = copy.moodLabels[mood.name] ?: mood.name,
+                            color = if (selected) LunariumColors.AccentGold else LunariumColors.AccentSilver,
+                            fontSize = 11.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+            }
+            Surface(
+                color = Color(0x36121728),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = k10cCopy.journalPromptLabel,
+                        color = LunariumColors.AccentGold.copy(alpha = 0.85f),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.4.sp,
+                    )
+                    Text(
+                        text = reflectionPrompt,
+                        color = LunariumColors.AccentSilver,
+                        fontSize = 12.5.sp,
+                        lineHeight = 17.sp,
+                    )
+                }
+            }
+            if (trimmedQuote.isNotEmpty()) {
+                Surface(
+                    color = LunariumColors.AccentGold.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(role = Role.Button) {
+                            LunariumHaptics.tickSoftTap(view)
+                            val updated = when {
+                                note.isBlank() -> trimmedQuote
+                                note.contains(trimmedQuote) -> note
+                                else -> "${note.trimEnd()}\n$trimmedQuote"
+                            }
+                            onNoteChange(updated)
+                        },
+                ) {
+                    Text(
+                        text = k10cCopy.journalUseVerdictQuoteChip,
+                        color = LunariumColors.AccentGold,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                    )
+                }
+            }
+            OutlinedTextField(
+                value = note,
+                onValueChange = onNoteChange,
+                placeholder = { Text(copy.journalNotePlaceholder, color = LunariumColors.Muted, fontSize = 13.sp) },
+                minLines = 3,
+                maxLines = 5,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = LunariumColors.AccentGold,
+                    unfocusedBorderColor = LunariumColors.Border,
+                    focusedTextColor = LunariumColors.Text,
+                    unfocusedTextColor = LunariumColors.Text,
+                    cursorColor = LunariumColors.AccentGold,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                if (isEditingExisting) TextButton(onClick = onDelete) { Text(copy.journalDeleteButton, color = Color(0xFFE58D8D), fontSize = 12.5.sp) } else Spacer(Modifier.width(1.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onCancel) { Text(copy.journalCancelButton, color = LunariumColors.Muted, fontSize = 12.5.sp) }
+                    OutlinedButton(
+                        onClick = onSave,
+                        border = BorderStroke(1.dp, LunariumColors.AccentGold),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LunariumColors.AccentGold),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    ) { Text(copy.journalSaveButton, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+}

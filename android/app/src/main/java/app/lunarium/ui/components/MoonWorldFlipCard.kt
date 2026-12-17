@@ -48,23 +48,18 @@ fun MoonWorldFlipCard(
     val view = LocalView.current
     val isRu = strings.lang == AppLanguage.RU
 
-    val factDeck = remember(facts) { facts.indices.shuffled() }
-    var factStep by remember(facts) { mutableIntStateOf(0) }
+    val factDeck = remember(facts) { facts.indices.shuffled() }; var factStep by remember(facts) { mutableIntStateOf(0) }
     val factIdx = factDeck[((factStep % factDeck.size) + factDeck.size) % factDeck.size]
-
-    val quizDeck = remember { MoonWorldQuizRepository.allQuestions().shuffled() }
-    var quizStep by remember { mutableIntStateOf(0) }
+    val quizDeck = remember { MoonWorldQuizRepository.allQuestions().shuffled() }; var quizStep by remember { mutableIntStateOf(0) }
     val quizItem = quizDeck[((quizStep % quizDeck.size) + quizDeck.size) % quizDeck.size]
 
     val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var discoveredIds by remember { mutableStateOf(loadIdSet(prefs, KEY_QUIZ_DISCOVERED)) }
     var correctIds by remember { mutableStateOf(loadIdSet(prefs, KEY_QUIZ_CORRECT_IDS)) }
-    var isQuizMode by remember { mutableStateOf(false) }
-    var flipSeq by remember { mutableIntStateOf(0) }
-    var isFlipping by remember { mutableStateOf(false) }
-    var celebrationSeq by remember { mutableIntStateOf(0) }
-    val tokenTwistAngle = remember { Animatable(0f) }
-    val cardFlipAngle = remember { Animatable(0f) }
+    var seenQuizFlipCue by remember { mutableStateOf(AmbientCuePrefs.isSeen(prefs, AmbientCueId.MOON_WORLD_QUIZ_FLIP)) }
+    var isQuizMode by remember { mutableStateOf(false) }; var flipSeq by remember { mutableIntStateOf(0) }
+    var isFlipping by remember { mutableStateOf(false) }; var celebrationSeq by remember { mutableIntStateOf(0) }
+    val tokenTwistAngle = remember { Animatable(0f) }; val cardFlipAngle = remember { Animatable(0f) }
 
     LaunchedEffect(flipSeq) {
         if (flipSeq == 0) return@LaunchedEffect
@@ -81,15 +76,24 @@ fun MoonWorldFlipCard(
     }
 
     val flipAngle = cardFlipAngle.value
-    val showQuizFace = flipAngle >= 90f
-    val displayRotation = if (showQuizFace) flipAngle - 180f else flipAngle
-    val rawTokenAngle = tokenTwistAngle.value
-    val tokenPastHalf = abs(rawTokenAngle) >= 90f
+    val showQuizFace = flipAngle >= 90f; val displayRotation = if (showQuizFace) flipAngle - 180f else flipAngle
+    val rawTokenAngle = tokenTwistAngle.value; val tokenPastHalf = abs(rawTokenAngle) >= 90f
     val tokenShowQuiz = if (isFlipping) (if (tokenPastHalf) isQuizMode else !isQuizMode) else showQuizFace
     val displayTokenRotation = if (tokenPastHalf) rawTokenAngle - sign(rawTokenAngle) * 180f else rawTokenAngle
     val activeCategory = if (showQuizFace) quizItem.category else MoonWorldQuizRepository.classifyFactCategory(facts[factIdx])
     val quizTitle = if (quizItem.kind == QuizKind.TRUE_OR_MYTH) (if (isRu) "Правда или миф" else "Fact or Myth") else (if (isRu) "Угадай" else "Guess")
     val cardTitle = if (showQuizFace) quizTitle else strings.factTitle
+    val cardKicker = if (showQuizFace) (if (isRu) "ПРОВЕРЬ СЕБЯ" else "SELF-CHECK QUIZ") else (if (isRu) "АСТРОНОМИЯ И ФАКТЫ" else "ASTRONOMY & FACTS")
+    val quizCueActive = !seenQuizFlipCue && !isQuizMode && !showQuizFace
+    val quizCuePulse = rememberAmbientCuePulse(active = quizCueActive, reducedMotion = reducedMotion)
+    val onFlipCard = {
+        if (!isFlipping) {
+            playCoinFlipHaptic(view)
+            if (!seenQuizFlipCue) { seenQuizFlipCue = true; AmbientCuePrefs.markSeen(prefs, AmbientCueId.MOON_WORLD_QUIZ_FLIP) }
+            isQuizMode = !isQuizMode
+            flipSeq++
+        }
+    }
 
     Surface(
         color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border),
@@ -99,21 +103,21 @@ fun MoonWorldFlipCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = cardTitle,
-                    color = LunariumColors.Text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                )
+                Text(cardKicker, color = LunariumColors.AccentGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.7.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CategoryPill(category = activeCategory, isRu = isRu)
-                    CoinFlipToken(tokenShowQuiz, displayTokenRotation, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz") {
-                        if (!isFlipping) { playCoinFlipHaptic(view); isQuizMode = !isQuizMode; flipSeq++ }
+                    if (quizCueActive) {
+                        AmbientCueMicroHint(text = if (isRu) "Проверь себя" else "Test yourself", alpha = if (reducedMotion) 1f else 0.78f + 0.22f * quizCuePulse, onClick = onFlipCard)
+                    }
+                    Box(modifier = Modifier.size(LunariumNavTokens.CircleDiameter), contentAlignment = Alignment.Center) {
+                        if (quizCueActive) AmbientGoldPulseRing(pulse = quizCuePulse, targetDiameter = LunariumNavTokens.CircleDiameter)
+                        CoinFlipToken(tokenShowQuiz, displayTokenRotation, quizCuePulse, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz", onFlipCard)
                     }
                 }
+            }
+            Spacer(Modifier.height(3.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(cardTitle, color = LunariumColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                CategoryPill(category = activeCategory, isRu = isRu)
             }
             Spacer(Modifier.height(8.dp))
             if (!showQuizFace) {
@@ -179,12 +183,18 @@ private fun CategoryPill(category: LunarStoryCategory, isRu: Boolean) {
 }
 
 @Composable
-private fun CoinFlipToken(isQuizFace: Boolean, rotationYDeg: Float, cd: String, onClick: () -> Unit) = Box(
-    contentAlignment = Alignment.Center,
-    modifier = Modifier.size(LunariumNavTokens.CircleDiameter).graphicsLayer { rotationY = rotationYDeg; cameraDistance = 8f * density }
-        .clip(CircleShape).background(LunariumNavTokens.DarkCircleFill)
-        .border(1.2.dp, LunariumNavTokens.GoldBorderStrong, CircleShape).semantics { contentDescription = cd }.clickable(role = Role.Button, onClick = onClick),
-) { Text(if (isQuizFace) "✦" else "?", color = LunariumNavTokens.GoldTint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+private fun CoinFlipToken(isQuizFace: Boolean, rotationYDeg: Float, glow: Float, cd: String, onClick: () -> Unit) {
+    val g = glow.coerceIn(0f, 1f)
+    val fill = lerp(LunariumNavTokens.DarkCircleFill, LunariumColors.AccentGold.copy(alpha = 0.24f), g * 0.55f)
+    val border = lerp(LunariumNavTokens.GoldBorderStrong, Color(0xFFFFE69F), g * 0.85f)
+    val textTint = lerp(LunariumNavTokens.GoldTint, Color(0xFFFFF4CF), g * 0.72f)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(LunariumNavTokens.CircleDiameter).graphicsLayer { rotationY = rotationYDeg; cameraDistance = 8f * density }
+            .clip(CircleShape).background(fill).border(1.2.dp, border, CircleShape)
+            .semantics { contentDescription = cd }.clickable(role = Role.Button, onClick = onClick),
+    ) { Text(if (isQuizFace) "✦" else "?", color = textTint, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+}
 
 @Composable
 private fun FactsFace(strings: LunariumStrings, facts: List<String>, factIdx: Int, reducedMotion: Boolean, onPrev: () -> Unit, onNext: () -> Unit) {

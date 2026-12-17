@@ -27,9 +27,11 @@ import app.lunarium.domain.astronomy.BirthDateEvaluation
 import app.lunarium.domain.astronomy.MyMoonInsightsMath
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonDailyWhisper
+import app.lunarium.ui.i18n.MyMoonK10bCopy
 import app.lunarium.ui.i18n.formatAgeDays
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.i18n.localeFor
+import app.lunarium.ui.i18n.myMoonK10bCopyFor
 import app.lunarium.ui.i18n.polishCopyFor
 import app.lunarium.ui.screens.GlassCard
 import app.lunarium.ui.theme.LunariumColors
@@ -38,8 +40,12 @@ import app.lunarium.ui.theme.LunariumColors
 fun MyMoonInsightsCard(
     evaluation: BirthDateEvaluation?,
     strings: LunariumStrings,
+    pureAstronomy: Boolean = false,
+    k10bCopy: MyMoonK10bCopy? = null,
 ) {
     val polish = remember(strings.lang) { polishCopyFor(strings.lang) }
+    val defaultK10b = remember(strings.lang) { myMoonK10bCopyFor(strings.lang) }
+    val resolvedK10b = k10bCopy ?: defaultK10b
 
     GlassCard {
         Text(polish.insightsTitle, color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -53,13 +59,6 @@ fun MyMoonInsightsCard(
             val cyclesText = String.format(localeFor(strings.lang), "%.1f", insights.lunarCyclesLived)
             val bdayDate = formatShortDate(insights.nextLunarBirthdayMillis, strings.lang)
             val bdayLead = "${polish.inDaysPrefix} ${formatAgeDays(insights.daysUntilLunarBirthday, strings)}"
-            val whisper = remember(strings.lang, insights.phaseSimilarityPercent, evaluation.noonMillis) {
-                MyMoonDailyWhisper.pickWhisper(
-                    lang = strings.lang,
-                    similarityPercent = insights.phaseSimilarityPercent,
-                    birthNoonMillis = evaluation.noonMillis,
-                )
-            }
 
             InsightStatRow(polish.nextLunarBdayLabel, "$bdayDate ($bdayLead)")
             Spacer(Modifier.height(8.dp))
@@ -92,13 +91,35 @@ fun MyMoonInsightsCard(
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            val resonanceLine = when {
+                insights.phaseSimilarityPercent >= 70 -> resolvedK10b.birthResonanceHigh
+                insights.phaseSimilarityPercent >= 40 -> resolvedK10b.birthResonanceMid
+                else -> resolvedK10b.birthResonanceLow
+            }
+            Spacer(Modifier.height(7.dp))
             Text(
-                text = whisper,
-                color = LunariumColors.AccentSilver,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                text = resonanceLine,
+                color = LunariumColors.AccentGold.copy(alpha = 0.92f),
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 17.sp,
             )
+            if (!pureAstronomy) {
+                val whisper = remember(strings.lang, insights.phaseSimilarityPercent, evaluation.noonMillis) {
+                    MyMoonDailyWhisper.pickWhisper(
+                        lang = strings.lang,
+                        similarityPercent = insights.phaseSimilarityPercent,
+                        birthNoonMillis = evaluation.noonMillis,
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = whisper,
+                    color = LunariumColors.AccentSilver,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                )
+            }
         }
     }
 }

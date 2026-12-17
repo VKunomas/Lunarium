@@ -77,9 +77,9 @@ fun MyMoonBiorhythmDetailSheet(
                             Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(k10bCopy.biorhythmSectionTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(if (isRu) "23 / 28 / 33 дня · -100..+100%" else "23 / 28 / 33 days · -100..+100%", color = LunariumColors.Muted, fontSize = 12.sp, maxLines = 1)
+                                    Text(if (isRu) "23 / 28 / 33 дня · -100..+100%" else "23 / 28 / 33 days · -100..+100%", color = LunariumColors.Muted, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                     Surface(color = Color(0x48121728), shape = RoundedCornerShape(999.dp), border = BorderStroke(0.6.dp, LunariumColors.AccentGold.copy(alpha = 0.42f))) {
-                                        Text(MyMoonK10gCopy.formatSignedPercent(avgSigned), color = LunariumColors.AccentGold, style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
+                                        Text(MyMoonK10gCopy.formatSignedPercent(avgSigned), color = LunariumColors.AccentGold, style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp))
                                     }
                                 }
                             }
@@ -162,8 +162,8 @@ private fun BioChannelDetailCard(
                 Text(title, color = LunariumColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tierLabel, color = if (isCritical) LunariumColors.AccentGold else accentColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
-                Text("${MyMoonK10gCopy.formatSignedPercent(signedPct)} $arrow", color = LunariumColors.Text, style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"))
+                Text(tierLabel, color = if (isCritical) LunariumColors.AccentGold else accentColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                Text("${MyMoonK10gCopy.formatSignedPercent(signedPct)} $arrow", color = LunariumColors.Text, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
             }
         }
         Text(meaning, color = LunariumColors.Text.copy(alpha = 0.88f), fontSize = 12.5.sp, lineHeight = 17.5.sp)

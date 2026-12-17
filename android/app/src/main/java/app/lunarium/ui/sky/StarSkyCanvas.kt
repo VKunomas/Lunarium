@@ -131,12 +131,19 @@ private fun rememberSputnikLabelLayout(): TextLayoutResult {
 }
 
 @Composable
-fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, drawSputnik: Boolean = true, modifier: Modifier = Modifier) {
+fun StarSkyCanvas(
+    tabProgress: Float,
+    suppressAmbientHaptics: Boolean = false,
+    drawSputnik: Boolean = true,
+    blueSpaceBackdrop: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current.density
     val lifecycleOwner = LocalLifecycleOwner.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    val tilt = rememberSkyGyroTilt(reducedMotion)
     val engine = remember { SkyEngine() }
     val hapticGate = remember { AmbientHapticGate() }
     val sessionPolicy = remember { SkySessionPolicy() }
@@ -247,9 +254,9 @@ fun StarSkyCanvas(tabProgress: Float, suppressAmbientHaptics: Boolean = false, d
     ) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val effectiveParallax = tabProgress + SkyParallaxBridge.scrubShift
-        drawSkyBackdrop()
+        drawExpressiveSkyBackdrop(effectiveParallax, tilt, timeSec, reducedMotion, blueSpaceBackdrop)
         drawDeepStarField(effectiveParallax, density, timeSec, reducedMotion)
-        drawParallaxStars(effectiveParallax, timeSec, reducedMotion, engine)
+        drawParallaxStars(effectiveParallax, tilt, timeSec, reducedMotion, engine)
         if (!reducedMotion) {
             drawMeteors(engine.meteors)
             cometPassAt(SkySessionClock.sessionSec, SkyRewards.cometCatches >= 1)?.let { comet ->
@@ -310,13 +317,13 @@ fun SputnikPassOverlay(modifier: Modifier = Modifier) {
     }
 }
 
-private fun DrawScope.drawSkyBackdrop() = drawRect(Color(0xFF03050C))
-
-private fun DrawScope.drawParallaxStars(tabProgress: Float, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
+private fun DrawScope.drawParallaxStars(tabProgress: Float, tilt: SkyTiltOffset, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
     val margin = 24f * density
     STAR_LAYERS.forEach { layer ->
         val tilePx = layer.tileDp * density; val cols = ceil(size.width / tilePx).toInt() + 2; val rows = ceil(size.height / tilePx).toInt() + 2
-        val shiftX = -tabProgress * layer.parallaxDp * density; val shiftY = -tabProgress * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density
+        val tiltScale = layer.parallaxDp / 42f
+        val shiftX = -tabProgress * layer.parallaxDp * density + tilt.x * 12f * tiltScale * density
+        val shiftY = -tabProgress * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density + tilt.y * 9f * tiltScale * density
         val wrappedX = ((shiftX % tilePx) + tilePx) % tilePx - tilePx; val wrappedY = ((shiftY % tilePx) + tilePx) % tilePx - tilePx
         val total = max(1, cols * rows * layer.pts.size)
         for (ty in 0 until rows) for (tx in 0 until cols) layer.pts.forEachIndexed { ptIdx, pt ->

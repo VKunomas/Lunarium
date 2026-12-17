@@ -56,11 +56,25 @@ object WidgetMoonRenderer {
         return Bitmap.createBitmap(outPixels, sizePx, sizePx, Bitmap.Config.ARGB_8888)
     }
 
+    private fun computeInSampleSize(srcW: Int, srcH: Int, targetPx: Int): Int {
+        var sample = 1
+        while (srcW / (sample * 2) >= targetPx && srcH / (sample * 2) >= targetPx) {
+            sample *= 2
+        }
+        return sample
+    }
+
     private fun getOrCreateBase(context: Context, sizePx: Int): CachedBaseTexture {
         synchronized(lock) {
             cache[sizePx]?.let { return it }
 
-            val decoded = BitmapFactory.decodeResource(context.resources, R.drawable.moon_full)
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true; inScaled = false }
+            BitmapFactory.decodeResource(context.resources, R.drawable.moon_full, bounds)
+            val opts = BitmapFactory.Options().apply {
+                inScaled = false
+                inSampleSize = computeInSampleSize(bounds.outWidth, bounds.outHeight, sizePx)
+            }
+            val decoded = BitmapFactory.decodeResource(context.resources, R.drawable.moon_full, opts)
                 ?: error("Failed to decode R.drawable.moon_full")
             val scaled = if (decoded.width == sizePx && decoded.height == sizePx) {
                 decoded

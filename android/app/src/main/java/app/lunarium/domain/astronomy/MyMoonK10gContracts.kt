@@ -262,29 +262,3 @@ object BiorhythmClassicAnalyzer {
         return fromPrev || toNext
     }
 }
-
-object LunarMythCatalog {
-    val ENTRIES: List<LunarMythEntry> = listOf(
-        LunarMythEntry("myth_mare_tranquillitatis", 0, "mare_tranquillitatis"),
-        LunarMythEntry("myth_aristarchus", 1, "aristarchus"),
-        LunarMythEntry("myth_plato", 2, "plato"),
-        LunarMythEntry("myth_copernicus", 3, "copernicus"),
-        LunarMythEntry("myth_tycho", 4, "tycho"),
-        LunarMythEntry("myth_mare_serenitatis", 5, "mare_serenitatis"),
-        LunarMythEntry("myth_clavius", 6, "clavius"),
-        LunarMythEntry("myth_mare_imbrium", 7, "mare_imbrium"),
-    )
-
-    fun forDay(epochMillis: Long, phaseIndex: Int): LunarMythEntry {
-        val exact = ENTRIES.filter { it.phaseIndex == phaseIndex.mod(8) }
-        val pool = if (exact.isNotEmpty()) exact else ENTRIES
-        val dayIndex = (epochMillis / 86_400_000L).toInt()
-        return pool[dayIndex.mod(pool.size)]
-    }
-
-    fun featuredLandmark(epochMillis: Long): LunarFeature {
-        val dayIndex = (epochMillis / 86_400_000L).toInt()
-        val entry = ENTRIES[dayIndex.mod(ENTRIES.size)]
-        return LunarFeaturesCatalog.byId(entry.featureId) ?: LunarFeaturesCatalog.ALL.first()
-    }
-}

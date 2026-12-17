@@ -4,10 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,7 +24,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -46,44 +42,11 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.roundToInt
-import kotlin.math.sin
 
-private val LUNAR_WHITE = Color(0xFFF4F6FB)
 private val SILVER_COPY = LunariumColors.AccentSilver.copy(alpha = 0.76f)
 private val PANEL_GLASS = Color(0xA6090E1B)
-private val SCRIM_GLASS = Color(0x6603050C)
-
-private data class MicroMeteorTrail(
-    val startXFrac: Float,
-    val startYFrac: Float,
-    val angleDeg: Float,
-    val travelDp: Float,
-    val tailDp: Float,
-    val delayFrac: Float,
-    val isGold: Boolean,
-)
-
-private data class MicroPinGlint(
-    val xFrac: Float,
-    val yFrac: Float,
-    val delayFrac: Float,
-    val radiusDp: Float,
-    val isGold: Boolean,
-)
-
-private val MICRO_METEOR_TRAILS = listOf(
-    MicroMeteorTrail(0.72f, 0.22f, -26f, 34f, 26f, 0.00f, true),
-    MicroMeteorTrail(0.26f, 0.34f, -152f, 30f, 24f, 0.14f, false),
-    MicroMeteorTrail(0.64f, 0.76f, 24f, 36f, 28f, 0.26f, true),
-)
-
-private val MICRO_PIN_GLINTS = listOf(
-    MicroPinGlint(0.18f, 0.14f, 0.08f, 2.2f, false),
-    MicroPinGlint(0.84f, 0.56f, 0.22f, 2.5f, true),
-)
+private val SCRIM_GLASS = Color(0x4803050C)
 
 @Composable
 fun LunariumSecretsTriggerCard(
@@ -151,19 +114,6 @@ fun LunariumSecretsUpwardOverlay(
 
     BackHandler(enabled = visible) { LunariumHaptics.tickSoftTap(view); onDismiss() }
 
-    val sparkleAnim = remember { Animatable(0f) }
-    val sparkleFade by animateFloatAsState(
-        targetValue = if (visible) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(360, easing = FastOutSlowInEasing),
-        label = "secrets_sparkle_fade",
-    )
-    LaunchedEffect(visible, reducedMotion) {
-        if (visible && !reducedMotion) {
-            sparkleAnim.snapTo(0f)
-            sparkleAnim.animateTo(1f, tween(950, easing = FastOutSlowInEasing))
-        }
-    }
-
     val tips = remember(isRu) {
         if (isRu) listOf(
             "Листайте шкалу «‹ Листайте время ›» внизу главного экрана или проведите по самой Луне влево/вправо — она плавно пройдёт сквозь дни и фазы.",
@@ -205,16 +155,21 @@ fun LunariumSecretsUpwardOverlay(
                 ) {
                     LunariumHaptics.tickSoftTap(view)
                     onDismiss()
-                }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                },
             contentAlignment = Alignment.BottomCenter,
         ) {
+            SecretsSkyRevealFx(
+                visible = visible,
+                reducedMotion = reducedMotion,
+                modifier = Modifier.matchParentSize(),
+            )
             Surface(
                 color = PANEL_GLASS,
                 shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), LunariumColors.Border))),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
                     .animateEnterExit(
                         enter = if (reducedMotion) EnterTransition.None else {
                             slideInVertically(tween(480, easing = FastOutSlowInEasing)) { (it * 0.55f).roundToInt() } +
@@ -267,9 +222,6 @@ fun LunariumSecretsUpwardOverlay(
                             Spacer(Modifier.height(8.dp))
                         }
                     }
-                    if (!reducedMotion && sparkleFade > 0.01f && sparkleAnim.value > 0f && sparkleAnim.value < 1f) {
-                        StarlightRevealCanvas(progress = sparkleAnim.value, masterAlpha = sparkleFade, modifier = Modifier.matchParentSize())
-                    }
                 }
             }
         }
@@ -286,48 +238,3 @@ internal fun GlassCloseCircleButton(
     contentDescription = contentDescription ?: "",
     modifier = modifier,
 )
-
-@Composable
-private fun StarlightRevealCanvas(progress: Float, masterAlpha: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width; val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        for (trail in MICRO_METEOR_TRAILS) {
-            val u = ((progress - trail.delayFrac) / 0.68f).coerceIn(0f, 1f)
-            if (u <= 0f || u >= 1f) continue
-            val env = sin(u * PI.toFloat()) * masterAlpha * 0.42f
-            val rad = trail.angleDeg * (PI.toFloat() / 180f)
-            val dx = cos(rad); val dy = sin(rad)
-            val travelPx = trail.travelDp * density * u
-            val tailPx = trail.tailDp * density * (0.4f + 0.6f * sin(u * PI.toFloat()))
-            val head = Offset(w * trail.startXFrac + dx * travelPx, h * trail.startYFrac + dy * travelPx)
-            val tail = Offset(head.x - dx * tailPx, head.y - dy * tailPx)
-            val col = if (trail.isGold) LunariumColors.AccentGold else LUNAR_WHITE
-            drawLine(
-                brush = Brush.linearGradient(0f to Color.Transparent, 1f to col.copy(alpha = env), start = tail, end = head),
-                start = tail,
-                end = head,
-                strokeWidth = 1.05.dp.toPx(),
-                cap = StrokeCap.Round,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(listOf(col.copy(alpha = env * 0.85f), Color.Transparent), head, 2.2.dp.toPx()),
-                radius = 2.2.dp.toPx(),
-                center = head,
-            )
-        }
-        for (glint in MICRO_PIN_GLINTS) {
-            val u = ((progress - glint.delayFrac) / 0.60f).coerceIn(0f, 1f)
-            if (u <= 0f || u >= 1f) continue
-            val env = sin(u * PI.toFloat()) * masterAlpha * 0.38f
-            val center = Offset(w * glint.xFrac, h * glint.yFrac)
-            val r = glint.radiusDp * density * (0.5f + 0.5f * sin(u * PI.toFloat()))
-            val col = if (glint.isGold) LunariumColors.AccentGold else LUNAR_WHITE
-            drawCircle(
-                brush = Brush.radialGradient(listOf(col.copy(alpha = env), Color.Transparent), center, r),
-                radius = r,
-                center = center,
-            )
-        }
-    }
-}

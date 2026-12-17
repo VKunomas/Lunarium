@@ -17,12 +17,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
@@ -30,8 +32,41 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
-import java.util.Locale
+import kotlin.math.atan
 import kotlin.math.min
+import kotlin.math.roundToInt
+
+internal const val TELESCOPE_BASE_OPTICAL_MAGNIFICATION = 24f
+private const val MOON_MEAN_DIAMETER_KM = 3474.8
+private const val MOON_DEFAULT_DISTANCE_KM = 384_400.0
+private const val VIEWING_DISTANCE_MM = 300.0
+private const val MOON_DISC_VIEWPORT_RATIO = 0.965f
+
+internal fun resolveShortSideDpi(vpW: Int, vpH: Int, xdpi: Float, ydpi: Float, densityDpi: Int): Float {
+    val rawDpi = if (vpW <= vpH) xdpi else ydpi
+    val fallback = if (densityDpi in 72..1200) densityDpi.toFloat() else 160f
+    return if (rawDpi.isFinite() && rawDpi in 72f..1200f) rawDpi else fallback
+}
+
+internal fun computeBaseOpticalMagnification(
+    vpW: Int, vpH: Int, xdpi: Float, ydpi: Float, densityDpi: Int, distanceKm: Double = MOON_DEFAULT_DISTANCE_KM,
+): Float {
+    val shortPx = min(vpW, vpH); if (shortPx <= 0) return TELESCOPE_BASE_OPTICAL_MAGNIFICATION
+    val diskMm = MOON_DISC_VIEWPORT_RATIO * (shortPx / resolveShortSideDpi(vpW, vpH, xdpi, ydpi, densityDpi)) * 25.4f
+    val safeDist = if (distanceKm.isFinite() && distanceKm > 10_000.0) distanceKm else MOON_DEFAULT_DISTANCE_KM
+    val moonDeg = 2.0 * Math.toDegrees(atan((MOON_MEAN_DIAMETER_KM * 0.5) / safeDist))
+    val apparentDeg = 2.0 * Math.toDegrees(atan((diskMm * 0.5) / VIEWING_DISTANCE_MM))
+    return (apparentDeg / moonDeg).toFloat().coerceIn(12f, 60f)
+}
+
+internal fun opticalMagnification(zoom: Float, baseMag: Float = TELESCOPE_BASE_OPTICAL_MAGNIFICATION): Int {
+    val safeZoom = if (zoom.isFinite()) zoom.coerceAtLeast(1f) else 1f
+    val safeBase = if (baseMag.isFinite()) baseMag.coerceIn(12f, 60f) else TELESCOPE_BASE_OPTICAL_MAGNIFICATION
+    return (safeZoom * safeBase).roundToInt()
+}
+
+internal fun formatOpticalMagnification(zoom: Float, baseMag: Float = TELESCOPE_BASE_OPTICAL_MAGNIFICATION): String =
+    "${opticalMagnification(zoom, baseMag)}×"
 
 private data class ExploreListItem(val feature: LunarFeature, val isTerminator: Boolean)
 
@@ -42,12 +77,8 @@ private val HUD_HEADER_BG = Color(0x360E1220)
 private val HUD_HAIRLINE = Color(0x24D4DAE6)
 
 @Composable
-fun MoonBinocularsOverlay(
-    shownMillis: Long,
-    strings: LunariumStrings,
-    initialFeatureId: String? = null,
-    onDismiss: () -> Unit,
-) = MoonBinocularsOverlay(shownMillis, strings.lang, initialFeatureId, onDismiss)
+fun MoonBinocularsOverlay(shownMillis: Long, strings: LunariumStrings, initialFeatureId: String? = null, onDismiss: () -> Unit) =
+    MoonBinocularsOverlay(shownMillis, strings.lang, initialFeatureId, onDismiss)
 
 @Composable
 fun MoonBinocularsOverlay(
@@ -59,6 +90,7 @@ fun MoonBinocularsOverlay(
     val view = LocalView.current
     val context = LocalContext.current
     val density = LocalDensity.current.density
+    val displayMetrics = context.resources.displayMetrics
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     BackHandler(onBack = onDismiss)
 
@@ -77,6 +109,7 @@ fun MoonBinocularsOverlay(
     val copy = remember(lang) { exploreCopyFor(lang) }
     val info = remember(shownMillis / 60_000L) { MoonCalculator.info(shownMillis) }
     val libration = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.computeLibration(shownMillis) }
+    val distanceKm = remember(shownMillis / 60_000L) { LunarDistanceAndEvents.distanceKm(shownMillis) }
     val projected = remember(shownMillis / 60_000L) { LunarLibrationAndBinocularsMath.projectCatalogForStaticTexture(shownMillis) }
     val visibleToday = remember(shownMillis / 60_000L) {
         LunarLibrationAndBinocularsMath.visibleInBinoculars(shownMillis, features = LunarFeaturesCatalog.ALL, limit = 14)
@@ -85,6 +118,10 @@ fun MoonBinocularsOverlay(
     var selectedId by remember(initialFeatureId) { mutableStateOf(initialFeatureId) }
     var cratersExpanded by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
+    var viewportSize by remember { mutableStateOf(IntSize(displayMetrics.widthPixels, displayMetrics.heightPixels)) }
+    val baseMag = remember(viewportSize, distanceKm, displayMetrics.xdpi, displayMetrics.ydpi, displayMetrics.densityDpi) {
+        computeBaseOpticalMagnification(viewportSize.width, viewportSize.height, displayMetrics.xdpi, displayMetrics.ydpi, displayMetrics.densityDpi, distanceKm)
+    }
     var scaleKm by remember { mutableIntStateOf(500) }
     var scaleBarDp by remember { mutableFloatStateOf(46f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
@@ -131,7 +168,7 @@ fun MoonBinocularsOverlay(
             phase = info.phase, illum = info.illum, subsolarLatDeg = libration.subsolarLatDeg,
             markers = markers, selectedFeatureId = selectedId, resetSignal = resetSignal,
             onSelectFeature = { selectedId = it }, onZoomChange = { zoom = it },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().onSizeChanged { if (it.width > 0 && it.height > 0) viewportSize = it },
             onScaleChange = { km, barDp -> scaleKm = km; scaleBarDp = barDp },
             onPanChange = { panOffset = it },
             onDismissSelection = {
@@ -155,40 +192,25 @@ fun MoonBinocularsOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            AnimatedVisibility(
-                visible = selectedProj != null,
-                enter = fadeIn(tween(180)) + expandVertically(tween(200), expandFrom = Alignment.Bottom),
-                exit = fadeOut(tween(140)) + shrinkVertically(tween(180), shrinkTowards = Alignment.Bottom),
-            ) {
+            AnimatedVisibility(visible = selectedProj != null, enter = fadeIn(tween(180)) + expandVertically(tween(200), expandFrom = Alignment.Bottom), exit = fadeOut(tween(140)) + shrinkVertically(tween(180), shrinkTowards = Alignment.Bottom)) {
                 lastProj?.let { proj ->
-                    CraterDetailCard(
-                        proj = proj, copy = copy, closeDescription = closeDesc,
-                        onDismiss = { LunariumHaptics.tickSoftTap(view); selectedId = null },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    )
+                    CraterDetailCard(proj, copy, closeDesc, onDismiss = { LunariumHaptics.tickSoftTap(view); selectedId = null }, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 }
             }
-            AnimatedVisibility(
-                visible = cratersExpanded,
-                enter = fadeIn(tween(180)) + expandVertically(tween(200), expandFrom = Alignment.Bottom),
-                exit = fadeOut(tween(150)) + shrinkVertically(tween(180), shrinkTowards = Alignment.Bottom),
-            ) {
-                CraterChipStrip(
-                    listItems = listItems, listState = listState, selectedId = selectedId, copy = copy,
-                    onSelect = { id -> LunariumHaptics.tickSoftTap(view); selectedId = id },
-                )
+            AnimatedVisibility(visible = cratersExpanded, enter = fadeIn(tween(180)) + expandVertically(tween(200), expandFrom = Alignment.Bottom), exit = fadeOut(tween(150)) + shrinkVertically(tween(180), shrinkTowards = Alignment.Bottom)) {
+                CraterChipStrip(listItems, listState, selectedId, copy, onSelect = { id -> LunariumHaptics.tickSoftTap(view); selectedId = id })
             }
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TelescopeZoomScaleHud(zoom = zoom, scaleText = "$scaleKm ${copy.kmUnit}", barDp = scaleBarDp)
+                TelescopeZoomScaleHud(zoom = zoom, baseMag = baseMag, scaleText = "$scaleKm ${copy.kmUnit}", barDp = scaleBarDp)
                 Text(
                     text = cratersLabel,
                     color = if (cratersExpanded) LunariumColors.AccentGold else LunariumColors.Text,
                     fontSize = 12.sp,
-                    fontWeight = if (cratersExpanded) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     modifier = Modifier.height(34.dp).clip(CircleShape)
                         .background(if (cratersExpanded) LunariumColors.AccentGold.copy(alpha = 0.20f) else HUD_GLASS_BG)
@@ -292,17 +314,17 @@ private fun CraterChipStrip(
 }
 
 @Composable
-private fun TelescopeZoomScaleHud(zoom: Float, scaleText: String, barDp: Float, modifier: Modifier = Modifier) {
+private fun TelescopeZoomScaleHud(zoom: Float, baseMag: Float, scaleText: String, barDp: Float, modifier: Modifier = Modifier) {
     Row(
-        modifier = modifier.height(34.dp).width(198.dp).clip(CircleShape)
+        modifier = modifier.height(34.dp).width(206.dp).clip(CircleShape)
             .background(HUD_GLASS_BG).border(1.dp, HUD_HAIRLINE, CircleShape).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = String.format(Locale.US, "%.1f×", zoom), color = LunariumColors.AccentGold,
+            text = formatOpticalMagnification(zoom, baseMag), color = LunariumColors.AccentGold,
             style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-            textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(38.dp),
+            textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(44.dp),
         )
         Box(Modifier.width(1.dp).height(13.dp).background(HUD_HAIRLINE))
         Text(

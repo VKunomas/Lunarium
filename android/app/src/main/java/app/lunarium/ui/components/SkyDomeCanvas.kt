@@ -95,6 +95,13 @@ fun SkyAtlasFullScreenCanvas(
             MoonTextureCache.renderMoonImageBitmap(context, 160, frame.moon.phase, frame.moon.illum, subsolarLatDeg)
         }
     }
+    val milkyWayTexture by produceState<MilkyWayTexture?>(
+        initialValue = SkyMilkyWayTextureCache.peekCached(),
+    ) {
+        value = withContext(Dispatchers.IO) {
+            SkyMilkyWayTextureCache.load(context)
+        }
+    }
     val guestAnchorAz = remember { frame.viewAzDeg }
     val moonTrajectory = remember(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg) {
         SkyDomeTrajectoryMath.moonTrajectory(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg)
@@ -183,8 +190,18 @@ fun SkyAtlasFullScreenCanvas(
         }
         fun toPx(sx: Double, sy: Double): Offset = Offset(cx + sx.toFloat() * halfSpan, cy + sy.toFloat() * halfSpan)
 
+        drawStarryMilkyWay(
+            milkyWayTexture = milkyWayTexture,
+            epochMillis = frame.epochMillis,
+            latDeg = frame.latDeg,
+            lonDeg = frame.lonDeg,
+            viewAzDeg = frame.viewAzDeg,
+            viewAltDeg = frame.viewAltDeg,
+            fovDeg = frame.fovDeg,
+            emphasis = constellationEmphasis,
+            blueSpaceBackdrop = blueSpaceBackdrop,
+        )
         drawBackgroundDust(frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg, density, timeSec, reducedMotion, constellationEmphasis)
-        drawStarryMilkyWay(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg, density, timeSec, reducedMotion, constellationEmphasis, blueSpaceBackdrop)
         drawEclipticArc(frame.eclipticRuns, eclipticLabelLayout, eclipticLabelSpot, ::toPx)
         drawBodyTrajectories(frame, moonTrajectory, planetTrajectories, density, ::toPx)
 

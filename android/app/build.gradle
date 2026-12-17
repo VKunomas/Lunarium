@@ -4,6 +4,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
+def testBuildLetter = (project.findProperty("testBuildLetter") ?: "a").toString().trim()
 def ksPath = System.getenv('MOON_KEYSTORE_PATH')
 def ksPass = System.getenv('MOON_KEYSTORE_PASSWORD')
 def ksAlias = System.getenv('MOON_KEY_ALIAS')
@@ -18,8 +19,9 @@ android {
         applicationId "app.lunarium"
         minSdk 24
         targetSdk 35
-        versionCode 7
-        versionName "1.0.6"
+        versionCode 8
+        versionName "1.0.7"
+        buildConfigField "boolean", "SELF_UPDATE_ENABLED", "true"
     }
 
     signingConfigs {
@@ -40,10 +42,21 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig hasReleaseSigning ? signingConfigs.release : signingConfigs.debug
         }
+        localTest {
+            initWith release
+            minifyEnabled true
+            shrinkResources true
+            applicationIdSuffix ".test"
+            versionNameSuffix "-test.${testBuildLetter}"
+            buildConfigField "boolean", "SELF_UPDATE_ENABLED", "false"
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
     }
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     compileOptions {
@@ -59,7 +72,9 @@ android {
         variant.outputs.all { output ->
             output.outputFileName = variant.buildType.name == 'release'
                 ? 'Lunarium.apk'
-                : "Lunarium-${variant.buildType.name}.apk"
+                : variant.buildType.name == 'localTest'
+                    ? 'Lunarium-Test.apk'
+                    : "Lunarium-${variant.buildType.name}.apk"
         }
     }
 }

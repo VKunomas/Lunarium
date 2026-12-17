@@ -1,10 +1,5 @@
 package app.lunarium.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.Canvas as NativeCanvas
-import android.graphics.Paint as NativePaint
-import android.graphics.Shader
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -20,7 +15,8 @@ import androidx.compose.ui.unit.dp
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.*
-import kotlin.random.Random
+
+internal data class EclipticLabelSpot(val sx: Double, val sy: Double, val tsx1: Double, val tsy1: Double, val tsx2: Double, val tsy2: Double)
 
 private data class PlanetVisual(val coreColor: Color, val haloColor: Color, val radiusDp: Float, val glare: Float, val hasRing: Boolean = false)
 
@@ -38,117 +34,12 @@ internal fun skyOverlayHash01(seed: Int): Float {
     return ((x ushr 8) and 0xFFFFFF) / 16777216f
 }
 
-internal object MilkyWayTextureCache {
-    private const val W = 512
-    private const val H = 128
+internal fun DrawScope.atlasMoonRadiusPx(fovDeg: Double): Float =
+    15.5.dp.toPx() * (78.0 / fovDeg).toFloat().coerceIn(0.88f, 1.32f)
 
-    @Volatile
-    private var cached: Bitmap? = null
-    @Volatile
-    private var cachedShader: BitmapShader? = null
-
-    fun getBitmapAndShader(): Pair<Bitmap, BitmapShader> {
-        val existingB = cached; val existingS = cachedShader
-        if (existingB != null && existingS != null) return existingB to existingS
-        synchronized(this) {
-            val b2 = cached; val s2 = cachedShader
-            if (b2 != null && s2 != null) return b2 to s2
-            val bmp = buildPhotographicBand()
-            val shader = BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.CLAMP)
-            cached = bmp; cachedShader = shader
-            return bmp to shader
-        }
-    }
-
-    private fun periodicNoise(u: Float, yScaled: Float, periodX: Int, seedOffset: Int): Float {
-        val x = u * periodX
-        val xi = floor(x).toInt(); val yi = floor(yScaled).toInt()
-        val fx = x - xi; val fy = yScaled - yi
-        val sx = fx * fx * (3f - 2f * fx); val sy = fy * fy * (3f - 2f * fy)
-        val x0 = ((xi % periodX) + periodX) % periodX; val x1 = (x0 + 1) % periodX
-        val n00 = skyOverlayHash01(x0 * 73856093 xor yi * 19349663 xor seedOffset)
-        val n10 = skyOverlayHash01(x1 * 73856093 xor yi * 19349663 xor seedOffset)
-        val n01 = skyOverlayHash01(x0 * 73856093 xor (yi + 1) * 19349663 xor seedOffset)
-        val n11 = skyOverlayHash01(x1 * 73856093 xor (yi + 1) * 19349663 xor seedOffset)
-        return (n00 + (n10 - n00) * sx) + ((n01 + (n11 - n01) * sx) - (n00 + (n10 - n00) * sx)) * sy
-    }
-
-    private fun fbm(u: Float, yBase: Float, basePeriodX: Int, seedOffset: Int): Float {
-        var sum = 0f; var amp = 0.50f; var p = basePeriodX; var y = yBase
-        for (oct in 0..4) {
-            sum += periodicNoise(u, y, p, seedOffset + oct * 1013) * amp
-            p *= 2; y *= 2f; amp *= 0.5f
-        }
-        return sum
-    }
-
-    private fun buildPhotographicBand(): Bitmap {
-        val pixels = IntArray(W * H)
-        val dustMask = FloatArray(W * H)
-        for (py in 0 until H) {
-            val d = (py.toFloat() / (H - 1) - 0.5f) * 2f
-            val edgeFade = (1f - d * d).coerceAtLeast(0f).pow(1.45f)
-            val row = py * W
-            for (px in 0 until W) {
-                val u = px.toFloat() / W
-                val lonRad = u * 2.0 * PI
-                val coreBoost = (0.5 + 0.5 * cos(lonRad)).toFloat().pow(1.85f)
-                val armWave = (0.5 + 0.5 * cos((lonRad - 1.22) * 2.0)).toFloat()
-                val lonBright = (0.34f + 0.52f * coreBoost + 0.16f * armWave).coerceIn(0.30f, 1f)
-
-                val warpU = u + 0.045f * (fbm(u, d * 2.6f + 1.3f, 8, 503) - 0.5f)
-                val warpD = d + 0.28f * (fbm(u, d * 3.2f + 4.7f, 12, 709) - 0.5f)
-
-                // Galactic Bulge swells wider around the core
-                val bulgeSwell = 1f + 0.36f * coreBoost
-                val wVar = (0.82f + 0.34f * fbm(warpU, 1.7f, 6, 311)) * bulgeSwell
-                val latEnv = exp(-d * d * (3.8f / (wVar * wVar))) * edgeFade
-
-                // Jagged, branching dark interstellar dust filaments (Great Rift)
-                val riftMain = abs(warpD - 0.05f * sin(u * 4f * PI.toFloat() + 0.6f))
-                val riftBranch = abs(warpD + 0.18f - 0.34f * fbm(warpU, d * 2.4f + 9.2f, 16, 1301))
-                val riftZone = 0.44f + 0.56f * (0.5 + 0.5 * cos(lonRad - 0.42)).toFloat()
-                val ridgeNoise = fbm(warpU, (warpD + 2f) * 4.4f, 16, 1777)
-                val fineDust = fbm(warpU, (warpD + 5f) * 7.8f, 32, 2411)
-                val mainCut = exp(-riftMain * riftMain * 34f) * (0.38f + 0.72f * ridgeNoise)
-                val branchCut = exp(-riftBranch * riftBranch * 58f) * (0.35f + 0.65f * fineDust)
-                val marbleCut = ((fineDust - 0.54f) * 2.2f).coerceIn(0f, 1f) * exp(-d * d * 4.5f)
-                val transmission = (1f - riftZone * (0.62f * mainCut + 0.44f * branchCut + 0.28f * marbleCut)).coerceIn(0.12f, 1f)
-
-                // Irregular mottled star-cloud knots + rosy-peach H-II nebula wisps
-                val cloud = fbm(warpU, (warpD + 3f) * 3.4f, 12, 419)
-                val wisps = fbm(warpU, (warpD + 7f) * 7.0f, 24, 823)
-                val knots = (0.45f + 0.78f * cloud + 0.36f * wisps).pow(1.22f).coerceIn(0f, 1.35f)
-                val h2Mask = ((fbm(warpU, (warpD + 11f) * 9.5f, 32, 3109) - 0.67f) * 4.8f).coerceIn(0f, 1f) * latEnv * lonBright * transmission
-
-                val density = (latEnv * lonBright * knots * transmission).coerceIn(0f, 1f)
-                dustMask[row + px] = latEnv * lonBright * transmission
-
-                val bulgeWarm = (coreBoost * exp(-d * d * 2.6f)).coerceIn(0f, 1f)
-                val wingW = (abs(d) * 1.15f).coerceIn(0f, 1f)
-                val r = (232f + 14f * bulgeWarm + 12f * h2Mask - 28f * wingW).roundToInt().coerceIn(0, 255)
-                val g = (236f + 6f * bulgeWarm - 2f * h2Mask - 24f * wingW).roundToInt().coerceIn(0, 255)
-                val b = (244f - 12f * bulgeWarm - 6f * h2Mask - 14f * wingW).roundToInt().coerceIn(0, 255)
-                val a = (density * 106f).roundToInt().coerceIn(0, 126)
-                pixels[row + px] = (a shl 24) or (r shl 16) or (g shl 8) or b
-            }
-        }
-        val rng = Random(9011)
-        for (i in 0 until 2600) {
-            val px = rng.nextInt(W); val py = rng.nextInt(H)
-            val mask = dustMask[py * W + px]
-            if (rng.nextFloat() > mask * 1.25f) continue
-            val sa = ((0.20f + rng.nextFloat() * 0.60f) * mask.coerceIn(0.18f, 1f) * 215f).roundToInt().coerceIn(18, 190)
-            val tint = i % 5
-            val sr = if (tint == 4) 252 else if (tint == 2) 248 else 236
-            val sg = if (tint == 4) 246 else if (tint == 2) 250 else 242
-            val sb = if (tint == 4) 236 else 255
-            val idx = py * W + px
-            val dst = pixels[idx]
-            if (sa > ((dst ushr 24) and 0xFF)) pixels[idx] = (sa shl 24) or (sr shl 16) or (sg shl 8) or sb
-        }
-        return Bitmap.createBitmap(pixels, W, H, Bitmap.Config.ARGB_8888)
-    }
+internal fun DrawScope.atlasPlanetClearancePx(planet: SkyPlanet, density: Float): Float {
+    val vis = visualForPlanet(planet)
+    return vis.radiusDp * density * (if (vis.hasRing) 2.2f else 1.35f) + 6.dp.toPx()
 }
 
 internal fun DrawScope.drawSoftSkyRadial(c: Offset, r: Float, col: Color, a0: Float, midScale: Float = 0.38f) {
@@ -168,117 +59,132 @@ internal fun DrawScope.drawSoftSkyRadial(c: Offset, r: Float, col: Color, a0: Fl
     )
 }
 
-internal fun DrawScope.drawAtlasMilkyWay(
-    nodes: List<SkyAtlasMilkyWayNode?>, mwTex: Pair<Bitmap, BitmapShader>?, halfSpan: Float, fovDeg: Double, emphasis: Float, toPx: (Double, Double) -> Offset,
+internal fun DrawScope.drawEclipticArc(
+    runs: List<List<Pair<Double, Double>>>,
+    labelLayout: TextLayoutResult,
+    labelSpot: EclipticLabelSpot?,
+    toPx: (Double, Double) -> Offset,
 ) {
-    val (bmp, shader) = mwTex ?: return
-    val halfW = halfSpan * 0.56f * (78.0 / fovDeg).toFloat().coerceIn(0.68f, 1.85f)
-    val dim = 1f - 0.24f * emphasis
-    val paint = NativePaint(NativePaint.ANTI_ALIAS_FLAG or NativePaint.FILTER_BITMAP_FLAG).apply {
-        this.shader = shader
-        this.alpha = (232f * dim).roundToInt().coerceIn(0, 255)
-    }
-    val bmpW = bmp.width.toFloat(); val bmpH = bmp.height.toFloat()
-
-    var i = 0
-    while (i < nodes.size) {
-        if (nodes[i] == null) { i++; continue }
-        val runStart = i
-        while (i < nodes.size && nodes[i] != null) i++
-        val count = i - runStart
-        if (count < 2) continue
-
-        val verts = FloatArray(count * 4)
-        val texs = FloatArray(count * 4)
-        var unwrappedLon = nodes[runStart]!!.galLonDeg
-        var prevPx = toPx(nodes[runStart]!!.sx, nodes[runStart]!!.sy)
-        for (k in 0 until count) {
-            val node = nodes[runStart + k]!!
-            if (k > 0) {
-                var dLon = node.galLonDeg - nodes[runStart + k - 1]!!.galLonDeg
-                if (dLon < -180f) dLon += 360f else if (dLon > 180f) dLon -= 360f
-                unwrappedLon += dLon
-            }
-            val pt = if (k == 0) prevPx else toPx(node.sx, node.sy)
-            val nextPt = if (k + 1 < count) toPx(nodes[runStart + k + 1]!!.sx, nodes[runStart + k + 1]!!.sy) else pt
-            val dx = nextPt.x - prevPx.x; val dy = nextPt.y - prevPx.y
-            val len = hypot(dx, dy).coerceAtLeast(1e-3f)
-            val nx = -dy / len; val ny = dx / len
-            val w = halfW * (0.94f + 0.16f * node.brightness)
-            val vi = k * 4
-            verts[vi] = pt.x + nx * w; verts[vi + 1] = pt.y + ny * w
-            verts[vi + 2] = pt.x - nx * w; verts[vi + 3] = pt.y - ny * w
-            val uPx = (unwrappedLon / 360f) * bmpW
-            texs[vi] = uPx; texs[vi + 1] = 0f
-            texs[vi + 2] = uPx; texs[vi + 3] = bmpH
-            prevPx = pt
+    val dash = PathEffect.dashPathEffect(floatArrayOf(0.5.dp.toPx(), 8.dp.toPx()), 0f)
+    for (run in runs) {
+        if (run.size < 2) continue
+        val path = Path().apply {
+            val p0 = toPx(run[0].first, run[0].second); moveTo(p0.x, p0.y)
+            for (i in 1 until run.size) { val pt = toPx(run[i].first, run[i].second); lineTo(pt.x, pt.y) }
         }
-        drawContext.canvas.nativeCanvas.drawVertices(
-            NativeCanvas.VertexMode.TRIANGLE_STRIP,
-            verts.size, verts, 0, texs, 0, null, 0, null, 0, 0, paint,
-        )
+        drawPath(path, LunariumColors.AccentGold.copy(alpha = 0.28f), style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash))
+    }
+    if (labelSpot != null) {
+        val pt = toPx(labelSpot.sx, labelSpot.sy)
+        val marginX = labelLayout.size.width * 0.5f + 12.dp.toPx()
+        if (pt.x in marginX..(size.width - marginX) && pt.y in 68.dp.toPx()..(size.height - 56.dp.toPx())) {
+            val t1 = toPx(labelSpot.tsx1, labelSpot.tsy1); val t2 = toPx(labelSpot.tsx2, labelSpot.tsy2)
+            val dx = t2.x - t1.x; val dy = t2.y - t1.y
+            var ang = if (hypot(dx, dy) > 0.5f) (atan2(dy, dx) * 180.0 / PI).toFloat() else 0f
+            if (ang > 90f) ang -= 180f else if (ang <= -90f) ang += 180f
+            val rad = ang * PI.toFloat() / 180f
+            val pivot = Offset(pt.x + sin(rad) * 9.dp.toPx(), pt.y - cos(rad) * 9.dp.toPx())
+            withTransform({ rotate(ang, pivot) }) {
+                drawText(labelLayout, topLeft = Offset(pivot.x - labelLayout.size.width * 0.5f, pivot.y - labelLayout.size.height * 0.5f))
+            }
+        }
+    }
+}
+
+internal fun DrawScope.drawBodyTrajectories(
+    frame: SkyAtlasFrame,
+    moonTrajectory: BodyTrajectory,
+    planetTrajectories: List<Pair<SkyPlanet, BodyTrajectory>>,
+    density: Float,
+    toPx: (Double, Double) -> Offset,
+) {
+    val planetLookup = frame.planets.associateBy { it.planet }
+    val planetDotR = 0.65.dp.toPx(); val planetStepPx = 8.8.dp.toPx()
+    for ((planet, traj) in planetTrajectories) {
+        val bodyCenter = planetLookup[planet]?.let { toPx(it.sx, it.sy) }
+        drawTrajectoryDots(traj.runs, Color.White, 0.24f, planetDotR, planetStepPx, bodyCenter, atlasPlanetClearancePx(planet, density), toPx)
+    }
+    val moonCenter = if (frame.moon.inViewport && frame.moon.isAboveHorizon) toPx(frame.moon.sx, frame.moon.sy) else null
+    drawTrajectoryDots(moonTrajectory.runs, Color.White, 0.40f, 0.85.dp.toPx(), 8.0.dp.toPx(), moonCenter, atlasMoonRadiusPx(frame.fovDeg) + 11.dp.toPx(), toPx)
+}
+
+private fun DrawScope.drawTrajectoryDots(
+    runs: List<List<TrajectoryPoint>>, baseColor: Color, maxAlpha: Float,
+    dotRadiusPx: Float, spacingPx: Float, bodyCenterPx: Offset?, clearancePx: Float,
+    toPx: (Double, Double) -> Offset,
+) {
+    val outerFadePx = clearancePx + 14.dp.toPx()
+    for (run in runs) {
+        if (run.size < 2) continue
+        var distAccum = 0f; var p0 = toPx(run[0].sx, run[0].sy); var alt0 = run[0].altDeg
+        for (i in 1 until run.size) {
+            val p1 = toPx(run[i].sx, run[i].sy); val alt1 = run[i].altDeg
+            val segLen = hypot(p1.x - p0.x, p1.y - p0.y)
+            if (segLen > 0.5f) {
+                var posAlong = if (distAccum == 0f) 0f else spacingPx - distAccum
+                while (posAlong <= segLen) {
+                    val t = (posAlong / segLen).coerceIn(0f, 1f)
+                    val px = p0.x + (p1.x - p0.x) * t; val py = p0.y + (p1.y - p0.y) * t
+                    if (px in -8f..(size.width + 8f) && py in -8f..(size.height + 8f)) {
+                        val alt = alt0 + (alt1 - alt0) * t
+                        val horFade = ((alt / 10.0).coerceIn(0.0, 1.0)).toFloat().let { it * it * (3f - 2f * it) }
+                        val bodyFade = if (bodyCenterPx == null) 1f else {
+                            val d = hypot(px - bodyCenterPx.x, py - bodyCenterPx.y)
+                            if (d < clearancePx) 0f else ((d - clearancePx) / (outerFadePx - clearancePx)).coerceIn(0f, 1f)
+                        }
+                        val a = maxAlpha * horFade * bodyFade
+                        if (a > 0.015f) drawCircle(baseColor.copy(alpha = a), dotRadiusPx, Offset(px, py))
+                    }
+                    posAlong += spacingPx
+                }
+                distAccum = (segLen - (posAlong - spacingPx)).coerceIn(0f, spacingPx)
+            }
+            p0 = p1; alt0 = alt1
+        }
     }
 }
 
 internal fun DrawScope.drawAtlasMoon(
     moon: SkyAtlasMoon, moonBitmap: ImageBitmap?, fovDeg: Double, labelLayout: TextLayoutResult, toPx: (Double, Double) -> Offset,
 ) {
-    val padX = 24.dp.toPx(); val padTop = 84.dp.toPx(); val padBot = 104.dp.toPx()
+    if (!moon.inViewport || !moon.isAboveHorizon) return
     val pos = toPx(moon.sx, moon.sy)
-    val onScreen = moon.inViewport && moon.isAboveHorizon &&
-        pos.x in padX..(size.width - padX) && pos.y in padTop..(size.height - padBot)
-    if (onScreen) {
-        val r = 15.5.dp.toPx() * (78.0 / fovDeg).toFloat().coerceIn(0.88f, 1.32f)
-        drawCircle(
-            Brush.radialGradient(
-                listOf(LunariumColors.ScrubGold.copy(alpha = 0.28f), Color(0xFFA7BFE8).copy(alpha = 0.10f), Color.Transparent),
-                pos, r * 3.1f,
-            ),
-            r * 3.1f, pos,
+    val r = atlasMoonRadiusPx(fovDeg)
+    val marginX = max(r * 3.2f, labelLayout.size.width * 0.5f) + 12.dp.toPx()
+    val marginY = r * 3.2f + labelLayout.size.height + 16.dp.toPx()
+    if (pos.x !in -marginX..(size.width + marginX) || pos.y !in -marginY..(size.height + marginY)) return
+
+    drawCircle(
+        Brush.radialGradient(
+            listOf(LunariumColors.ScrubGold.copy(alpha = 0.28f), Color(0xFFA7BFE8).copy(alpha = 0.10f), Color.Transparent),
+            pos, r * 3.1f,
+        ),
+        r * 3.1f, pos,
+    )
+    if (moonBitmap != null) {
+        val fullSide = (r * 2f / MoonLighting.DISK_RADIUS_RATIO.toFloat()).roundToInt().coerceAtLeast(1)
+        drawImage(
+            image = moonBitmap,
+            dstOffset = IntOffset((pos.x - fullSide * 0.5f).roundToInt(), (pos.y - fullSide * 0.5f).roundToInt()),
+            dstSize = IntSize(fullSide, fullSide),
+            filterQuality = FilterQuality.High,
         )
-        if (moonBitmap != null) {
-            val fullSide = (r * 2f / MoonLighting.DISK_RADIUS_RATIO.toFloat()).roundToInt().coerceAtLeast(1)
-            drawImage(
-                image = moonBitmap,
-                dstOffset = IntOffset((pos.x - fullSide * 0.5f).roundToInt(), (pos.y - fullSide * 0.5f).roundToInt()),
-                dstSize = IntSize(fullSide, fullSide),
-                filterQuality = FilterQuality.High,
-            )
-        } else {
-            drawCircle(Color(0xFF151926), r, pos)
-            if (moon.illum > 0.015) {
-                val waxing = moon.phase < 0.5; val tx = (r * abs(2f * moon.illum.toFloat() - 1f)).coerceAtLeast(0.5f)
-                val litPath = Path().apply {
-                    arcTo(Rect(pos.x - r, pos.y - r, pos.x + r, pos.y + r), if (waxing) -90f else 90f, 180f, true)
-                    arcTo(Rect(pos.x - tx, pos.y - r, pos.x + tx, pos.y + r), if (waxing) 90f else -90f, if (moon.illum >= 0.5) 180f else -180f, false)
-                    close()
-                }
-                drawPath(litPath, Color(0xFFF6E7BE))
-            }
-        }
-        val rightSpace = size.width - (pos.x + r + 8.dp.toPx())
-        val lx = if (rightSpace >= labelLayout.size.width + 10.dp.toPx()) pos.x + r + 7.dp.toPx()
-        else (pos.x - r - 7.dp.toPx() - labelLayout.size.width).coerceAtLeast(10.dp.toPx())
-        val ly = (pos.y - labelLayout.size.height * 0.5f).coerceIn(padTop, size.height - padBot - labelLayout.size.height)
-        drawText(labelLayout, topLeft = Offset(lx, ly))
     } else {
-        val cx = size.width * 0.5f; val cy = size.height * 0.5f
-        val dx = cos(moon.edgeAngleRad).toFloat(); val dy = sin(moon.edgeAngleRad).toFloat()
-        val maxRx = (size.width * 0.5f - padX).coerceAtLeast(20f); val maxRy = (size.height * 0.5f - max(padTop, padBot)).coerceAtLeast(20f)
-        val t = min(if (abs(dx) > 1e-3f) maxRx / abs(dx) else 1e6f, if (abs(dy) > 1e-3f) maxRy / abs(dy) else 1e6f)
-        val edgePt = Offset(cx + dx * t, (cy + dy * t).coerceIn(padTop, size.height - padBot))
-        val tip = Offset(edgePt.x + dx * 6.dp.toPx(), edgePt.y + dy * 6.dp.toPx()); val perpX = -dy; val perpY = dx
-        val arrow = Path().apply {
-            moveTo(tip.x, tip.y)
-            lineTo(edgePt.x - dx * 4.dp.toPx() + perpX * 4.5.dp.toPx(), edgePt.y - dy * 4.dp.toPx() + perpY * 4.5.dp.toPx())
-            lineTo(edgePt.x - dx * 4.dp.toPx() - perpX * 4.5.dp.toPx(), edgePt.y - dy * 4.dp.toPx() - perpY * 4.5.dp.toPx())
-            close()
+        drawCircle(Color(0xFF151926), r, pos)
+        if (moon.illum > 0.015) {
+            val waxing = moon.phase < 0.5; val tx = (r * abs(2f * moon.illum.toFloat() - 1f)).coerceAtLeast(0.5f)
+            val litPath = Path().apply {
+                arcTo(Rect(pos.x - r, pos.y - r, pos.x + r, pos.y + r), if (waxing) -90f else 90f, 180f, true)
+                arcTo(Rect(pos.x - tx, pos.y - r, pos.x + tx, pos.y + r), if (waxing) 90f else -90f, if (moon.illum >= 0.5) 180f else -180f, false)
+                close()
+            }
+            drawPath(litPath, Color(0xFFF6E7BE))
         }
-        drawPath(arrow, LunariumColors.AccentGold.copy(alpha = 0.85f))
-        val lx = (edgePt.x - dx * 28.dp.toPx() - labelLayout.size.width * 0.5f).coerceIn(12f, size.width - labelLayout.size.width - 12f)
-        val ly = (edgePt.y - dy * 18.dp.toPx() - labelLayout.size.height * 0.5f).coerceIn(padTop, size.height - padBot - labelLayout.size.height)
-        drawText(labelLayout, topLeft = Offset(lx, ly))
     }
+    // Anchor strictly to the Moon disk so label glides and exits smoothly without edge-clamping or flipping
+    val lx = pos.x - labelLayout.size.width * 0.5f
+    val ly = pos.y + r + 7.dp.toPx()
+    drawText(labelLayout, topLeft = Offset(lx, ly))
 }
 
 internal fun DrawScope.drawAtlasPlanets(

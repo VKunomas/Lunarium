@@ -25,7 +25,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,6 +56,7 @@ fun MyMoonTarotRevealCard(
     @Suppress("UNUSED_PARAMETER") holdPrompt: String? = null,
     mysticDetail: String? = null,
     hapticsEnabled: Boolean = true,
+    seenSanctuaryCue: Boolean = true,
     onRevealed: () -> Unit = {},
     onOpenDetail: () -> Unit = {},
     lang: AppLanguage = if (k10bCopy.tarotSectionTitle.any { it in '\u0400'..'\u04FF' }) AppLanguage.RU else AppLanguage.EN,
@@ -85,6 +85,23 @@ fun MyMoonTarotRevealCard(
     val showRevealedFace = flipAngle >= 90f
     val displayRotation = if (showRevealedFace) flipAngle - 180f else flipAngle
     val breathAlpha = rememberTarotBreathAlpha(reducedMotion)
+    val sanctuaryPulse = rememberAmbientCuePulse(active = revealed && !seenSanctuaryCue, reducedMotion = reducedMotion)
+    val revealBloom = remember(synthesis.arcanaIndex) { Animatable(0f) }
+    LaunchedEffect(revealed, reducedMotion) {
+        if (!revealed) {
+            revealBloom.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (reducedMotion) {
+            revealBloom.snapTo(0.65f)
+            return@LaunchedEffect
+        }
+        revealBloom.snapTo(0f)
+        revealBloom.animateTo(1f, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+        revealBloom.animateTo(0f, tween(durationMillis = 1420, easing = FastOutSlowInEasing))
+    }
+    val sanctuaryGlow = maxOf(revealBloom.value, sanctuaryPulse)
+    val sanctuaryHint = if (revealed && !seenSanctuaryCue) (if (lang == AppLanguage.RU) "Толкование и расклады" else "Lore & spreads") else null
     val charge = chargeProgress.value
     val pulse = earlyPulse.value
 
@@ -136,9 +153,13 @@ fun MyMoonTarotRevealCard(
     }
 
     Surface(
-        color = Color(0xD40C1122),
+        color = if (showRevealedFace) Color(0xE0111019) else Color(0xD40C1122),
         shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.95.dp, if (showRevealedFace) LunariumColors.Border else LunariumColors.AccentGold.copy(alpha = 0.34f + charge * 0.45f + pulse * 0.20f)),
+        border = BorderStroke(
+            0.95.dp,
+            if (showRevealedFace) LunariumColors.AccentGold.copy(alpha = 0.44f)
+            else LunariumColors.AccentGold.copy(alpha = 0.34f + charge * 0.45f + pulse * 0.20f),
+        ),
         modifier = modifier.fillMaxWidth().height(CARD_FIXED_HEIGHT)
             .graphicsLayer { rotationY = displayRotation; cameraDistance = 12f * density }
             .clip(RoundedCornerShape(18.dp)).then(interactionMod),
@@ -153,22 +174,32 @@ fun MyMoonTarotRevealCard(
                     chargeProgress = (charge + pulse * 0.18f).coerceIn(0f, 1f),
                 )
             } else {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0x2AD4A64A), Color.Transparent),
+                            center = Offset(64.dp.toPx(), size.height * 0.5f),
+                            radius = size.height * 0.85f,
+                        ),
+                    )
+                }
                 Box(
                     modifier = Modifier.fillMaxSize().padding(7.dp)
-                        .border(0.7.dp, LunariumColors.Border.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                        .border(0.7.dp, LunariumColors.AccentGold.copy(alpha = 0.24f), RoundedCornerShape(13.dp))
+                        .padding(horizontal = 11.dp, vertical = 9.dp),
                 ) {
-                    RevealedTarotFace(
+                    MyMoonTarotRevealedFace(
+                        arcanaIndex = synthesis.arcanaIndex,
                         sectionTitle = ui.feedCardTitle,
                         numeral = arcana.numeral,
                         name = arcana.name,
                         insight = arcana.insight,
                         mysticDetail = mysticDetail?.takeIf { it.isNotBlank() },
                         detailCd = k10bCopy.tarotSectionTitle,
-                        onOpenDetail = {
-                            if (curHaptics) LunariumHaptics.tickSoftTap(view)
-                            curOnOpenDetail()
-                        },
+                        sanctuaryHint = sanctuaryHint,
+                        sanctuaryGlow = sanctuaryGlow,
+                        reducedMotion = reducedMotion,
+                        onOpenDetail = { if (curHaptics) LunariumHaptics.tickSoftTap(view); curOnOpenDetail() },
                     )
                 }
             }
@@ -192,19 +223,9 @@ private fun rememberTarotBreathAlpha(reducedMotion: Boolean): Float {
 }
 
 @Composable
-private fun FoldedTarotFace(
-    title: String,
-    prompt: String,
-    numeral: String,
-    breathAlpha: Float,
-    chargeProgress: Float,
-) {
+private fun FoldedTarotFace(title: String, prompt: String, numeral: String, breathAlpha: Float, chargeProgress: Float) {
     Box(modifier = Modifier.fillMaxSize()) {
-        LunarTarotCardBackCanvas(
-            chargeProgress = chargeProgress,
-            breathAlpha = breathAlpha,
-            modifier = Modifier.fillMaxSize(),
-        )
+        LunarTarotCardBackCanvas(chargeProgress = chargeProgress, breathAlpha = breathAlpha, modifier = Modifier.fillMaxSize())
         Text(
             text = title.uppercase(),
             color = LunariumColors.AccentGold.copy(alpha = 0.78f + chargeProgress * 0.20f),
@@ -232,49 +253,6 @@ private fun FoldedTarotFace(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
         )
-    }
-}
-
-@Composable
-private fun RevealedTarotFace(
-    sectionTitle: String,
-    numeral: String,
-    name: String,
-    insight: String,
-    mysticDetail: String?,
-    detailCd: String,
-    onOpenDetail: () -> Unit,
-) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        LunariumExpandCircleButton(
-            contentDescription = detailCd,
-            onClick = onOpenDetail,
-            modifier = Modifier.align(Alignment.TopEnd),
-        )
-        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(sectionTitle.uppercase(), color = LunariumColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.1.sp, maxLines = 1)
-            Spacer(Modifier.height(7.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                Box(
-                    modifier = Modifier.widthIn(min = 38.dp)
-                        .background(LunariumColors.AccentGold.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
-                        .border(0.85.dp, LunariumColors.AccentGold.copy(alpha = 0.55f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(numeral, color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp, maxLines = 1) }
-                Spacer(Modifier.width(8.dp))
-                Text(name, color = LunariumColors.Text, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(insight, color = LunariumColors.AccentSilver.copy(alpha = 0.92f), fontSize = if (mysticDetail != null) 12.5.sp else 13.5.sp, fontStyle = FontStyle.Italic, lineHeight = if (mysticDetail != null) 16.5.sp else 18.5.sp, textAlign = TextAlign.Center, maxLines = if (mysticDetail != null) 2 else 4, overflow = TextOverflow.Ellipsis)
-            if (mysticDetail != null) {
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier.fillMaxWidth().background(Color(0x3D12182D), RoundedCornerShape(10.dp))
-                        .border(0.7.dp, LunariumColors.Border, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(mysticDetail, color = LunariumColors.Text.copy(alpha = 0.88f), fontSize = 11.5.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-            }
-        }
     }
 }
 

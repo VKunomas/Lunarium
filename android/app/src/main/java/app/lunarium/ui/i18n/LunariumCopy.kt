@@ -145,7 +145,7 @@ internal val RU_STRINGS = LunariumStrings(
     checkNow = "Проверить сейчас", checking = "Проверяю…", upToDate = "У вас актуальная версия",
     updateAvailable = "Доступно обновление", updateOffline = "Нет связи для проверки", downloadUpdate = "Скачать обновление",
     offlineNote = "Все астрономические расчёты выполняются локально без интернета. Сеть используется только по желанию для проверки обновлений.",
-    credit = "Фото Луны: NASA/JPL/USGS (Galileo, 1992)", close = "Закрыть",
+    credit = "Фото Луны: NASA/JPL/USGS (Galileo, 1992)\nМлечный Путь: NASA/GSFC SVS (Gaia DR2)", close = "Закрыть",
     calendarTitle = "Календарь фаз", currentMonth = "Текущий", viewOnMoon = "Посмотреть на небе", previewBanner = "Предпросмотр даты из календаря",
     myMoonTitle = "Моя Луна", birthdayTitle = "Луна в день рождения",
     birthdayHint = "Введите дату и узнайте, какой была Луна в этот день.", birthdayPlaceholder = "дд-мм-гггг",
@@ -159,7 +159,7 @@ internal val RU_STRINGS = LunariumStrings(
     hapticsSubtitle = "Мягкие щелчки при вращении Луны и переходах",
     worldCards = listOf(
         "Энциклопедия и моря" to "История наблюдений, кратеры у терминатора и мифы разных культур.",
-        "Таро лунного дня" to "Символ 29–30 лунных суток с переключателем «Чистая астрономия».\nСпокойный вечерний образ лунного ритма — без догм, как повод прислушаться к себе.",
+        "Таро лунного дня" to "Символ 29–30 лунных суток с переключателем «Строгая наука».\nСпокойный вечерний образ лунного ритма — без догм, как повод прислушаться к себе.",
     ),
     facts = RU_FACTS,
 )
@@ -180,7 +180,7 @@ internal val EN_STRINGS = LunariumStrings(
     checkNow = "Check now", checking = "Checking…", upToDate = "You are up to date",
     updateAvailable = "Update available", updateOffline = "Offline — cannot check", downloadUpdate = "Download update",
     offlineNote = "All astronomical calculations run locally offline. Network access is optional and used only for update checks.",
-    credit = "Moon photo: NASA/JPL/USGS (Galileo, 1992)", close = "Close",
+    credit = "Moon photo: NASA/JPL/USGS (Galileo, 1992)\nMilky Way: NASA/GSFC SVS (Gaia DR2)", close = "Close",
     calendarTitle = "Phase calendar", currentMonth = "Current", viewOnMoon = "View on Moon", previewBanner = "Calendar date preview",
     myMoonTitle = "My Moon", birthdayTitle = "The Moon on your birthday",
     birthdayHint = "Enter a date to see what the Moon looked like that day.", birthdayPlaceholder = "yyyy-mm-dd",
@@ -194,7 +194,7 @@ internal val EN_STRINGS = LunariumStrings(
     hapticsSubtitle = "Subtle ticks when scrubbing the Moon and switching views",
     worldCards = listOf(
         "Encyclopedia & Maria" to "Lunar seas, craters along the terminator, and world folklore.",
-        "Lunar Day Tarot" to "29–30 lunar day reflections with an optional Pure Astronomy toggle.\nA quiet evening card of the lunar rhythm — gentle symbolism for a moment of stillness.",
+        "Lunar Day Tarot" to "29–30 lunar day reflections with an optional Strict Science toggle.\nA quiet evening card of the lunar rhythm — gentle symbolism for a moment of stillness.",
     ),
     facts = EN_FACTS,
 )

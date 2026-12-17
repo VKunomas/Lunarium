@@ -84,33 +84,38 @@ fun MyMoonVerdictCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
                     Text(title, color = LunariumColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(2.dp))
                     Text(factorsHint, color = LunariumColors.Muted, fontSize = 11.5.sp, lineHeight = 15.5.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .background(LunariumColors.AccentGold.copy(alpha = 0.10f), RoundedCornerShape(12.dp))
-                            .border(0.85.dp, LunariumColors.AccentGold.copy(alpha = 0.50f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
+                    Surface(
+                        color = Color(0x48121728),
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(0.8.dp, LunariumColors.Border),
                     ) {
-                        Text("${lensComp.scorePercent}%", color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"), maxLines = 1)
+                        Text(
+                            text = "${lensComp.scorePercent}%",
+                            color = LunariumColors.AccentSilver,
+                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
                     }
                     Box(
-                        modifier = Modifier.size(34.dp).clip(CircleShape).background(LunariumColors.SurfaceGlass)
-                            .border(0.85.dp, LunariumColors.Border, CircleShape)
-                            .semantics { contentDescription = k10bCopy.shareForecastButton }
+                        modifier = Modifier.size(32.dp).clip(CircleShape).background(LunariumNavTokens.DarkCircleFill)
+                            .border(0.9.dp, LunariumNavTokens.GoldBorder, CircleShape)
                             .clickable(role = Role.Button) {
                                 LunariumHaptics.tickSoftTap(view)
                                 val cardData = DailyVerdictCardData(profileName, todayMillis, evaluation, synthesis, pureAstronomy, lang, activeLens, gender, null)
                                 shareError = !DailyVerdictCardExporter.shareCard(context, cardData, strings, copy, k10bCopy)
-                            },
+                            }
+                            .semantics { contentDescription = k10bCopy.shareForecastButton },
                         contentAlignment = Alignment.Center,
-                    ) { ThreeNodeShareGlyph(Modifier.size(16.dp)) }
+                    ) { ThreeNodeShareGlyph(Modifier.size(15.dp)) }
                 }
             }
 
@@ -254,7 +259,7 @@ private fun VerdictPairCell(title: String, body: String, titleColor: Color, body
 @Composable
 private fun ThreeNodeShareGlyph(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
-        val w = size.width; val h = size.height; val col = LunariumColors.AccentSilver
+        val w = size.width; val h = size.height; val col = LunariumColors.AccentGold
         val nodeR = size.minDimension * 0.135f; val strokeW = size.minDimension * 0.105f
         val left = Offset(w * 0.24f, h * 0.50f); val topRight = Offset(w * 0.74f, h * 0.22f); val bottomRight = Offset(w * 0.74f, h * 0.78f)
         drawLine(col, left, topRight, strokeWidth = strokeW, cap = StrokeCap.Round)

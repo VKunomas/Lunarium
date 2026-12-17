@@ -52,6 +52,8 @@ data class LunariumAstroCopy(
     val zhrPrefix: String,
     val closeLabel: String,
     val personalForPrefix: String,
+    val skyCompassLabel: String,
+    val skyConstellationsLabel: String,
     private val eclipseKinds: Map<EclipseKind, String>,
     private val showerNames: Map<String, String>,
     private val moonlightLabels: Map<MoonlightQuality, String>,
@@ -116,6 +118,8 @@ private val RU_ASTRO_COPY = LunariumAstroCopy(
     zhrPrefix = "ZHR",
     closeLabel = "Закрыть",
     personalForPrefix = "Для вас,",
+    skyCompassLabel = "Компас",
+    skyConstellationsLabel = "Созвездия",
     eclipseKinds = mapOf(
         EclipseKind.TOTAL to "полное",
         EclipseKind.PARTIAL to "частное",
@@ -197,6 +201,8 @@ private val EN_ASTRO_COPY = LunariumAstroCopy(
     zhrPrefix = "ZHR",
     closeLabel = "Close",
     personalForPrefix = "For",
+    skyCompassLabel = "Compass",
+    skyConstellationsLabel = "Constellations",
     eclipseKinds = mapOf(
         EclipseKind.TOTAL to "total",
         EclipseKind.PARTIAL to "partial",

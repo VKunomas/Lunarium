@@ -257,15 +257,15 @@ private fun BiorhythmStatPill(
         color = Color(0x38121728), shape = RoundedCornerShape(10.dp),
         border = BorderStroke(0.65.dp, borderColor), modifier = modifier,
     ) {
-        Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Row(modifier = Modifier.padding(horizontal = 5.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-            Spacer(Modifier.size(4.dp))
-            Text(label, color = LunariumColors.Muted, style = TextStyle(fontSize = 10.5.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.size(3.dp))
+            Text(label, color = LunariumColors.Muted, style = TextStyle(fontSize = 10.5.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Spacer(Modifier.size(3.dp))
             Text(
                 text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
                 color = if (isCritical) LunariumColors.AccentGold else LunariumColors.Text,
-                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 maxLines = 1, softWrap = false,
             )
         }

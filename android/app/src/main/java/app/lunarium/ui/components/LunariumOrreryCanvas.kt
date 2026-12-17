@@ -187,13 +187,19 @@ fun LunariumOrreryCard(
         Canvas(Modifier.fillMaxSize()) {
             drawOrbitLayer(displayPhase, moonPt, moonBitmap, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = true, hintAlpha = hintAlpha, textMeasurer)
         }
+        TidalLockActiveTetherCaption(
+            isRu = isRu,
+            orbitalPeriodHint = copy.tidalLockHint,
+            alpha = hintAlpha,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 16.dp, end = 80.dp, bottom = 18.dp),
+        )
         TidalLockHintControl(
             isRu = isRu,
             active = showTidalHint,
             seenTidalLockHint = seenTidalLockHint,
             reducedMotion = reducedMotion,
-            explanationText = copy.tidalLockHint,
-            explanationAlpha = hintAlpha,
             contentDescription = polish.danceSameSideCd,
             onClick = {
                 LunariumHaptics.tickSoftTap(view)
@@ -202,7 +208,7 @@ fun LunariumOrreryCard(
             },
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(start = 12.dp, end = 12.dp, bottom = 18.dp),
+                .padding(start = 12.dp, end = 14.dp, bottom = 16.dp),
         )
     }
 }

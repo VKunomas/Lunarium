@@ -190,8 +190,8 @@ private fun ObservatoryHallsOverlay(
 ) {
     AnimatedVisibility(
         visible = exploreOverlay != null,
-        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(180, easing = FastOutSlowInEasing)),
-        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(260, delayMillis = 80, easing = FastOutSlowInEasing)),
+        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(280, easing = FastOutSlowInEasing)),
+        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(420, delayMillis = 200, easing = FastOutSlowInEasing)),
     ) {
         Box(Modifier.fillMaxSize().background(OBSERVATORY_DARK_VEIL))
     }
@@ -204,12 +204,12 @@ private fun ObservatoryHallsOverlay(
                 EnterTransition.None togetherWith ExitTransition.None
             } else when {
                 initialState == null && targetState != null ->
-                    fadeIn(tween(280, delayMillis = 60, easing = FastOutSlowInEasing)) togetherWith ExitTransition.None
+                    fadeIn(tween(440, delayMillis = 160, easing = FastOutSlowInEasing)) togetherWith ExitTransition.None
                 initialState != null && targetState == null ->
-                    EnterTransition.None togetherWith fadeOut(tween(260, easing = FastOutSlowInEasing))
+                    EnterTransition.None togetherWith fadeOut(tween(380, easing = FastOutSlowInEasing))
                 else ->
-                    fadeIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing)) togetherWith
-                        fadeOut(tween(180, easing = FastOutSlowInEasing))
+                    fadeIn(tween(400, delayMillis = 220, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(260, easing = FastOutSlowInEasing))
             }
         },
         label = "observatoryHallTransition",

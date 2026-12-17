@@ -74,7 +74,7 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
     val density = LocalDensity.current.density
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val prefs = remember(context) { context.getSharedPreferences("lunarium_prefs", Context.MODE_PRIVATE) }
-    var seenTidalLockHint by remember { mutableStateOf(prefs.getBoolean("seen_tidal_lock_hint", false)) }
+    var seenTidalLockHint by remember { mutableStateOf(AmbientCuePrefs.isSeen(prefs, AmbientCueId.TIDAL_LOCK)) }
     val copy = remember(lang) { exploreCopyFor(lang) }
     val polish = remember(lang) { polishCopyFor(lang) }
 
@@ -231,7 +231,7 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
                         onMarkTidalLockHintSeen = {
                             if (!seenTidalLockHint) {
                                 seenTidalLockHint = true
-                                prefs.edit().putBoolean("seen_tidal_lock_hint", true).apply()
+                                AmbientCuePrefs.markSeen(prefs, AmbientCueId.TIDAL_LOCK)
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(orreryHeight),

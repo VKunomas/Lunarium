@@ -1,14 +1,16 @@
 # K-10h — Planetary Immersion, Photorealistic Milky Way, Ambient Self-Onboarding & «Моя Луна» 3-Second Personal Hook (`1.0.6-test.f`)
 
 ## Live Handoff Block
-- **Status:** `■` **Queued for fresh clean chat (`1.0.6-test.f`)** — `K-10g` (Wave 1 `1.0.6-test.c` + Wave 2 `1.0.6-test.e` with 23 gilded Tarot WebP artworks & 6 visual polish fixes) is committed and verified (`7.13 MiB`, `178/178` JVM tests).
+- **Status:** `▷` **Release `1.0.7` (`versionCode 8`) verified locally — awaiting owner `! коммит` & `! пуш` for GitHub tag `v1.0.7` (item 5 still queued for design gate in fresh chat)**
+  - `✓` **Release `1.0.7` (`versionCode 8`) local dry-run:** `K03_STATIC_OK` (213 files / 0 red / max 385L), `verify_apk.py --self-test` PASS, `193/193` JVM tests across 35 suites PASS, `:app:assembleRelease` (`Lunarium.apk`) = `7.40 MiB` <= `8.0 MiB` cap with `REQUEST_INSTALL_PACKAGES` intact (`localTest` stays stripped).
+  - `✓` **Items 1–4 + App relaunch flash fix + `localTest` self-update strip + Polish wave:** all landed & verified.
+  - `■` **Item 5 («Моя Луна» 3-Second Personal Hook & 2-Tier Architecture):** queued behind design gate for next fresh chat.
 - **Owner Direction Locked (2026-12-17):**
   - App has **two strong halves united by one cohesive spine**: (1) awe-inspiring astronomical observatory (Moon, Cosmos, Sky, Telescope, Moon Dance) and (2) intimate personal sanctuary with companion/Tamagotchi elements («Моя Луна» + upcoming Moon Flower Confidant in `K-08a`).
-  - **CRITICAL DESIGN GATE (Step 1 of fresh chat):** Before coding the «Моя Луна» Hero redesign, review best-in-class personal apps (Oura, WHOOP, The Pattern, How We Feel, Gentler Streak, Endel, Finch, classic astronomical horologium/astrolabe instruments) and align with the owner on a dignified, high-craft **3-second personal hook** (NOT simplistic/kitschy) + cohesive **2-tier aesthetic architecture**.
-- **Next Concrete Step (Fresh Chat):**
-  1. Read ONLY `_plan/PLAN.md` and this card (`K-10h`).
-  2. Present 2–3 elevated, dignified first-screen hero concepts for «Моя Луна» + 2-tier room themes for owner sign-off (or run `! рисёрч` if owner wants deeper live UX research).
-  3. After sign-off and `!`, execute in 3 parallel `workspace: "share"` tracks and deliver `1.0.6-test.f` (`Lunarium-Test.apk`, `<= 8.0 MiB` hard cap).
+  - **CRITICAL DESIGN GATE (Next Step for Item 5):** Before coding the «Моя Луна» Hero redesign, review best-in-class personal apps (Oura, WHOOP, The Pattern, How We Feel, Gentler Streak, Endel, Finch, classic astronomical horologium/astrolabe instruments) and align with the owner on a dignified, high-craft **3-second personal hook** (NOT simplistic/kitschy) + cohesive **2-tier aesthetic architecture**.
+- **Next Concrete Step:**
+  1. On owner `! коммит` + `! пуш` (confirming inclusion of pre-existing uncommitted app source files required for GitHub Actions to compile `1.0.7`, excluding `_plan/runs/`): commit, tag `v1.0.7`, push `main` + `v1.0.7` so `.github/workflows/build-apk.yml` signs with production secrets and publishes `Lunarium-v1.0.7.apk` to GitHub Releases.
+  2. Start a fresh chat for Item 5 design review (context > 400 KB red threshold).
 
 ---
 

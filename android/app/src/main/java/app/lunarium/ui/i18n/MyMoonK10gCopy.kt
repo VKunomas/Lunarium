@@ -11,11 +11,13 @@ import app.lunarium.domain.astronomy.CalibrationStateTag
 import app.lunarium.domain.astronomy.EveningEchoVoicePrompt
 import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.IntradayLunarWindow
+import app.lunarium.domain.astronomy.LunarFeature
+import app.lunarium.domain.astronomy.LunarFeatureKind
 import app.lunarium.domain.astronomy.ProfileGender
 
 /**
  * Full RU/EN copy facade for K-10g.1 (3 voices, 4 intraday windows, 2-tier calibration,
- * classic biorhythms, 3-level breathing vibration, 1-2 daily impulses, and 8 lunar myths).
+ * classic biorhythms, 3-level breathing vibration, 1-2 daily impulses, and 28 lunar myths).
  */
 object MyMoonK10gCopy {
     private fun pick(lang: AppLanguage, ru: String, en: String): String = if (lang == AppLanguage.RU) ru else en
@@ -167,7 +169,34 @@ object MyMoonK10gCopy {
     fun mythTeaser(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.teaser(entryId, lang)
     fun mythFullStory(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.fullStory(entryId, lang)
     fun mythReflectionPrompt(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.reflectionPrompt(entryId, lang)
-    fun mythBrowseAllTitle(lang: AppLanguage): String = pick(lang, "Все 8 мифов Луны", "All 8 Lunar Myths")
+    fun mythBrowseAllTitle(lang: AppLanguage): String = pick(lang, "Все 28 мифов Луны", "All 28 Lunar Myths")
     fun telescopeBridgeKicker(lang: AppLanguage): String = pick(lang, "Ориентир дня на Луне", "Featured Lunar Landmark")
     fun telescopeBridgeCta(lang: AppLanguage): String = pick(lang, "Показать в телескопе", "Show in Telescope")
+
+    private val MARE_PREFIXES = listOf(
+        "море ", "океан ", "залив ", "озеро ", "болото ", "горы ", "хребет ", "долина ", "уступ ",
+        "mare ", "sea ", "oceanus ", "ocean ", "sinus ", "bay ", "lacus ", "lake ", "palus ",
+        "montes ", "mons ", "mount ", "rupes ", "vallis ", "valley ",
+    )
+
+    fun formatLandmarkHeadline(
+        feature: LunarFeature,
+        exploreCopy: LunariumExploreCopy,
+        isRu: Boolean,
+    ): String {
+        val rawName = exploreCopy.featureCopy(feature.id).name.trim()
+        val lower = rawName.lowercase()
+        val headlineName = when (feature.kind) {
+            LunarFeatureKind.CRATER -> when {
+                "кратер" in lower || "crater" in lower -> rawName
+                isRu -> "${exploreCopy.craterLabel} $rawName"
+                else -> "$rawName ${exploreCopy.craterLabel}"
+            }
+            LunarFeatureKind.MARE -> when {
+                MARE_PREFIXES.any { lower.startsWith(it) } -> rawName
+                else -> "${exploreCopy.mareLabel} $rawName"
+            }
+        }
+        return "$headlineName · ${feature.diameterKm} ${exploreCopy.kmUnit}"
+    }
 }

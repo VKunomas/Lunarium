@@ -73,7 +73,7 @@ fun MyMoonBiorhythmsSectionCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -103,7 +103,7 @@ fun MyMoonBiorhythmsSectionCard(
                         Text(
                             text = badgeText,
                             color = if (hasCrit) LunariumColors.AccentGold else LunariumColors.AccentSilver,
-                            style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
@@ -158,7 +158,7 @@ private fun CompactBiorhythmPill(
             .clip(RoundedCornerShape(10.dp))
             .background(Color(0x3D0B1020))
             .border(0.65.dp, if (isCritical) LunariumColors.AccentGold.copy(alpha = 0.62f) else LunariumColors.Border.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 7.dp, vertical = 7.dp),
+            .padding(horizontal = 6.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(
@@ -172,12 +172,12 @@ private fun CompactBiorhythmPill(
                 modifier = Modifier.weight(1f).padding(end = 2.dp),
             ) {
                 Box(Modifier.size(5.5.dp).clip(CircleShape).background(accentColor))
-                Text(label, color = LunariumColors.Muted, fontSize = 10.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Text(label, color = LunariumColors.Muted, fontSize = 10.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             Text(
                 text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
                 color = if (isCritical) LunariumColors.AccentGold else LunariumColors.Text,
-                style = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )

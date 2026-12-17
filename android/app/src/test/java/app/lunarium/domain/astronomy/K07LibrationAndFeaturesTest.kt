@@ -169,5 +169,40 @@ class K07LibrationAndFeaturesTest {
         assertEquals(0.0, midWrap, 1e-6)
         val quarterWrap = LunariumOrreryMath.lerpPhase(0.99, 0.01, 0.25)
         assertEquals(0.995, quarterWrap, 1e-6)
+
+        // Verify raw phase at quarters is not double-shifted by keplerTruePhase when perigee is at 0.0
+        val fqSym = LunariumOrreryMath.orbitPoint(phase = 0.25, perigeePhase = 0.0)
+        val lqSym = LunariumOrreryMath.orbitPoint(phase = 0.75, perigeePhase = 0.0)
+        assertEquals(fqSym.radius, lqSym.radius, 1e-5f)
+
+        // Verify 3D orbitPoint wrap continuity across 0.999 -> 0.001
+        for (pPhase in perigeePhases) {
+            val beforeWrap = LunariumOrreryMath.orbitPoint(phase = 0.999, perigeePhase = pPhase)
+            val afterWrap = LunariumOrreryMath.orbitPoint(phase = 0.001, perigeePhase = pPhase)
+            val d3 = kotlin.math.sqrt(
+                (afterWrap.x - beforeWrap.x) * (afterWrap.x - beforeWrap.x) +
+                    (afterWrap.y - beforeWrap.y) * (afterWrap.y - beforeWrap.y) +
+                    (afterWrap.z - beforeWrap.z) * (afterWrap.z - beforeWrap.z),
+            )
+            assertTrue("Expected smooth 3D wrap across 0.999->0.001, got dist=$d3", d3 < 0.02f)
+        }
+    }
+
+    @Test
+    fun periodicDanceFramesWrapSeamlesslyAcrossBoundary() {
+        for (anchor in listOf(utcMs(2026, 5, 1), utcMs(2026, 4, 24))) {
+            val frames = LunariumOrreryMath.periodicDanceFrames(anchor, frameCount = 60)
+            assertEquals(60, frames.size)
+            assertTrue("Cycle should open near Full Moon, got illum=${frames.first().illum}", frames.first().illum > 0.97)
+            for (i in frames.indices) {
+                val cur = frames[i]
+                val next = frames[(i + 1) % frames.size]
+                val phaseStep = LunariumOrreryMath.positiveMod(next.phase - cur.phase, 1.0)
+                assertTrue("Non-smooth phase step at idx=$i: $phaseStep", phaseStep in 0.008..0.026)
+                assertTrue("Scale jump at idx=$i", abs(next.scaleFactor - cur.scaleFactor) < 0.015)
+                assertTrue("Libration lon jump at idx=$i", abs(next.librationLonDeg - cur.librationLonDeg) < 1.3)
+                assertTrue("Libration lat jump at idx=$i", abs(next.librationLatDeg - cur.librationLatDeg) < 1.3)
+            }
+        }
     }
 }

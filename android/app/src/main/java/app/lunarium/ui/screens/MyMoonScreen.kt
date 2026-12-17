@@ -89,6 +89,7 @@ fun MyMoonScreen(
     var showCalibrationSheet by remember { mutableStateOf(false) }
     var contextualTarotCalibration by remember { mutableStateOf<LunarCalibrationSnapshot?>(null) }
     var showFooterSanctuary by remember { mutableStateOf(false) }
+    var seenTarotSanctuaryCue by remember { mutableStateOf(AmbientCuePrefs.isSeen(prefs, AmbientCueId.TAROT_SANCTUARY)) }
 
     LaunchedEffect(journalCount, journalRefreshTick) { journalEntries = LunarJournalStore.load(context) }
     LaunchedEffect(birthYmd, strings.lang) {
@@ -165,7 +166,14 @@ fun MyMoonScreen(
                     MyMoonTarotRevealCard(
                         synthesis, k10Copy, k10bCopy, reducedMotion, holdPrompt = k10cCopy.tarotHoldToReveal,
                         mysticDetail = MyMoonK10cVerdictCopy.tarotMysticDetail(strings.lang, gender, synthesis.arcanaIndex),
-                        hapticsEnabled = hapticsEnabled, onOpenDetail = { openHeroSheet(MyMoonSheetKind.TAROT_DETAIL) },
+                        hapticsEnabled = hapticsEnabled, seenSanctuaryCue = seenTarotSanctuaryCue,
+                        onOpenDetail = {
+                            if (!seenTarotSanctuaryCue) {
+                                seenTarotSanctuaryCue = true
+                                AmbientCuePrefs.markSeen(prefs, AmbientCueId.TAROT_SANCTUARY)
+                            }
+                            openHeroSheet(MyMoonSheetKind.TAROT_DETAIL)
+                        },
                         lang = strings.lang,
                     )
                 }

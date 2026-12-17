@@ -30,12 +30,13 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_TAB = "open_tab"
     }
 
-    private lateinit var updateChecker: UpdateChecker
+    private var updateChecker: UpdateChecker? = null
     private var updateState by mutableStateOf(UpdateUiState())
     private var downloadState by mutableStateOf<UpdateDownloadState>(UpdateDownloadState.Idle)
     private var requestedTab by mutableStateOf<LunariumTab?>(null)
     private var moonResetSignal by mutableIntStateOf(0)
     private var stoppedInBackground = false
+    private var resetOnBackgroundStop = false
     private var hasExplicitNewIntentTab = false
 
     private var activeDownloadCancel: AtomicBoolean? = null
@@ -50,45 +51,54 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
 
-        updateChecker = UpdateChecker(this)
-        updateState = parseUpdateState(updateChecker.configJson)
         requestedTab = resolveTab(intent)
 
-        Thread(
-            { UpdateDownloader.cleanStaleApks(applicationContext, updateChecker.installedVersion) },
-            "lunarium-apk-clean",
-        ).apply { isDaemon = true }.start()
+        val actions = if (BuildConfig.SELF_UPDATE_ENABLED) {
+            val checker = UpdateChecker(this).also { updateChecker = it }
+            updateState = parseUpdateState(checker.configJson, checker.installedVersion)
 
-        if (savedInstanceState == null && updateChecker.isAutoCheckEnabled()) {
-            updateChecker.checkAsync(false) { json ->
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        updateState = parseUpdateState(json)
-                    }
-                }
-            }
-        }
+            Thread(
+                { UpdateDownloader.cleanStaleApks(applicationContext, checker.installedVersion) },
+                "lunarium-apk-clean",
+            ).apply { isDaemon = true }.start()
 
-        val actions = UpdateActions(
-            onToggleAutoUpdate = { enabled ->
-                updateChecker.setAutoCheckEnabled(enabled)
-                updateState = updateState.copy(autoCheck = enabled)
-            },
-            onCheckUpdatesNow = {
-                updateState = updateState.copy(status = "checking")
-                updateChecker.checkAsync(true) { json ->
+            if (savedInstanceState == null && checker.isAutoCheckEnabled()) {
+                checker.checkAsync(false) { json ->
                     runOnUiThread {
                         if (!isFinishing && !isDestroyed) {
-                            updateState = parseUpdateState(json)
+                            updateState = parseUpdateState(json, checker.installedVersion)
                         }
                     }
                 }
-            },
-            onDownloadUpdate = ::startInAppUpdate,
-            onCancelDownload = ::cancelInAppUpdate,
-            onInstallDownloaded = ::installPendingOrReadyApk,
-            onOpenInstallSettings = ::openInstallPermissionSettings,
-        )
+            }
+
+            UpdateActions(
+                onToggleAutoUpdate = { enabled ->
+                    updateChecker?.let {
+                        it.setAutoCheckEnabled(enabled)
+                        updateState = updateState.copy(autoCheck = enabled)
+                    }
+                },
+                onCheckUpdatesNow = {
+                    val c = updateChecker ?: return@UpdateActions
+                    updateState = updateState.copy(status = "checking")
+                    c.checkAsync(true) { json ->
+                        runOnUiThread {
+                            if (!isFinishing && !isDestroyed) {
+                                updateState = parseUpdateState(json, c.installedVersion)
+                            }
+                        }
+                    }
+                },
+                onDownloadUpdate = ::startInAppUpdate,
+                onCancelDownload = ::cancelInAppUpdate,
+                onInstallDownloaded = ::installPendingOrReadyApk,
+                onOpenInstallSettings = ::openInstallPermissionSettings,
+            )
+        } else {
+            updateState = UpdateUiState(version = BuildConfig.VERSION_NAME)
+            UpdateActions({}, {}, {}, {}, {}, {})
+        }
 
         setContent {
             LunariumApp(
@@ -106,21 +116,29 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (stoppedInBackground) {
             stoppedInBackground = false
-            if (!hasExplicitNewIntentTab) {
+            val alreadyReset = resetOnBackgroundStop
+            resetOnBackgroundStop = false
+            if (!alreadyReset && !hasExplicitNewIntentTab && !awaitingInstallPermission) {
                 moonResetSignal++
             }
+        } else {
+            resetOnBackgroundStop = false
         }
         hasExplicitNewIntentTab = false
     }
 
     override fun onStop() {
         stoppedInBackground = true
+        if (!isChangingConfigurations && !awaitingInstallPermission) {
+            resetOnBackgroundStop = true
+            moonResetSignal++
+        }
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
-        if (!awaitingInstallPermission) return
+        if (!BuildConfig.SELF_UPDATE_ENABLED || !awaitingInstallPermission) return
         awaitingInstallPermission = false
         val version = pendingInstallVersion ?: return
         val path = pendingInstallApkPath ?: return
@@ -140,6 +158,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         stoppedInBackground = false
+        resetOnBackgroundStop = false
         val tab = resolveTab(intent)
         if (tab != null) {
             hasExplicitNewIntentTab = true
@@ -152,6 +171,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startInAppUpdate() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         if (downloadState is UpdateDownloadState.Downloading || downloadState is UpdateDownloadState.Verifying) {
             return
         }
@@ -213,6 +233,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun cancelInAppUpdate() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         activeDownloadCancel?.set(true)
         activeDownloadCancel = null
         awaitingInstallPermission = false
@@ -222,6 +243,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun installPendingOrReadyApk() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         val ready = downloadState as? UpdateDownloadState.ReadyToInstall
         val version = ready?.version ?: pendingInstallVersion ?: ""
         val path = ready?.filePath ?: pendingInstallApkPath
@@ -242,11 +264,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openInstallPermissionSettings() {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         awaitingInstallPermission = true
         ApkInstaller.openUnknownAppSourcesSettings(this)
     }
 
     private fun launchReadyInstaller(version: String, apkFile: File) {
+        if (!BuildConfig.SELF_UPDATE_ENABLED) return
         downloadState = UpdateDownloadState.ReadyToInstall(version, apkFile.absolutePath)
         if (!ApkInstaller.launchInstaller(this, apkFile)) {
             downloadState = UpdateDownloadState.Error(version, UpdateDownloadError.INSTALLER_UNAVAILABLE)
@@ -258,16 +282,16 @@ class MainActivity : ComponentActivity() {
         return LunariumTab.entries.firstOrNull { it.name == raw }
     }
 
-    private fun parseUpdateState(json: String): UpdateUiState = try {
+    private fun parseUpdateState(json: String, installedVersion: String): UpdateUiState = try {
         val obj = JSONObject(json)
         UpdateUiState(
-            version = obj.optString("version", updateChecker.installedVersion),
+            version = obj.optString("version", installedVersion),
             autoCheck = obj.optBoolean("autoCheck", false),
             status = obj.optString("status", ""),
             latestVersion = obj.optString("latestVersion", ""),
             available = obj.optBoolean("available", false),
         )
     } catch (_: Exception) {
-        UpdateUiState(version = updateChecker.installedVersion)
+        UpdateUiState(version = installedVersion)
     }
 }

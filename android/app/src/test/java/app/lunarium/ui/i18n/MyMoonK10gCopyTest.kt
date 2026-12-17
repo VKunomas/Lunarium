@@ -13,10 +13,16 @@ import app.lunarium.domain.astronomy.EveningEchoVoicePrompt
 import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.IntradayLunarWindow
 import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
+import app.lunarium.domain.astronomy.LunarFeature
+import app.lunarium.domain.astronomy.LunarFeatureKind
+import app.lunarium.domain.astronomy.LunarFeaturesCatalog
+import app.lunarium.domain.astronomy.LunarInstrument
 import app.lunarium.domain.astronomy.LunarMythCatalog
 import app.lunarium.domain.astronomy.ProfileGender
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -120,17 +126,30 @@ class MyMoonK10gCopyTest {
     }
 
     @Test
-    fun allEightMythsEchoPromptsAndDailyImpulsesHaveFullRuEnCopy() {
-        assertEquals(8, LunarMythCatalog.ENTRIES.size)
+    fun allTwentyEightMythsEchoPromptsAndDailyImpulsesHaveFullRuEnCopy() {
+        val entries = LunarMythCatalog.ENTRIES
+        assertEquals(28, entries.size)
+        assertEquals(28, entries.map { it.id }.distinct().size)
+        assertTrue(entries.all { it.phaseIndex in 0..7 })
+        assertTrue((0..7).all { phase -> entries.count { it.phaseIndex == phase } >= 3 })
+        for (entry in entries) {
+            assertNotNull("Unknown featureId ${entry.featureId}", LunarFeaturesCatalog.byId(entry.featureId))
+        }
+        assertEquals("Все 28 мифов Луны", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.RU))
+        assertEquals("All 28 Lunar Myths", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.EN))
+
         for (lang in AppLanguage.entries) {
-            for (entry in LunarMythCatalog.ENTRIES) {
+            val titles = entries.map { MyMoonK10gCopy.mythTitle(it.id, lang) }
+            assertEquals(28, titles.distinct().size)
+            for (entry in entries) {
                 val title = MyMoonK10gCopy.mythTitle(entry.id, lang)
                 val culture = MyMoonK10gCopy.mythCulture(entry.id, lang)
                 val teaser = MyMoonK10gCopy.mythTeaser(entry.id, lang)
                 val story = MyMoonK10gCopy.mythFullStory(entry.id, lang)
                 val prompt = MyMoonK10gCopy.mythReflectionPrompt(entry.id, lang)
                 assertNotEquals(entry.id, title)
-                assertTrue(culture.isNotBlank() && teaser.length >= 20 && story.length >= 80 && prompt.length >= 20)
+                assertTrue(title.isNotBlank() && culture.isNotBlank())
+                assertTrue(teaser.length >= 20 && story.length >= 80 && prompt.length >= 20)
             }
             for (voice in GuidanceVoice.entries) {
                 for (gender in ProfileGender.entries) {
@@ -150,5 +169,60 @@ class MyMoonK10gCopyTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun formatLandmarkHeadlineFormatsCratersAndAvoidsDoublePrefixingMaria() {
+        val ruCopy = exploreCopyFor(AppLanguage.RU)
+        val enCopy = exploreCopyFor(AppLanguage.EN)
+        val tycho = LunarFeaturesCatalog.byId("tycho")!!
+        val mareTranquillitatis = LunarFeaturesCatalog.byId("mare_tranquillitatis")!!
+
+        val tychoRu = MyMoonK10gCopy.formatLandmarkHeadline(tycho, ruCopy, isRu = true)
+        val tychoEn = MyMoonK10gCopy.formatLandmarkHeadline(tycho, enCopy, isRu = false)
+        assertEquals("Кратер Тихо · 85 км", tychoRu)
+        assertEquals("Tycho Crater · 85 km", tychoEn)
+        assertNotEquals("Тихо", tychoRu)
+
+        assertEquals(
+            "Море Спокойствия · 873 км",
+            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, ruCopy, isRu = true),
+        )
+        assertEquals(
+            "Mare Tranquillitatis · 873 km",
+            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, enCopy, isRu = false),
+        )
+
+        val seaCopy = enCopy.copy(
+            features = enCopy.features + ("mare_tranquillitatis" to FeatureCopy("Sea of Tranquility", "")),
+        )
+        assertEquals(
+            "Sea of Tranquility · 873 km",
+            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, seaCopy, isRu = false),
+        )
+
+        val forbiddenDoubles = listOf(
+            "море море", "кратер кратер", "океан океан", "залив залив",
+            "mare mare", "sea sea", "crater crater", "oceanus oceanus", "sinus sinus", "mare sea", "море океан",
+        )
+        for (feature in LunarFeaturesCatalog.ALL) {
+            val ruLine = MyMoonK10gCopy.formatLandmarkHeadline(feature, ruCopy, isRu = true)
+            val enLine = MyMoonK10gCopy.formatLandmarkHeadline(feature, enCopy, isRu = false)
+            assertTrue(ruLine.contains("${feature.diameterKm} км"))
+            assertTrue(enLine.contains("${feature.diameterKm} km"))
+            if (feature.kind == LunarFeatureKind.CRATER) {
+                assertTrue(ruLine.startsWith("Кратер "))
+                assertTrue(enLine.contains("Crater · "))
+            }
+            val ruLower = ruLine.lowercase()
+            val enLower = enLine.lowercase()
+            for (bad in forbiddenDoubles) {
+                assertFalse("Double prefix '$bad' in $ruLine", bad in ruLower)
+                assertFalse("Double prefix '$bad' in $enLine", bad in enLower)
+            }
+        }
+        val syntheticMare = LunarFeature("test_mare", LunarFeatureKind.MARE, 0.0, 0.0, 120, LunarInstrument.NAKED_EYE)
+        val syntheticCopy = ruCopy.copy(features = ruCopy.features + ("test_mare" to FeatureCopy("Тест", "")))
+        assertEquals("Море Тест · 120 км", MyMoonK10gCopy.formatLandmarkHeadline(syntheticMare, syntheticCopy, isRu = true))
     }
 }

@@ -344,14 +344,16 @@ fun SettingsDialog(
                     }
                 }
 
-                SettingsAccordionCard(
-                    title = if (isRu) "Обновления" else "Updates",
-                    summary = updatesSummary,
-                    expanded = expandedSection == SettingsSectionId.UPDATES,
-                    onToggle = { toggleSection(SettingsSectionId.UPDATES) },
-                    accentDot = updateState.available,
-                ) {
-                    UpdateSection(strings = strings, updateCopy = updateCopy, updateState = updateState, downloadState = downloadState, actions = updateActions)
+                if (app.lunarium.BuildConfig.SELF_UPDATE_ENABLED) {
+                    SettingsAccordionCard(
+                        title = if (isRu) "Обновления" else "Updates",
+                        summary = updatesSummary,
+                        expanded = expandedSection == SettingsSectionId.UPDATES,
+                        onToggle = { toggleSection(SettingsSectionId.UPDATES) },
+                        accentDot = updateState.available,
+                    ) {
+                        UpdateSection(strings = strings, updateCopy = updateCopy, updateState = updateState, downloadState = downloadState, actions = updateActions)
+                    }
                 }
 
                     SettingsAccordionCard(

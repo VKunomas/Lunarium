@@ -4,21 +4,16 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import app.lunarium.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.*
 
 data class EarthOrbitPose(
@@ -45,120 +40,87 @@ fun computeEarthOrbitPose(scrubOffsetDays: Double, moonPhase: Double, idleSec: F
     val phaseMod = positiveMod(moonPhase, 1.0)
     val spinLonDeg = positiveMod(-20.0 + phaseMod * 12.0 + scrubOffsetDays * 18.0 + idleSec * 1.6, 360.0)
     if (u > EARTH_VISIBLE_ARC) {
-        return EarthOrbitPose(
-            offsetXFrac = if (u < 0.88) 0.66f else -0.66f,
-            offsetYFrac = -0.16f,
-            depthZ = -1f,
-            scale = 0.88f,
-            spinLonDeg = spinLonDeg,
-            inFront = false,
-            visible = false,
-            alpha = 0f,
-            moonBaryX = 0f,
-            moonBaryY = 0f,
-        )
+        return EarthOrbitPose(if (u < 0.88) 0.66f else -0.66f, -0.16f, -1f, 0.88f, spinLonDeg, false, false, 0f, 0f, 0f)
     }
     val p = (u / EARTH_VISIBLE_ARC).coerceIn(0.0, 1.0)
     val sweep = p - 0.08 * sin(2.0 * PI * p)
     val x = (-0.64 + 1.28 * sweep).toFloat()
     val arcSin = sin(PI * p)
     val y = (-0.16 - 0.10 * arcSin + 0.06 * (2.0 * p - 1.0)).toFloat()
-    val depthZ = arcSin.toFloat()
     val scale = (0.88 + 0.16 * arcSin).toFloat().coerceIn(0.88f, 1.04f)
     val alpha = (smoothstep(0.0, 0.10, p) * smoothstep(0.0, 0.10, 1.0 - p)).toFloat()
-    val baryX = (sin(2.0 * PI * p) * arcSin).toFloat()
-    val baryY = (arcSin * arcSin).toFloat()
-    return EarthOrbitPose(
-        offsetXFrac = x,
-        offsetYFrac = y,
-        depthZ = depthZ,
-        scale = scale,
-        spinLonDeg = spinLonDeg,
-        inFront = false,
-        visible = true,
-        alpha = alpha,
-        moonBaryX = baryX,
-        moonBaryY = baryY,
-    )
+    return EarthOrbitPose(x, y, arcSin.toFloat(), scale, spinLonDeg, false, true, alpha, (sin(2.0 * PI * p) * arcSin).toFloat(), (arcSin * arcSin).toFloat())
 }
 
-private class EarthTextureSet(val width: Int, val height: Int, val day: IntArray, val night: IntArray)
+private class EarthTextureSet(val width: Int, val height: Int, val day: IntArray, val night: IntArray, val cloudW: Int, val cloudH: Int, val clouds: FloatArray)
 
 private class EarthSphereLut(
-    val sizePx: Int,
-    val nx: FloatArray,
-    val ny: FloatArray,
-    val nz: FloatArray,
-    val tx: FloatArray,
-    val ty: FloatArray,
-    val edgeAlpha: FloatArray,
-    val valid: BooleanArray,
+    val sizePx: Int, val nx: FloatArray, val ny: FloatArray, val nz: FloatArray,
+    val tx: FloatArray, val ty: FloatArray, val edgeAlpha: FloatArray, val valid: BooleanArray,
 )
 
 private object NasaEarthCache {
     private const val AXIAL_TILT_RAD = 23.4 * PI / 180.0
+    private const val CLOUD_MAP_W = 384
+    private const val CLOUD_MAP_H = 192
+    private const val SPIN_RING_FRAMES = 60
     private val lock = Any()
     private var textures: EarthTextureSet? = null
     private val lutCache = HashMap<Int, EarthSphereLut>(4)
+    private val spinRingCache = HashMap<Long, List<ImageBitmap>>(2)
 
     fun textures(context: Context): EarthTextureSet {
         synchronized(lock) { textures?.let { return it } }
         val appCtx = context.applicationContext
-        val opts = BitmapFactory.Options().apply {
-            inScaled = false
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val dayBmp = BitmapFactory.decodeResource(appCtx.resources, R.drawable.earth_day, opts)
-            ?: error("Missing R.drawable.earth_day")
-        val nightBmp = BitmapFactory.decodeResource(appCtx.resources, R.drawable.earth_night, opts)
-            ?: error("Missing R.drawable.earth_night")
-        val w = dayBmp.width
-        val h = dayBmp.height
+        val opts = BitmapFactory.Options().apply { inScaled = false; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val dayBmp = BitmapFactory.decodeResource(appCtx.resources, R.drawable.earth_day, opts) ?: error("Missing R.drawable.earth_day")
+        val nightBmp = BitmapFactory.decodeResource(appCtx.resources, R.drawable.earth_night, opts) ?: error("Missing R.drawable.earth_night")
+        val w = dayBmp.width; val h = dayBmp.height
         val dayPx = IntArray(w * h).also { dayBmp.getPixels(it, 0, w, 0, 0, w, h) }
         val nightSrc = if (nightBmp.width == w && nightBmp.height == h) nightBmp else Bitmap.createScaledBitmap(nightBmp, w, h, true)
         val nightPx = IntArray(w * h).also { nightSrc.getPixels(it, 0, w, 0, 0, w, h) }
         if (nightSrc !== nightBmp) nightSrc.recycle()
-        dayBmp.recycle()
-        nightBmp.recycle()
-        val created = EarthTextureSet(w, h, dayPx, nightPx)
-        synchronized(lock) {
-            textures?.let { return it }
-            textures = created
-            return created
-        }
+        dayBmp.recycle(); nightBmp.recycle()
+        val created = EarthTextureSet(w, h, dayPx, nightPx, CLOUD_MAP_W, CLOUD_MAP_H, bakeCloudMap(CLOUD_MAP_W, CLOUD_MAP_H))
+        synchronized(lock) { textures?.let { return it }; textures = created; return created }
     }
 
     fun sphereLut(sizePx: Int): EarthSphereLut {
         synchronized(lock) { lutCache[sizePx]?.let { return it } }
         val n = sizePx * sizePx
         val nxA = FloatArray(n); val nyA = FloatArray(n); val nzA = FloatArray(n)
-        val txA = FloatArray(n); val tyA = FloatArray(n); val edgeA = FloatArray(n)
-        val validA = BooleanArray(n)
-        val c = (sizePx - 1) * 0.5
-        val radius = sizePx * 0.455
+        val txA = FloatArray(n); val tyA = FloatArray(n); val edgeA = FloatArray(n); val validA = BooleanArray(n)
+        val c = (sizePx - 1) * 0.5; val radius = sizePx * 0.455
         val cosTilt = cos(AXIAL_TILT_RAD); val sinTilt = sin(AXIAL_TILT_RAD)
         for (py in 0 until sizePx) {
-            val ny = (py - c) / radius
-            val row = py * sizePx
+            val ny = (py - c) / radius; val row = py * sizePx
             for (px in 0 until sizePx) {
-                val nx = (px - c) / radius
-                val rr = nx * nx + ny * ny
+                val nx = (px - c) / radius; val rr = nx * nx + ny * ny
                 if (rr >= 1.0) continue
-                val i = row + px
-                val nz = sqrt(max(0.0, 1.0 - rr))
-                validA[i] = true
-                nxA[i] = nx.toFloat(); nyA[i] = ny.toFloat(); nzA[i] = nz.toFloat()
-                txA[i] = (nx * cosTilt - ny * sinTilt).toFloat()
-                tyA[i] = (nx * sinTilt + ny * cosTilt).toFloat()
+                val i = row + px; val nz = sqrt(max(0.0, 1.0 - rr))
+                validA[i] = true; nxA[i] = nx.toFloat(); nyA[i] = ny.toFloat(); nzA[i] = nz.toFloat()
+                txA[i] = (nx * cosTilt - ny * sinTilt).toFloat(); tyA[i] = (nx * sinTilt + ny * cosTilt).toFloat()
                 val r = sqrt(rr)
                 edgeA[i] = if (r > 0.965) ((1.0 - r) / 0.035).coerceIn(0.0, 1.0).toFloat() else 1f
             }
         }
         val lut = EarthSphereLut(sizePx, nxA, nyA, nzA, txA, tyA, edgeA, validA)
+        synchronized(lock) { lutCache[sizePx]?.let { return it }; lutCache[sizePx] = lut; return lut }
+    }
+
+    fun peekSpinRing(sizePx: Int, phaseKey: Int): List<ImageBitmap>? =
+        synchronized(lock) { spinRingCache[(sizePx.toLong() shl 16) or phaseKey.toLong()] }
+
+    fun getOrCreateSpinRing(context: Context, sizePx: Int, earthPhase: Double, phaseKey: Int): List<ImageBitmap> {
+        val key = (sizePx.toLong() shl 16) or phaseKey.toLong()
+        synchronized(lock) { spinRingCache[key]?.let { return it } }
+        val work = IntArray(sizePx * sizePx)
+        val ring = List(SPIN_RING_FRAMES) { idx -> renderNasaEarthBitmap(context, sizePx, earthPhase, idx * (360.0 / SPIN_RING_FRAMES), work) }
         synchronized(lock) {
-            lutCache[sizePx]?.let { return it }
-            lutCache[sizePx] = lut
-            return lut
+            spinRingCache[key]?.let { return it }
+            if (spinRingCache.size >= 2) spinRingCache.clear()
+            spinRingCache[key] = ring
+            return ring
         }
     }
 }
@@ -176,7 +138,7 @@ private fun hash3(ix: Int, iy: Int, iz: Int): Double {
 }
 
 private fun noise3(x: Double, y: Double, z: Double): Double {
-    val ix = kotlin.math.floor(x).toInt(); val iy = kotlin.math.floor(y).toInt(); val iz = kotlin.math.floor(z).toInt()
+    val ix = floor(x).toInt(); val iy = floor(y).toInt(); val iz = floor(z).toInt()
     val fx = x - ix; val fy = y - iy; val fz = z - iz
     val ux = fx * fx * (3.0 - 2.0 * fx); val uy = fy * fy * (3.0 - 2.0 * fy); val uz = fz * fz * (3.0 - 2.0 * fz)
     val c000 = hash3(ix, iy, iz); val c100 = hash3(ix + 1, iy, iz)
@@ -197,21 +159,32 @@ private fun cloudFbm(x: Double, y: Double, z: Double): Double =
 
 private fun sampleEarthClouds(ex: Double, ey: Double, ez: Double): Double {
     val sx = ex * 2.35; val sy = ey * 3.70; val sz = ez * 2.35
-    val wx = noise3(sx * 1.15 + 4.2, sy * 1.15 - 1.8, sz * 1.15 + 6.4) * 0.65 +
-        noise3(sx * 2.30 - 3.1, sy * 2.30 + 5.7, sz * 2.30 - 2.4) * 0.35 - 0.50
-    val wy = noise3(sx * 1.15 - 7.5, sy * 1.15 + 3.9, sz * 1.15 - 4.8) * 0.65 +
-        noise3(sx * 2.30 + 2.4, sy * 2.30 - 6.2, sz * 2.30 + 3.8) * 0.35 - 0.50
-    val wz = noise3(sx * 1.15 + 1.9, sy * 1.15 + 8.3, sz * 1.15 - 3.2) * 0.65 +
-        noise3(sx * 2.30 - 5.6, sy * 2.30 - 2.1, sz * 2.30 + 7.1) * 0.35 - 0.50
+    val wx = noise3(sx * 1.15 + 4.2, sy * 1.15 - 1.8, sz * 1.15 + 6.4) * 0.65 + noise3(sx * 2.30 - 3.1, sy * 2.30 + 5.7, sz * 2.30 - 2.4) * 0.35 - 0.50
+    val wy = noise3(sx * 1.15 - 7.5, sy * 1.15 + 3.9, sz * 1.15 - 4.8) * 0.65 + noise3(sx * 2.30 + 2.4, sy * 2.30 - 6.2, sz * 2.30 + 3.8) * 0.35 - 0.50
+    val wz = noise3(sx * 1.15 + 1.9, sy * 1.15 + 8.3, sz * 1.15 - 3.2) * 0.65 + noise3(sx * 2.30 - 5.6, sy * 2.30 - 2.1, sz * 2.30 + 7.1) * 0.35 - 0.50
     val field = cloudFbm(sx + wx * 1.35, sy + wy * 0.95, sz + wz * 1.35)
-    val absLat = kotlin.math.abs(ey)
+    val absLat = abs(ey)
     val stormBand = 0.03 * smoothstep(0.30, 0.65, absLat) - 0.025 * smoothstep(0.14, 0.28, absLat) * (1.0 - smoothstep(0.28, 0.44, absLat))
-    return smoothstep(0.495, 0.665, field + stormBand)
+    return smoothstep(0.515, 0.695, field + stormBand) * 0.88
+}
+
+private fun bakeCloudMap(w: Int, h: Int): FloatArray {
+    val out = FloatArray(w * h)
+    for (py in 0 until h) {
+        val v = (py + 0.5) / h
+        val lat = (0.5 - v) * PI
+        val ey = sin(lat); val cosLat = cos(lat)
+        val row = py * w
+        for (px in 0 until w) {
+            val lon = ((px + 0.5) / w - 0.5) * 2.0 * PI
+            out[row + px] = sampleEarthClouds(cosLat * sin(lon), ey, cosLat * cos(lon)).toFloat()
+        }
+    }
+    return out
 }
 
 private fun sampleBilinear(pixels: IntArray, w: Int, h: Int, u: Double, v: Double): Int {
-    val fx = ((u % 1.0 + 1.0) % 1.0) * w
-    val fy = (v.coerceIn(0.0, 0.9999) * (h - 1))
+    val fx = ((u % 1.0 + 1.0) % 1.0) * w; val fy = (v.coerceIn(0.0, 0.9999) * (h - 1))
     val x0 = fx.toInt() % w; val x1 = (x0 + 1) % w
     val y0 = fy.toInt().coerceIn(0, h - 1); val y1 = (y0 + 1).coerceAtMost(h - 1)
     val tx = fx - fx.toInt(); val ty = fy - y0
@@ -225,15 +198,24 @@ private fun sampleBilinear(pixels: IntArray, w: Int, h: Int, u: Double, v: Doubl
     return (interp(16) shl 16) or (interp(8) shl 8) or interp(0)
 }
 
+private fun sampleCloudBilinear(clouds: FloatArray, w: Int, h: Int, u: Double, v: Double): Double {
+    val fx = ((u % 1.0 + 1.0) % 1.0) * w; val fy = (v.coerceIn(0.0, 0.9999) * (h - 1))
+    val x0 = fx.toInt() % w; val x1 = (x0 + 1) % w
+    val y0 = fy.toInt().coerceIn(0, h - 1); val y1 = (y0 + 1).coerceAtMost(h - 1)
+    val tx = fx - fx.toInt(); val ty = fy - y0
+    val v0 = clouds[y0 * w + x0] * (1.0 - tx) + clouds[y0 * w + x1] * tx
+    val v1 = clouds[y1 * w + x0] * (1.0 - tx) + clouds[y1 * w + x1] * tx
+    return v0 * (1.0 - ty) + v1 * ty
+}
+
 fun renderNasaEarthBitmap(
     context: Context,
-    sizePx: Int = 160,
+    sizePx: Int = 144,
     earthPhase: Double,
     spinLonDeg: Double,
     outPixels: IntArray? = null,
 ): ImageBitmap {
-    val tex = NasaEarthCache.textures(context)
-    val lut = NasaEarthCache.sphereLut(sizePx)
+    val tex = NasaEarthCache.textures(context); val lut = NasaEarthCache.sphereLut(sizePx)
     val buf = if (outPixels != null && outPixels.size >= sizePx * sizePx) outPixels else IntArray(sizePx * sizePx)
     val phaseRad = earthPhase * 2.0 * PI
     val rawLx = sin(phaseRad); val rawLy = -0.16; val rawLz = -cos(phaseRad)
@@ -242,78 +224,59 @@ fun renderNasaEarthBitmap(
     val hx = lx; val hy = ly; val hz = lz + 1.0
     val hLen = sqrt(hx * hx + hy * hy + hz * hz).coerceAtLeast(1e-6)
     val nhx = hx / hLen; val nhy = hy / hLen; val nhz = hz / hLen
-    val spinRad = spinLonDeg * (PI / 180.0)
-    val cosSpin = cos(spinRad); val sinSpin = sin(spinRad)
-    val invTwoPi = 1.0 / (2.0 * PI)
-    val invPi = 1.0 / PI
+    val spinRad = spinLonDeg * (PI / 180.0); val cosSpin = cos(spinRad); val sinSpin = sin(spinRad)
+    val invTwoPi = 1.0 / (2.0 * PI); val invPi = 1.0 / PI
 
     for (i in 0 until sizePx * sizePx) {
         if (!lut.valid[i]) { buf[i] = 0; continue }
         val nx = lut.nx[i].toDouble(); val ny = lut.ny[i].toDouble(); val nz = lut.nz[i].toDouble()
         val tx = lut.tx[i].toDouble(); val ty = lut.ty[i].toDouble()
-        val ex = tx * cosSpin - nz * sinSpin
-        val ey = -ty
-        val ez = nz * cosSpin + tx * sinSpin
-        val u = atan2(ex, ez) * invTwoPi + 0.5
-        val v = 0.5 - asin(ey.coerceIn(-1.0, 1.0)) * invPi
+        val ex = tx * cosSpin - nz * sinSpin; val ey = -ty; val ez = nz * cosSpin + tx * sinSpin
+        val u = atan2(ex, ez) * invTwoPi + 0.5; val v = 0.5 - asin(ey.coerceIn(-1.0, 1.0)) * invPi
         val dayC = sampleBilinear(tex.day, tex.width, tex.height, u, v)
         val nightC = sampleBilinear(tex.night, tex.width, tex.height, u, v)
-        val dr = ((dayC ushr 16) and 0xFF).toDouble()
-        val dg = ((dayC ushr 8) and 0xFF).toDouble()
-        val db = (dayC and 0xFF).toDouble()
-        val nr = ((nightC ushr 16) and 0xFF).toDouble()
-        val ng = ((nightC ushr 8) and 0xFF).toDouble()
+        val dr = ((dayC ushr 16) and 0xFF).toDouble(); val dg = ((dayC ushr 8) and 0xFF).toDouble(); val db = (dayC and 0xFF).toDouble()
+        val nr = ((nightC ushr 16) and 0xFF).toDouble(); val ng = ((nightC ushr 8) and 0xFF).toDouble()
 
-        val ndotl = nx * lx + ny * ly + nz * lz
-        val nd = ndotl.coerceAtLeast(0.0)
+        val ndotl = nx * lx + ny * ly + nz * lz; val nd = ndotl.coerceAtLeast(0.0)
         val lit = smoothstep(-0.08, 0.14, ndotl)
-        val surfaceLight = (0.08 + 0.90 * nd.pow(0.75)) * (0.86 + 0.14 * nz)
-        val cloudLight = (0.14 + 0.84 * nd.pow(0.62)) * (0.90 + 0.10 * nz)
+        val surfaceLight = (0.06 + 0.94 * nd.pow(0.75)) * (0.86 + 0.14 * nz)
+        val cloudLight = (0.12 + 0.88 * nd.pow(0.62)) * (0.90 + 0.10 * nz)
         val isOcean = db > dr + 14.0 && db > dg + 4.0
 
         val ldr: Double; val ldg: Double; val ldb: Double
         if (isOcean) {
             val oceanLift = ((db - 40.0) / 80.0).coerceIn(0.0, 1.0)
-            ldr = (23.0 + dr * 0.45 + oceanLift * 14.0).coerceIn(22.0, 48.0)
-            ldg = (57.0 + dg * 0.55 + oceanLift * 20.0).coerceIn(56.0, 98.0)
-            ldb = (112.0 + db * 0.42 + oceanLift * 16.0).coerceIn(110.0, 154.0)
+            ldr = (14.0 + dr * 0.36 + oceanLift * 12.0).coerceIn(13.0, 38.0)
+            ldg = (46.0 + dg * 0.48 + oceanLift * 18.0).coerceIn(44.0, 84.0)
+            ldb = (102.0 + db * 0.42 + oceanLift * 16.0).coerceIn(98.0, 144.0)
         } else {
             val lum = 0.299 * dr + 0.587 * dg + 0.114 * db
-            val sr = lum + (dr - lum) * 0.68
-            val sg = lum + (dg - lum) * 0.68
-            val sb = lum + (db - lum) * 0.68
-            ldr = (sr * 0.84 + 14.0).coerceIn(0.0, 232.0)
-            ldg = (sg * 0.84 + 13.0).coerceIn(0.0, 230.0)
-            ldb = (sb * 0.86 + 15.0).coerceIn(0.0, 234.0)
+            val sr = lum + (dr - lum) * 0.84; val sg = lum + (dg - lum) * 0.84; val sb = lum + (db - lum) * 0.84
+            ldr = (sr * 0.94 + 4.0).coerceIn(0.0, 240.0)
+            ldg = (sg * 0.94 + 4.0).coerceIn(0.0, 238.0)
+            ldb = (sb * 0.95 + 5.0).coerceIn(0.0, 240.0)
         }
 
-        val cloudCov = sampleEarthClouds(ex, ey, ez)
-        val spec = if (isOcean && ndotl > 0.0) (nx * nhx + ny * nhy + nz * nhz).coerceAtLeast(0.0).pow(22.0) * 32.0 * (1.0 - cloudCov) else 0.0
-        val surfShade = surfaceLight * (1.0 - cloudCov * 0.14)
-        val surfR = ldr * surfShade + spec
-        val surfG = ldg * surfShade + spec * 0.98
-        val surfB = ldb * surfShade + spec * 0.96
-
-        var dayR = surfR * (1.0 - cloudCov) + 246.0 * cloudLight * cloudCov
-        var dayG = surfG * (1.0 - cloudCov) + 249.0 * cloudLight * cloudCov
-        var dayB = surfB * (1.0 - cloudCov) + 253.0 * cloudLight * cloudCov
+        val cloudCov = sampleCloudBilinear(tex.clouds, tex.cloudW, tex.cloudH, u, v)
+        val spec = if (isOcean && ndotl > 0.0) (nx * nhx + ny * nhy + nz * nhz).coerceAtLeast(0.0).pow(22.0) * 34.0 * (1.0 - cloudCov) else 0.0
+        val surfShade = surfaceLight * (1.0 - cloudCov * 0.16)
+        var dayR = (ldr * surfShade + spec) * (1.0 - cloudCov) + 246.0 * cloudLight * cloudCov
+        var dayG = (ldg * surfShade + spec * 0.98) * (1.0 - cloudCov) + 249.0 * cloudLight * cloudCov
+        var dayB = (ldb * surfShade + spec * 0.96) * (1.0 - cloudCov) + 253.0 * cloudLight * cloudCov
 
         val dayMask = smoothstep(-0.14, 0.22, ndotl)
         val limb = (1.0 - nz).coerceIn(0.0, 1.0).pow(2.6) * (0.14 + 0.86 * smoothstep(-0.18, 0.40, ndotl))
-        val haze = (0.06 * dayMask + 0.34 * limb).coerceIn(0.0, 0.44)
-        dayR = dayR * (1.0 - haze) + 148.0 * haze
-        dayG = dayG * (1.0 - haze) + 194.0 * haze
-        dayB = dayB * (1.0 - haze) + 248.0 * haze
+        val haze = (0.025 * dayMask + 0.24 * limb).coerceIn(0.0, 0.30)
+        dayR = dayR * (1.0 - haze) + 142.0 * haze
+        dayG = dayG * (1.0 - haze) + 190.0 * haze
+        dayB = dayB * (1.0 - haze) + 246.0 * haze
 
         val city = (max(nr, ng) / 255.0).pow(0.88) * 1.25 * (1.0 - cloudCov * 0.65)
         val nightGlow = 1.0 - lit
-        val baseNightR = 4.0 + city * 245.0
-        val baseNightG = 8.0 + city * 190.0
-        val baseNightB = 16.0 + city * 80.0
-
-        val r = (dayR * lit + baseNightR * nightGlow).roundToInt().coerceIn(0, 255)
-        val g = (dayG * lit + baseNightG * nightGlow).roundToInt().coerceIn(0, 255)
-        val b = (dayB * lit + baseNightB * nightGlow).roundToInt().coerceIn(0, 255)
+        val r = (dayR * lit + (4.0 + city * 245.0) * nightGlow).roundToInt().coerceIn(0, 255)
+        val g = (dayG * lit + (8.0 + city * 190.0) * nightGlow).roundToInt().coerceIn(0, 255)
+        val b = (dayB * lit + (16.0 + city * 80.0) * nightGlow).roundToInt().coerceIn(0, 255)
         val a = (lut.edgeAlpha[i] * 255f).roundToInt().coerceIn(0, 255)
         buf[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
     }
@@ -329,35 +292,50 @@ fun NasaEarthOrb(
     fixedSunLeft: Boolean = false,
 ) {
     val context = LocalContext.current
-    val renderPx = 160
+    val renderPx = 144
     val earthPhase = if (fixedSunLeft) 0.75 else oppositeEarthPhase(moonPhase)
     val normSpin = positiveMod(spinLonDeg, 360.0)
     val phaseKey = ((earthPhase * 720.0).roundToInt()).coerceIn(0, 720)
     val spinKey = ((normSpin * 1.25).roundToInt()) % 450
+    val spinRing by produceState<List<ImageBitmap>?>(
+        initialValue = if (fixedSunLeft) NasaEarthCache.peekSpinRing(renderPx, phaseKey) else null,
+        key1 = context, key2 = fixedSunLeft, key3 = phaseKey,
+    ) {
+        if (fixedSunLeft && value == null) {
+            value = withContext(Dispatchers.Default) { NasaEarthCache.getOrCreateSpinRing(context, renderPx, earthPhase, phaseKey) }
+        }
+    }
     val workPixels = remember { IntArray(renderPx * renderPx) }
-    val earthBmp = remember(context, phaseKey, spinKey) {
-        renderNasaEarthBitmap(context, renderPx, earthPhase, normSpin, workPixels)
+    val singleBmp by produceState<ImageBitmap?>(initialValue = null, context, fixedSunLeft, phaseKey, spinKey) {
+        if (!fixedSunLeft) {
+            value = withContext(Dispatchers.Default) { renderNasaEarthBitmap(context, renderPx, earthPhase, normSpin, workPixels) }
+        }
     }
 
     Box(modifier = modifier.size(orbSize)) {
         Canvas(Modifier.fillMaxSize()) {
             val haloR = size.minDimension * 0.58f
             drawCircle(
-                brush = Brush.radialGradient(
-                    0.48f to Color(0x2890C4F8),
-                    0.76f to Color(0x0E6AA8E8),
-                    1.00f to Color.Transparent,
-                    center = center,
-                    radius = haloR,
-                ),
-                radius = haloR,
-                center = center,
+                brush = Brush.radialGradient(0.48f to Color(0x2890C4F8), 0.76f to Color(0x0E6AA8E8), 1.00f to Color.Transparent, center = center, radius = haloR),
+                radius = haloR, center = center,
             )
-            drawImage(
-                image = earthBmp,
-                dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
-                filterQuality = FilterQuality.High,
-            )
+            if ((fixedSunLeft && spinRing == null) || (!fixedSunLeft && singleBmp == null)) {
+                drawCircle(Color(0xFF0E203E), radius = size.minDimension * 0.455f, center = center)
+            }
+        }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
+            val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
+            val ring = spinRing
+            if (fixedSunLeft && ring != null && ring.isNotEmpty()) {
+                val exact = (normSpin / 360.0) * ring.size
+                val idx0 = exact.toInt().coerceIn(0, ring.size - 1)
+                val idx1 = (idx0 + 1) % ring.size
+                val frac = (exact - exact.toInt()).toFloat().coerceIn(0f, 1f)
+                drawImage(ring[idx0], dstSize = dst, alpha = 1f - frac, filterQuality = FilterQuality.High)
+                if (frac > 0.002f) drawImage(ring[idx1], dstSize = dst, alpha = frac, blendMode = BlendMode.Plus, filterQuality = FilterQuality.High)
+            } else {
+                singleBmp?.let { drawImage(it, dstSize = dst, filterQuality = FilterQuality.High) }
+            }
         }
     }
 }
