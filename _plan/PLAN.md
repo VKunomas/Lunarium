@@ -1,4 +1,4 @@
-<!-- ideas-index: K-08a:3, K-08b:4, K-09:2 -->
+<!-- ideas-index: K-08a:4, K-08b:4, K-09:2, K-11:1 -->
 # Execution Plan — Lunarium (Лунариум) Native Kotlin v2.0
 
 **Active Architect (`A`):** `gemini-4-neon-high` (`_agents/profile.json`)
@@ -44,10 +44,11 @@
 - `✓` **K-10c** — [My Moon magic: 4 Focus Lenses, Hold-to-Reveal Tarot, Friend's Forecast shimmer, Evening Echo, Lunar Pattern & 4-mode Lunar Breathing](tasks/K-10c-my-moon-magic-and-polish.md)
 - `✓` **K-10e** — [My Moon live-test polish (`1.0.6-test.a`): letter test versioning, layout de-clutter, 2×2 verdict grid, `Тело/Эмоции/Ум`, real Vibrator breathing wave & 3 themes, Telescope VP8L normal map](tasks/K-10c-my-moon-magic-and-polish.md)
 - `✓` **K-10f** — [Visual Polish Wave 1 (`1.0.6-test.b`, `54d2681`) + remaining «Моя Луна» / «Мир Луны» delivered in `K-10g.1` (`1.0.6-test.c`)](tasks/K-10f-mymoon-calm-redesign-sky-orrery.md)
-- `▷` **K-10g** — [2-Chat Unified My Moon Upgrade: Wave 1 `✓` (`1.0.6-test.c`, `5.64 MiB`, 161/161 tests: Calm Luxury, classic −100..+100 biorhythms, 3-level Breathing vibration, 3 Voices `Точный/Тёплый/Собранный`, 2-tier anytime calibration, 4 intraday windows & live «Мир Луны») -> Wave 2 `■` (`1.0.6-test.d`: Lunar Tarot Sanctuary)](tasks/K-10g-lunar-compass-calibration-and-tarot-sanctuary.md)
-- `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md) `[ideas: 3]`
+- `✓` **K-10g** — [2-Chat Unified My Moon Upgrade: Wave 1 (`1.0.6-test.c`, `5.64 MiB`) + Wave 2 (`1.0.6-test.e`, `7.13 MiB`, 178/178 tests: Lunar Tarot Sanctuary with 22 gilded collector WebP Major Arcana + symmetrical card back, 5 spreads + tactile fan, Synodic Mirror, Deck Atlas + 6 Sky/Planetarium/My Moon/Moon World polish fixes)](tasks/K-10g-lunar-compass-calibration-and-tarot-sanctuary.md)
+- `■` **K-10h** — [Immersion & Personal Hook (`1.0.6-test.f`): photorealistic Milky Way WebP panorama, ambient self-onboarding cues (Moon Dance separation, Tarot/Quiz hints), +0.3s Planetarium dimming & rename, 24–30 world myths & Moon World differentiation, plus research-backed «Моя Луна» 3-second personal hook & 2-tier sub-sanctuary aesthetics](tasks/K-10h-immersion-my-moon-hook-and-milky-way.md)
+- `■` **K-08a** — [Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi (Rover, Polar Aurora, Stardust, Ghost Bud & Observatory Shelf)](tasks/K-08a-living-rewards-and-moon-flower.md) `[ideas: 4]`
 
 ## Phase 4 — Visual Themes, "Moon World" & Release Polish
 - `■` **K-08b** — [Procedural Moon styles + custom photo (app & widgets), OLED/red night themes, Southern flip & haptics](tasks/K-08-styles-themes-hemisphere-and-haptics.md) `[ideas: 4]`
 - `■` **K-09** — [Moon World: offline encyclopedia, myths, 29–30 lunar day Tarot & opt-in Daily Hint (Pure Astronomy toggle)](tasks/K-09-moon-world-lore-tarot-and-daily-hint.md) `[ideas: 2]`
-- `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md)
+- `■` **K-11** — [Lunarium visual/icon polish & store-ready offline/opt-in description](tasks/K-11-final-brand-and-release-polish.md) `[ideas: 1]`

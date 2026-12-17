@@ -7,6 +7,7 @@ import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
 import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.astronomy.TarotReadingStyle
 import app.lunarium.domain.astronomy.VerdictFocusLens
 
 data class UserProfileState(
@@ -19,6 +20,8 @@ data class UserProfileState(
     val blueSpaceBackdrop: Boolean = false,
     val guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     val breathingVibration: BreathingVibrationLevel = BreathingVibrationLevel.SOFT,
+    val tarotReadingStyle: TarotReadingStyle = TarotReadingStyle.ARCHETYPAL,
+    val tarotTurnedAspect: Boolean = false,
 )
 
 /**
@@ -37,6 +40,8 @@ object UserProfilePrefs {
     private const val KEY_BREATHING_VISUAL_THEME = "breathing_visual_theme"
     private const val KEY_GUIDANCE_VOICE = "guidance_voice"
     private const val KEY_BREATHING_VIBRATION = "breathing_vibration"
+    private const val KEY_TAROT_READING_STYLE = "tarot_reading_style"
+    private const val KEY_TAROT_TURNED_ASPECT = "tarot_turned_aspect"
 
     @Volatile
     private var cachedCities: List<OfflineCity>? = null
@@ -53,6 +58,8 @@ object UserProfilePrefs {
             blueSpaceBackdrop = prefs.getBoolean(KEY_BLUE_SPACE_BACKDROP, false),
             guidanceVoice = GuidanceVoice.fromKey(prefs.getString(KEY_GUIDANCE_VOICE, null)),
             breathingVibration = BreathingVibrationLevel.fromKey(prefs.getString(KEY_BREATHING_VIBRATION, null)),
+            tarotReadingStyle = TarotReadingStyle.fromKey(prefs.getString(KEY_TAROT_READING_STYLE, null)),
+            tarotTurnedAspect = prefs.getBoolean(KEY_TAROT_TURNED_ASPECT, false),
         )
     }
 
@@ -142,6 +149,32 @@ object UserProfilePrefs {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_BREATHING_VIBRATION, level.key)
+            .apply()
+        return load(context)
+    }
+
+    fun loadTarotReadingStyle(context: Context): TarotReadingStyle =
+        TarotReadingStyle.fromKey(
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_TAROT_READING_STYLE, null),
+        )
+
+    fun saveTarotReadingStyle(context: Context, style: TarotReadingStyle): UserProfileState {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAROT_READING_STYLE, style.key)
+            .apply()
+        return load(context)
+    }
+
+    fun loadTarotTurnedAspect(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TAROT_TURNED_ASPECT, false)
+
+    fun saveTarotTurnedAspect(context: Context, enabled: Boolean): UserProfileState {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_TAROT_TURNED_ASPECT, enabled)
             .apply()
         return load(context)
     }

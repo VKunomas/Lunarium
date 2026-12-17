@@ -1,0 +1,170 @@
+package app.lunarium.data
+
+import app.lunarium.domain.astronomy.CalibrationStateTag
+import app.lunarium.domain.astronomy.TarotLunarWave
+import app.lunarium.domain.astronomy.TarotMirrorEntry
+import app.lunarium.domain.astronomy.TarotReadingStyle
+import app.lunarium.domain.astronomy.TarotResonanceTag
+import app.lunarium.domain.astronomy.TarotSpreadKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class LunarTarotMirrorCodecTest {
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    @Test
+    fun emptyAndMalformedInputsRecoverGracefully() {
+        assertTrue(LunarTarotMirrorCodec.decode("").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("   \n\t  ").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("[]").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("not-json").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("{}").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("[{\"id\":\"x\",\"epochMillis\":\"bad\"}]").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("[{\"id\":\"x\",\"dayYmd\":\"2026-06-20\",\"epochMillis\":nope}]").isEmpty())
+        assertTrue(LunarTarotMirrorCodec.decode("[{\"id\":\"truncated\"").isEmpty())
+    }
+
+    @Test
+    fun roundTripPreservesCyrillicEscapingAndAllFields() {
+        val entries = listOf(
+            TarotMirrorEntry(
+                id = "daily_2026-06-20",
+                epochMillis = 1_750_400_000_000L,
+                dayYmd = "2026-06-20",
+                isDaily = true,
+                spreadKind = TarotSpreadKind.MOMENT_PULSE,
+                cardIndices = listOf(17),
+                turnedFlags = listOf(true),
+                lunarDay = 14,
+                phaseIndex = 4,
+                waxing = false,
+                lunarWave = TarotLunarWave.FULL_ILLUMINATION,
+                readingStyle = TarotReadingStyle.ARCHETYPAL,
+                resonance = TarotResonanceTag.RESONATED,
+                note = "Сон под \"Луной\"\nСтрока 2\tслэш \\ и возврат\rок",
+                calibrationState = CalibrationStateTag.STEADY,
+            ),
+            TarotMirrorEntry(
+                id = "spread_2026-06-19_lunar_threshold_1750300000000",
+                epochMillis = 1_750_300_000_000L,
+                dayYmd = "2026-06-19",
+                isDaily = false,
+                spreadKind = TarotSpreadKind.LUNAR_THRESHOLD,
+                cardIndices = listOf(0, 12, 21),
+                turnedFlags = listOf(false, true, false),
+                lunarDay = 13,
+                phaseIndex = 3,
+                waxing = true,
+                lunarWave = TarotLunarWave.WAXING_BUILDING,
+                readingStyle = TarotReadingStyle.CLASSICAL,
+                resonance = TarotResonanceTag.DIFFERENT,
+                note = "",
+                calibrationState = null,
+            ),
+        )
+
+        val encoded = LunarTarotMirrorCodec.encode(entries)
+        assertFalse(encoded.contains('\n'))
+        val decoded = LunarTarotMirrorCodec.decode(encoded)
+        assertEquals(entries, decoded)
+    }
+
+    @Test
+    fun decodesUnicodeEscapesAndIgnoresUnknownNestedObjects() {
+        val raw = """
+            [
+              {
+                "extra": {"nested": [1, 2, "x"]},
+                "id": "ext-1",
+                "epochMillis": 1750000000000,
+                "dayYmd": "2026-06-10",
+                "isDaily": false,
+                "spreadKind": "fork_in_path",
+                "cardIndices": [1, 5, 19],
+                "turnedFlags": [false, true, false],
+                "lunarDay": 6,
+                "phaseIndex": 2,
+                "waxing": true,
+                "lunarWave": "waxing_building",
+                "readingStyle": "classical",
+                "resonance": "resonated",
+                "note": "\u041B\u0443\u043D\u0430",
+                "calibrationState": "energized"
+              }
+            ]
+        """.trimIndent()
+        val decoded = LunarTarotMirrorCodec.decode(raw)
+        assertEquals(1, decoded.size)
+        assertEquals("Луна", decoded[0].note)
+        assertEquals(TarotSpreadKind.FORK_IN_PATH, decoded[0].spreadKind)
+        assertEquals(CalibrationStateTag.ENERGIZED, decoded[0].calibrationState)
+    }
+
+    @Test
+    fun fileStorePersistsUpTo180NewestFirstTrimsNotesAndDeletesCleanly() {
+        val file = File(tempFolder.root, "lunar_tarot_mirror.json")
+        assertTrue(LunarTarotMirrorStore.loadFromFile(file).isEmpty())
+        assertNull(LunarTarotMirrorStore.loadTodayDailyFromFile(file, "2026-06-20"))
+
+        for (i in 1..185) {
+            val day = String.format("2026-06-%02d", ((i - 1) % 28) + 1)
+            val entry = TarotMirrorEntry(
+                id = if (i == 185) "daily_2026-09-01" else "entry-$i",
+                epochMillis = 1_750_000_000_000L + i * 1_000L,
+                dayYmd = if (i == 185) "2026-09-01" else day,
+                isDaily = i == 185,
+                spreadKind = if (i == 185) TarotSpreadKind.MOMENT_PULSE else TarotSpreadKind.POINT_OF_CLARITY,
+                cardIndices = listOf(i % 22),
+                turnedFlags = listOf(false),
+                lunarDay = ((i - 1) % 29) + 1,
+                phaseIndex = i % 8,
+                waxing = (i % 2) == 0,
+                lunarWave = TarotLunarWave.WAXING_BUILDING,
+                readingStyle = TarotReadingStyle.ARCHETYPAL,
+            )
+            LunarTarotMirrorStore.upsertToFile(file, entry)
+        }
+
+        val loaded = LunarTarotMirrorStore.loadFromFile(file)
+        assertEquals(LunarTarotMirrorStore.MAX_ENTRIES, loaded.size)
+        assertEquals("daily_2026-09-01", loaded.first().id)
+        assertEquals("entry-6", loaded.last().id)
+        assertFalse(File(tempFolder.root, "lunar_tarot_mirror.json.tmp").exists())
+
+        val spreadSameDay = TarotMirrorEntry(
+            id = "spread_2026-09-01_1",
+            epochMillis = 1_750_000_999_000L,
+            dayYmd = "2026-09-01",
+            isDaily = false,
+            spreadKind = TarotSpreadKind.FORK_IN_PATH,
+            cardIndices = listOf(1, 2, 3),
+            turnedFlags = listOf(false, false, false),
+            lunarDay = 10,
+            phaseIndex = 2,
+            waxing = true,
+            lunarWave = TarotLunarWave.WAXING_BUILDING,
+            readingStyle = TarotReadingStyle.ARCHETYPAL,
+        )
+        LunarTarotMirrorStore.upsertToFile(file, spreadSameDay)
+        assertEquals("daily_2026-09-01", LunarTarotMirrorStore.loadTodayDailyFromFile(file, "2026-09-01")?.id)
+
+        val longNote = "   " + "Я".repeat(200) + "   "
+        val afterResonance = LunarTarotMirrorStore.updateResonanceInFile(
+            file, "daily_2026-09-01", TarotResonanceTag.RESONATED, longNote,
+        )
+        val updatedDaily = afterResonance.first { it.id == "daily_2026-09-01" }
+        assertEquals(TarotResonanceTag.RESONATED, updatedDaily.resonance)
+        assertEquals(LunarTarotMirrorStore.MAX_NOTE_LENGTH, updatedDaily.note.length)
+
+        val afterDelete = LunarTarotMirrorStore.deleteFromFile(file, "daily_2026-09-01")
+        assertNull(LunarTarotMirrorStore.loadTodayDailyFromFile(file, "2026-09-01"))
+        assertEquals(179, afterDelete.size)
+    }
+}

@@ -2,24 +2,7 @@ package app.lunarium.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -28,15 +11,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import app.lunarium.domain.astronomy.MoonLighting
 import app.lunarium.ui.moon.MoonTextureCache
 import app.lunarium.ui.theme.LunariumColors
@@ -225,73 +204,4 @@ internal fun DrawScope.drawTidalLockTether(focus: Offset, moonPos: Offset, moonR
     drawCircle(LunariumColors.AccentGold.copy(alpha = 0.30f * hintAlpha), 4.2.dp.toPx(), nearFace)
     drawCircle(LunariumColors.AccentGold.copy(alpha = 0.96f * hintAlpha), 2.3.dp.toPx(), nearFace)
     drawCircle(LunariumColors.AccentSilver.copy(alpha = 0.58f * hintAlpha), 1.6.dp.toPx(), earthRim)
-}
-
-@Composable
-internal fun TidalLockCornerIcon(
-    contentDescription: String,
-    active: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val tint = if (active) LunariumColors.AccentGold else LunariumColors.AccentSilver.copy(alpha = 0.88f)
-    val bg = if (active) LunariumColors.AccentGold.copy(alpha = 0.16f) else Color(0x60111626)
-    val border = if (active) LunariumColors.AccentGold.copy(alpha = 0.62f) else LunariumColors.AccentSilver.copy(alpha = 0.26f)
-    val shape = RoundedCornerShape(999.dp)
-    Surface(
-        color = bg,
-        shape = shape,
-        border = BorderStroke(0.75.dp, border),
-        modifier = modifier
-            .size(28.dp)
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription },
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Canvas(Modifier.size(16.dp)) {
-                val cx = size.width * 0.42f; val cy = size.height * 0.52f
-                val rx = size.width * 0.40f; val ry = size.height * 0.26f
-                drawOval(
-                    color = tint.copy(alpha = if (active) 0.58f else 0.36f),
-                    topLeft = Offset(cx - rx, cy - ry),
-                    size = Size(rx * 2f, ry * 2f),
-                    style = Stroke(0.95.dp.toPx()),
-                )
-                val earthC = Offset(cx - rx * 0.15f, cy)
-                val moonC = Offset(cx + rx * 0.96f, cy - ry * 0.18f)
-                val rayColor = if (active) LunariumColors.AccentGold else tint.copy(alpha = 0.72f)
-                drawLine(rayColor, moonC, earthC, 1.05.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(2.5f, 2.2f)))
-                drawCircle(tint.copy(alpha = 0.85f), 2.1.dp.toPx(), earthC)
-                if (active) {
-                    drawCircle(LunariumColors.AccentGold.copy(alpha = 0.28f), 3.1.dp.toPx(), moonC)
-                }
-                drawCircle(tint, 1.75.dp.toPx(), moonC)
-                drawCircle(LunariumColors.AccentGold, 0.95.dp.toPx(), Offset(moonC.x - 1.3.dp.toPx(), moonC.y))
-            }
-        }
-    }
-}
-
-@Composable
-internal fun TidalLockHintPill(text: String, alpha: Float, modifier: Modifier = Modifier) {
-    Surface(
-        color = Color(0xC6090E1B),
-        shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(0.5.dp, LunariumColors.AccentGold.copy(alpha = 0.34f)),
-        modifier = modifier.graphicsLayer { this.alpha = alpha },
-    ) {
-        Text(
-            text = text,
-            color = LunariumColors.Text.copy(alpha = 0.90f),
-            fontSize = 10.5.sp,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-        )
-    }
 }

@@ -136,6 +136,8 @@ private fun buildOrreryStars(count: Int = 70): List<OrreryStar> {
 fun LunariumOrreryCard(
     phase: Double, perigeePhase: Double, scaleFactor: Float, reducedMotion: Boolean,
     isRu: Boolean, modifier: Modifier = Modifier,
+    seenTidalLockHint: Boolean = true,
+    onMarkTidalLockHintSeen: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -173,52 +175,47 @@ fun LunariumOrreryCard(
 
     BoxWithConstraints(modifier = modifier) {
         val earthShiftX = maxWidth * 0.05f
+        val earthShiftY = -maxHeight * 0.07f
         Canvas(Modifier.fillMaxSize()) {
             drawStarsAndLeftSun(stars, animSec, reducedMotion)
             drawOrbitLayer(displayPhase, moonPt, moonBitmap, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = false, hintAlpha = hintAlpha, textMeasurer)
         }
         NasaEarthOrb(
             moonPhase = 0.25, spinLonDeg = earthSpinDeg, orbSize = 64.dp, fixedSunLeft = true,
-            modifier = Modifier.align(Alignment.Center).offset(x = earthShiftX),
+            modifier = Modifier.align(Alignment.Center).offset(x = earthShiftX, y = earthShiftY),
         )
         Canvas(Modifier.fillMaxSize()) {
             drawOrbitLayer(displayPhase, moonPt, moonBitmap, perigeePhase, apogeePhase, scaleFactor, perigeeLabel, apogeeLabel, frontLayer = true, hintAlpha = hintAlpha, textMeasurer)
         }
-        Row(
+        TidalLockHintControl(
+            isRu = isRu,
+            active = showTidalHint,
+            seenTidalLockHint = seenTidalLockHint,
+            reducedMotion = reducedMotion,
+            explanationText = copy.tidalLockHint,
+            explanationAlpha = hintAlpha,
+            contentDescription = polish.danceSameSideCd,
+            onClick = {
+                LunariumHaptics.tickSoftTap(view)
+                onMarkTidalLockHintSeen()
+                showTidalHint = !showTidalHint
+            },
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                if (hintAlpha > 0.01f) {
-                    TidalLockHintPill(
-                        text = copy.tidalLockHint,
-                        alpha = hintAlpha,
-                    )
-                }
-            }
-            TidalLockCornerIcon(
-                contentDescription = polish.danceSameSideCd,
-                active = showTidalHint,
-                onClick = { LunariumHaptics.tickSoftTap(view); showTidalHint = !showTidalHint },
-            )
-        }
+                .align(Alignment.BottomEnd)
+                .padding(start = 12.dp, end = 12.dp, bottom = 18.dp),
+        )
     }
 }
 
 private fun computeOrbitLayout(canvasSize: Size, density: Float): OrbitLayout {
-    val focus = Offset(canvasSize.width * 0.55f, canvasSize.height * 0.5f)
+    val focus = Offset(canvasSize.width * 0.55f, canvasSize.height * 0.43f)
     val rightRoom = canvasSize.width * 0.45f - 24f * density
     val leftRoom = canvasSize.width * 0.55f - 34f * density
     val maxRx = min(rightRoom, leftRoom) / (1f + LunariumOrreryMath.VISUAL_ECCENTRICITY.toFloat())
-    val maxRy = (canvasSize.height * 0.5f - 20f * density) / 0.56f
-    val orbitScale = min(canvasSize.width * 0.42f, canvasSize.height * 0.78f).coerceAtMost(min(maxRx, maxRy))
+    val topRoom = canvasSize.height * 0.43f - 18f * density
+    val bottomRoom = canvasSize.height * 0.57f - 62f * density
+    val maxRy = min(topRoom, bottomRoom).coerceAtLeast(36f * density) / 0.56f
+    val orbitScale = min(canvasSize.width * 0.42f, canvasSize.height * 0.74f).coerceAtMost(min(maxRx, maxRy))
     return OrbitLayout(focus, orbitScale)
 }
 

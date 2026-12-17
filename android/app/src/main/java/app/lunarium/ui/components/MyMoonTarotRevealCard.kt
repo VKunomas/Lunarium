@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.PersonalDailySynthesis
 import app.lunarium.ui.haptics.LunariumHaptics
+import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10bCopy
 import app.lunarium.ui.theme.LunariumColors
@@ -42,7 +44,8 @@ private const val HOLD_REVEAL_MS = 2000f
 private val CARD_FIXED_HEIGHT = 220.dp
 
 /**
- * Calm Luxury fixed-height Daily Arcana card: 2000ms contour charge, smooth drain, and LunariumExpandCircleButton on reveal.
+ * Calm Luxury fixed-height Daily Arcana card: engraved lunar card back, 2000ms contour charge,
+ * smooth drain, and LunariumExpandCircleButton on reveal.
  */
 @Composable
 fun MyMoonTarotRevealCard(
@@ -56,12 +59,14 @@ fun MyMoonTarotRevealCard(
     hapticsEnabled: Boolean = true,
     onRevealed: () -> Unit = {},
     onOpenDetail: () -> Unit = {},
+    lang: AppLanguage = if (k10bCopy.tarotSectionTitle.any { it in '\u0400'..'\u04FF' }) AppLanguage.RU else AppLanguage.EN,
 ) {
     if (copy.majorArcana.isEmpty()) return
     val view = LocalView.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val arcana = copy.majorArcana[synthesis.arcanaIndex % copy.majorArcana.size]
+    val ui = remember(lang) { LunarTarotCopy.ui(lang) }
 
     var revealed by remember(synthesis.arcanaIndex) { mutableStateOf(false) }
     val chargeProgress = remember(synthesis.arcanaIndex) { Animatable(0f) }
@@ -139,17 +144,27 @@ fun MyMoonTarotRevealCard(
             .clip(RoundedCornerShape(18.dp)).then(interactionMod),
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(7.dp)
-                    .border(0.7.dp, if (showRevealedFace) LunariumColors.Border.copy(alpha = 0.55f) else LunariumColors.AccentGold.copy(alpha = 0.24f + charge * 0.30f), RoundedCornerShape(13.dp))
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-            ) {
-                if (!showRevealedFace) {
-                    FoldedTarotFace(arcana.numeral, breathAlpha, charge, pulse)
-                } else {
+            if (!showRevealedFace) {
+                FoldedTarotFace(
+                    title = ui.feedCardTitle,
+                    prompt = ui.feedHoldPrompt,
+                    numeral = arcana.numeral,
+                    breathAlpha = breathAlpha,
+                    chargeProgress = (charge + pulse * 0.18f).coerceIn(0f, 1f),
+                )
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(7.dp)
+                        .border(0.7.dp, LunariumColors.Border.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
                     RevealedTarotFace(
-                        k10bCopy.tarotSectionTitle, arcana.numeral, arcana.name, arcana.insight,
-                        mysticDetail?.takeIf { it.isNotBlank() }, k10bCopy.tarotSectionTitle,
+                        sectionTitle = ui.feedCardTitle,
+                        numeral = arcana.numeral,
+                        name = arcana.name,
+                        insight = arcana.insight,
+                        mysticDetail = mysticDetail?.takeIf { it.isNotBlank() },
+                        detailCd = k10bCopy.tarotSectionTitle,
                         onOpenDetail = {
                             if (curHaptics) LunariumHaptics.tickSoftTap(view)
                             curOnOpenDetail()
@@ -166,39 +181,57 @@ fun MyMoonTarotRevealCard(
 
 @Composable
 private fun rememberTarotBreathAlpha(reducedMotion: Boolean): Float {
-    if (reducedMotion) return 0.38f
-    val transition = rememberInfiniteTransition(label = "tarot_star_breath")
+    if (reducedMotion) return 0.36f
+    val transition = rememberInfiniteTransition(label = "tarot_back_breath")
     val animated by transition.animateFloat(
-        initialValue = 0.24f, targetValue = 0.62f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 2500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.22f, targetValue = 0.58f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "tarot_glow_alpha",
     )
     return animated
 }
 
 @Composable
-private fun FoldedTarotFace(numeral: String, breathAlpha: Float, chargeProgress: Float, earlyPulse: Float) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val cx = size.width / 2f; val cy = size.height / 2f
-            val auraAlpha = (0.08f + breathAlpha * 0.14f + chargeProgress * 0.42f + earlyPulse * 0.16f).coerceIn(0f, 0.78f)
-            val auraRadius = size.minDimension * (0.58f + chargeProgress * 0.42f)
-            drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE59E).copy(alpha = auraAlpha), Color.Transparent), Offset(cx, cy), auraRadius), auraRadius, Offset(cx, cy))
-            val orbitR = size.minDimension * 0.40f
-            val arcColor = LunariumColors.AccentGold.copy(alpha = 0.16f + chargeProgress * 0.34f)
-            val arcSize = Size(orbitR * 2f, orbitR * 2f); val arcTopLeft = Offset(cx - orbitR, cy - orbitR)
-            drawArc(arcColor, -55f, 110f, false, arcTopLeft, arcSize, style = Stroke(0.9.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(arcColor, 125f, 110f, false, arcTopLeft, arcSize, style = Stroke(0.9.dp.toPx(), cap = StrokeCap.Round))
-            val moonR = 5.5.dp.toPx(); val moonOff = orbitR * 1.18f
-            val moonCol = LunariumColors.AccentGold.copy(alpha = 0.25f + chargeProgress * 0.45f)
-            drawCircle(moonCol, moonR, Offset(cx - moonOff, cy), style = Stroke(0.9.dp.toPx()))
-            drawCircle(moonCol, moonR, Offset(cx + moonOff, cy), style = Stroke(0.9.dp.toPx()))
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Text(numeral, color = LunariumColors.AccentGold.copy(alpha = 0.34f + chargeProgress * 0.48f), fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 3.sp, maxLines = 1)
-            Spacer(Modifier.height(10.dp))
-            TarotFourPointStarEmblem(breathAlpha = breathAlpha, holdProgress = chargeProgress, modifier = Modifier.size(72.dp))
-        }
+private fun FoldedTarotFace(
+    title: String,
+    prompt: String,
+    numeral: String,
+    breathAlpha: Float,
+    chargeProgress: Float,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LunarTarotCardBackCanvas(
+            chargeProgress = chargeProgress,
+            breathAlpha = breathAlpha,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Text(
+            text = title.uppercase(),
+            color = LunariumColors.AccentGold.copy(alpha = 0.78f + chargeProgress * 0.20f),
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.4.sp,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
+        )
+        Text(
+            text = numeral,
+            color = LunariumColors.AccentGold.copy(alpha = 0.42f + chargeProgress * 0.46f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 2.sp,
+            maxLines = 1,
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp),
+        )
+        Text(
+            text = prompt,
+            color = LunariumColors.AccentSilver.copy(alpha = 0.86f),
+            fontSize = 11.5.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
+        )
     }
 }
 
@@ -263,30 +296,5 @@ private fun TarotCardProgressBorder(chargeProgress: Float, modifier: Modifier = 
         val tip = measure.getPosition(stop)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF4CC).copy(alpha = 0.85f), Color.Transparent), tip, 9.dp.toPx()), 9.dp.toPx(), tip)
         drawCircle(Color(0xFFFFFAEB), radius = 2.8.dp.toPx(), center = tip)
-    }
-}
-
-@Composable
-private fun TarotFourPointStarEmblem(breathAlpha: Float, holdProgress: Float, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val cx = size.width / 2f; val cy = size.height / 2f; val r = size.minDimension * 0.42f
-        val glow = (breathAlpha + holdProgress * 0.72f).coerceIn(0f, 1.25f)
-        val haloRadius = size.minDimension * (0.50f + holdProgress * 0.12f)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE59E).copy(alpha = (glow * 0.58f).coerceAtMost(0.95f)), Color.Transparent), Offset(cx, cy), haloRadius), haloRadius, Offset(cx, cy))
-        drawCircle(LunariumColors.AccentGold.copy(alpha = (0.34f + glow * 0.28f).coerceAtMost(0.95f)), r * 0.86f, Offset(cx, cy), style = Stroke(1.1.dp.toPx()))
-        if (holdProgress > 0.004f) {
-            val ringD = r * 1.72f; val topLeft = Offset(cx - ringD / 2f, cy - ringD / 2f)
-            drawArc(Color(0xFFFFE59E).copy(alpha = 0.42f * holdProgress), -90f, 360f * holdProgress, false, topLeft, Size(ringD, ringD), style = Stroke(4.2.dp.toPx(), cap = StrokeCap.Round))
-            drawArc(Color(0xFFFFF4CC).copy(alpha = 0.96f), -90f, 360f * holdProgress, false, topLeft, Size(ringD, ringD), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
-        }
-        val outer = r * 0.76f
-        val starPath = Path().apply {
-            moveTo(cx, cy - outer); quadraticTo(cx, cy, cx + outer, cy)
-            quadraticTo(cx, cy, cx, cy + outer); quadraticTo(cx, cy, cx - outer, cy)
-            quadraticTo(cx, cy, cx, cy - outer); close()
-        }
-        drawPath(starPath, color = LunariumColors.AccentGold.copy(alpha = (0.24f + glow * 0.36f).coerceIn(0f, 0.92f)))
-        drawPath(starPath, color = Color(0xFFFFE8A6).copy(alpha = (0.85f + holdProgress * 0.15f).coerceAtMost(1f)), style = Stroke(1.2.dp.toPx()))
-        drawCircle(LunariumColors.ScrubGold.copy(alpha = 0.92f), radius = r * 0.09f, center = Offset(cx, cy))
     }
 }

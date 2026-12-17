@@ -88,6 +88,7 @@ fun MyMoonScreen(
     var calibrationHistory by remember { mutableStateOf(calibrationStore.loadHistory()) }
     var showCalibrationSheet by remember { mutableStateOf(false) }
     var contextualTarotCalibration by remember { mutableStateOf<LunarCalibrationSnapshot?>(null) }
+    var showFooterSanctuary by remember { mutableStateOf(false) }
 
     LaunchedEffect(journalCount, journalRefreshTick) { journalEntries = LunarJournalStore.load(context) }
     LaunchedEffect(birthYmd, strings.lang) {
@@ -130,8 +131,7 @@ fun MyMoonScreen(
         }.show()
     }
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(strings.myMoonTitle, color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val currentEval = evaluation
         if (currentEval == null) {
             if (profileName.isNotBlank()) Text("${astroCopy.personalForPrefix} ${profileName.trim()}", color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
@@ -166,6 +166,7 @@ fun MyMoonScreen(
                         synthesis, k10Copy, k10bCopy, reducedMotion, holdPrompt = k10cCopy.tarotHoldToReveal,
                         mysticDetail = MyMoonK10cVerdictCopy.tarotMysticDetail(strings.lang, gender, synthesis.arcanaIndex),
                         hapticsEnabled = hapticsEnabled, onOpenDetail = { openHeroSheet(MyMoonSheetKind.TAROT_DETAIL) },
+                        lang = strings.lang,
                     )
                 }
             }
@@ -179,7 +180,15 @@ fun MyMoonScreen(
 
             MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration)
             MyMoonLunarPatternCard(journalEntries, strings.lang, gender, strings, calibrationHistory = calibrationHistory)
-            MyMoonToolsFooterCard(journalCount, strings.lang, k10cCopy, { openHeroSheet(MyMoonSheetKind.PASSPORT) }, { openHeroSheet(MyMoonSheetKind.LOVED_ONE_FORECAST) }, { openHeroSheet(MyMoonSheetKind.COMPATIBILITY) }, { openHeroSheet(MyMoonSheetKind.JOURNAL) })
+            MyMoonToolsFooterCard(
+                journalCount, strings.lang, k10cCopy,
+                { openHeroSheet(MyMoonSheetKind.PASSPORT) },
+                { openHeroSheet(MyMoonSheetKind.LOVED_ONE_FORECAST) },
+                { openHeroSheet(MyMoonSheetKind.COMPATIBILITY) },
+                { openHeroSheet(MyMoonSheetKind.JOURNAL) },
+                pureAstronomy = pureAstronomy,
+                onOpenTarotSanctuary = if (!pureAstronomy) { { LunariumHaptics.tickSoftTap(view); showFooterSanctuary = true } } else null,
+            )
             Text(
                 text = MyMoonK10gCopy.settingsFooterHint(strings.lang),
                 color = LunariumColors.Muted.copy(alpha = 0.78f), fontSize = 11.5.sp, textAlign = TextAlign.Center,
@@ -197,7 +206,25 @@ fun MyMoonScreen(
                 )
             }
             if (contextualTarotCalibration != null && !pureAstronomy) {
-                MyMoonTarotDetailSheet(synthesis, k10Copy, k10bCopy, strings, { contextualTarotCalibration = null }, strings.lang, gender, contextualTarotCalibration, guidanceVoice)
+                LunarTarotSanctuarySheet(
+                    synthesis = synthesis, lang = strings.lang, strings = strings,
+                    onDismiss = { contextualTarotCalibration = null },
+                    gender = gender, guidanceVoice = guidanceVoice,
+                    activeCalibration = contextualTarotCalibration,
+                    initialTab = TarotSanctuaryTab.SPREADS,
+                    initialSpread = TarotSpreadKind.MOMENT_PULSE,
+                    hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                )
+            }
+            if (showFooterSanctuary && !pureAstronomy) {
+                LunarTarotSanctuarySheet(
+                    synthesis = synthesis, lang = strings.lang, strings = strings,
+                    onDismiss = { showFooterSanctuary = false },
+                    gender = gender, guidanceVoice = guidanceVoice,
+                    activeCalibration = activeCalibration,
+                    initialTab = TarotSanctuaryTab.DAILY,
+                    hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                )
             }
         }
     }
@@ -230,6 +257,8 @@ fun MyMoonModalHost(
         MyMoonSheetKind.LOVED_ONE_FORECAST -> MyMoonLovedOneForecastSheet(pureAstronomy, strings, copy, k10bCopy, onDismiss, lang, activeLens, reducedMotion)
         MyMoonSheetKind.BREATHING -> LunarBreathingSheet(breathingMode, lang, gender, hapticsEnabled, reducedMotion, onEntriesChanged, onDismiss)
         MyMoonSheetKind.BIORHYTHM_DETAIL -> modalSynthesis?.let { MyMoonBiorhythmDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender) }
-        MyMoonSheetKind.TAROT_DETAIL -> modalSynthesis?.let { MyMoonTarotDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender, todayCalibration, guidanceVoice) }
+        MyMoonSheetKind.TAROT_DETAIL -> if (!pureAstronomy) modalSynthesis?.let {
+            MyMoonTarotDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender, todayCalibration, guidanceVoice, hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion)
+        }
     }
 }

@@ -82,12 +82,12 @@ fun MyMoonHeroSection(
             ) {
                 Text(
                     text = headerLabel,
-                    color = LunariumColors.Muted,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = LunariumColors.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
                 )
                 Box(
                     modifier = Modifier

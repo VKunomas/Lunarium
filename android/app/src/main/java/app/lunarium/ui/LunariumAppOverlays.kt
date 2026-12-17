@@ -2,7 +2,15 @@ package app.lunarium.ui
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.BirthDateEvaluation
@@ -72,23 +80,15 @@ internal fun LunariumAppOverlays(
     onDismissMyMoonSheet: () -> Unit,
     onJournalChanged: (Int) -> Unit,
 ) {
-    exploreOverlay?.let { state ->
-        when (state.kind) {
-            ExploreOverlayKind.SKY_ATLAS -> MoonAstronomySheet(
-                state.millis,
-                selectedCity,
-                lang,
-                onShowCityPicker,
-                blueSpaceBackdrop = userProfile.blueSpaceBackdrop,
-            ) { onClearExploreOverlay() }
-            ExploreOverlayKind.TELESCOPE -> MoonBinocularsOverlay(
-                shownMillis = state.millis,
-                lang = lang,
-                initialFeatureId = state.featureId,
-            ) { onClearExploreOverlay() }
-            ExploreOverlayKind.MOON_DANCE -> MoonDanceDialog(state.millis, lang) { onClearExploreOverlay() }
-        }
-    }
+    ObservatoryHallsOverlay(
+        exploreOverlay = exploreOverlay,
+        reducedMotion = reducedMotion,
+        selectedCity = selectedCity,
+        lang = lang,
+        blueSpaceBackdrop = userProfile.blueSpaceBackdrop,
+        onShowCityPicker = onShowCityPicker,
+        onClearExploreOverlay = onClearExploreOverlay,
+    )
 
     if (showSettings) {
         SettingsDialog(
@@ -174,4 +174,61 @@ internal fun LunariumAppOverlays(
         onEntriesChanged = onJournalChanged,
         onDismiss = onDismissMyMoonSheet,
     )
+}
+
+private val OBSERVATORY_DARK_VEIL = Color(0xFF04060D)
+
+@Composable
+private fun ObservatoryHallsOverlay(
+    exploreOverlay: ExploreOverlayState?,
+    reducedMotion: Boolean,
+    selectedCity: OfflineCity?,
+    lang: AppLanguage,
+    blueSpaceBackdrop: Boolean,
+    onShowCityPicker: () -> Unit,
+    onClearExploreOverlay: () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = exploreOverlay != null,
+        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(180, easing = FastOutSlowInEasing)),
+        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(260, delayMillis = 80, easing = FastOutSlowInEasing)),
+    ) {
+        Box(Modifier.fillMaxSize().background(OBSERVATORY_DARK_VEIL))
+    }
+
+    AnimatedContent(
+        targetState = exploreOverlay,
+        contentKey = { it?.kind },
+        transitionSpec = {
+            if (reducedMotion) {
+                EnterTransition.None togetherWith ExitTransition.None
+            } else when {
+                initialState == null && targetState != null ->
+                    fadeIn(tween(280, delayMillis = 60, easing = FastOutSlowInEasing)) togetherWith ExitTransition.None
+                initialState != null && targetState == null ->
+                    EnterTransition.None togetherWith fadeOut(tween(260, easing = FastOutSlowInEasing))
+                else ->
+                    fadeIn(tween(280, delayMillis = 90, easing = FastOutSlowInEasing)) togetherWith
+                        fadeOut(tween(180, easing = FastOutSlowInEasing))
+            }
+        },
+        label = "observatoryHallTransition",
+    ) { state ->
+        when (state?.kind) {
+            ExploreOverlayKind.SKY_ATLAS -> MoonAstronomySheet(
+                state.millis,
+                selectedCity,
+                lang,
+                onShowCityPicker,
+                blueSpaceBackdrop = blueSpaceBackdrop,
+            ) { onClearExploreOverlay() }
+            ExploreOverlayKind.TELESCOPE -> MoonBinocularsOverlay(
+                shownMillis = state.millis,
+                lang = lang,
+                initialFeatureId = state.featureId,
+            ) { onClearExploreOverlay() }
+            ExploreOverlayKind.MOON_DANCE -> MoonDanceDialog(state.millis, lang) { onClearExploreOverlay() }
+            null -> Unit
+        }
+    }
 }

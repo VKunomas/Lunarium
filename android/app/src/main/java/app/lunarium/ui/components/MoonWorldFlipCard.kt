@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import app.lunarium.data.*
 import app.lunarium.ui.haptics.LunariumHaptics
@@ -87,6 +88,8 @@ fun MoonWorldFlipCard(
     val tokenShowQuiz = if (isFlipping) (if (tokenPastHalf) isQuizMode else !isQuizMode) else showQuizFace
     val displayTokenRotation = if (tokenPastHalf) rawTokenAngle - sign(rawTokenAngle) * 180f else rawTokenAngle
     val activeCategory = if (showQuizFace) quizItem.category else MoonWorldQuizRepository.classifyFactCategory(facts[factIdx])
+    val quizTitle = if (quizItem.kind == QuizKind.TRUE_OR_MYTH) (if (isRu) "Правда или миф" else "Fact or Myth") else (if (isRu) "Угадай" else "Guess")
+    val cardTitle = if (showQuizFace) quizTitle else strings.factTitle
 
     Surface(
         color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border),
@@ -96,9 +99,20 @@ fun MoonWorldFlipCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                CategoryPill(category = activeCategory, isRu = isRu)
-                CoinFlipToken(tokenShowQuiz, displayTokenRotation, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz") {
-                    if (!isFlipping) { playCoinFlipHaptic(view); isQuizMode = !isQuizMode; flipSeq++ }
+                Text(
+                    text = cardTitle,
+                    color = LunariumColors.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CategoryPill(category = activeCategory, isRu = isRu)
+                    CoinFlipToken(tokenShowQuiz, displayTokenRotation, if (isRu) "Переключить факты и викторину" else "Flip between facts and quiz") {
+                        if (!isFlipping) { playCoinFlipHaptic(view); isQuizMode = !isQuizMode; flipSeq++ }
+                    }
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -175,8 +189,6 @@ private fun CoinFlipToken(isQuizFace: Boolean, rotationYDeg: Float, cd: String, 
 @Composable
 private fun FactsFace(strings: LunariumStrings, facts: List<String>, factIdx: Int, reducedMotion: Boolean, onPrev: () -> Unit, onNext: () -> Unit) {
     val isRu = strings.lang == AppLanguage.RU
-    Text(strings.factTitle, color = LunariumColors.AccentGold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-    Spacer(Modifier.height(6.dp))
     Box(Modifier.fillMaxWidth().height(178.dp).clickable(role = Role.Button, onClick = onNext)) {
         Crossfade(targetState = factIdx, modifier = Modifier.fillMaxSize(), animationSpec = if (reducedMotion) snap() else tween(420), label = "story_fade") { idx ->
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.CenterStart) {
@@ -205,12 +217,12 @@ private fun QuizFace(
     isRu: Boolean, item: LunarQuizItem, selectedOption: Int?, discoveredCount: Int, totalCount: Int,
     celebrationProgress: Float, shakeProgress: Float, reducedMotion: Boolean, onSelectOption: (Int) -> Unit, onNextQuestion: () -> Unit,
 ) {
-    val kindLabel = if (item.kind == QuizKind.TRUE_OR_MYTH) (if (isRu) "Правда или миф" else "Fact or Myth") else (if (isRu) "Угадай" else "Guess")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(kindLabel, color = LunariumColors.AccentGold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-        Text(if (isRu) "Открыто $discoveredCount из $totalCount" else "Discovered $discoveredCount of $totalCount", color = LunariumColors.Muted, fontSize = 12.sp)
-    }
-    Spacer(Modifier.height(10.dp))
+    Text(
+        if (isRu) "Открыто $discoveredCount из $totalCount" else "Discovered $discoveredCount of $totalCount",
+        color = LunariumColors.Muted,
+        fontSize = 11.5.sp,
+    )
+    Spacer(Modifier.height(6.dp))
     Text(if (isRu) item.promptRu else item.promptEn, color = SILVER_TEXT, fontSize = 15.sp, lineHeight = 22.sp)
     Spacer(Modifier.height(12.dp))
     val options = if (isRu) item.optionsRu else item.optionsEn

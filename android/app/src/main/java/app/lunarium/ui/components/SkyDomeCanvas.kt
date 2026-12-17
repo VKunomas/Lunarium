@@ -23,24 +23,6 @@ import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.*
-import kotlin.random.Random
-
-private data class DustGrain(val azDeg: Float, val altDeg: Float, val rDp: Float, val alpha: Float, val phase: Float, val color: Color)
-
-private val DUST_TINTS = arrayOf(Color(0xFFFFFFFF), Color(0xFFD2E1FF), Color(0xFFBBD2FF), Color(0xFFFFECC9), Color(0xFFE6ECF8))
-
-private val SKY_DUST_GRAINS: List<DustGrain> = Random(7919).let { rng ->
-    List(1760) { i ->
-        val altDeg = (asin(0.005 + rng.nextDouble() * 0.995) * 180.0 / PI).toFloat()
-        val bucket = i % 20
-        val (rDp, alpha) = when {
-            bucket < 11 -> (0.28f + rng.nextFloat() * 0.24f) to (0.14f + rng.nextFloat() * 0.18f)
-            bucket < 17 -> (0.44f + rng.nextFloat() * 0.34f) to (0.26f + rng.nextFloat() * 0.26f)
-            else -> (0.68f + rng.nextFloat() * 0.36f) to (0.42f + rng.nextFloat() * 0.30f)
-        }
-        DustGrain(rng.nextFloat() * 360f, altDeg, rDp, alpha, rng.nextFloat() * 6.283f, DUST_TINTS[i % DUST_TINTS.size])
-    }
-}
 
 @Composable
 fun SkyAtlasFullScreenCanvas(
@@ -114,12 +96,6 @@ fun SkyAtlasFullScreenCanvas(
         }
     }
     val guestAnchorAz = remember { frame.viewAzDeg }
-    val projectedDust = remember(frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg) {
-        SKY_DUST_GRAINS.mapNotNull { g ->
-            SkyDomeMath.projectHorizontalToAtlas(g.altDeg.toDouble(), g.azDeg.toDouble(), frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg)
-                ?.let { (sx, sy) -> g to Offset(sx.toFloat(), sy.toFloat()) }
-        }
-    }
     val moonTrajectory = remember(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg) {
         SkyDomeTrajectoryMath.moonTrajectory(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg)
     }
@@ -207,7 +183,7 @@ fun SkyAtlasFullScreenCanvas(
         }
         fun toPx(sx: Double, sy: Double): Offset = Offset(cx + sx.toFloat() * halfSpan, cy + sy.toFloat() * halfSpan)
 
-        drawBackgroundDust(projectedDust, density, timeSec, reducedMotion, constellationEmphasis, cx, cy, halfSpan)
+        drawBackgroundDust(frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg, density, timeSec, reducedMotion, constellationEmphasis)
         drawStarryMilkyWay(frame.epochMillis, frame.latDeg, frame.lonDeg, frame.viewAzDeg, frame.viewAltDeg, frame.fovDeg, density, timeSec, reducedMotion, constellationEmphasis, blueSpaceBackdrop)
         drawEclipticArc(frame.eclipticRuns, eclipticLabelLayout, eclipticLabelSpot, ::toPx)
         drawBodyTrajectories(frame, moonTrajectory, planetTrajectories, density, ::toPx)
@@ -257,19 +233,6 @@ fun SkyAtlasFullScreenCanvas(
         }
         drawAtlasPlanets(frame.planets, planetLayouts, density, timeSec, reducedMotion, ::toPx)
         drawAtlasMoon(frame.moon, moonBitmap, frame.fovDeg, moonLabelLayout, ::toPx)
-    }
-}
-
-private fun DrawScope.drawBackgroundDust(
-    dust: List<Pair<DustGrain, Offset>>, density: Float, timeSec: Float, reducedMotion: Boolean,
-    emphasis: Float, cx: Float, cy: Float, halfSpan: Float,
-) {
-    val dim = (1f - 0.22f * emphasis) * 0.58f
-    for ((g, sxy) in dust) {
-        val px = cx + sxy.x * halfSpan; val py = cy + sxy.y * halfSpan
-        if (px < -4f || px > size.width + 4f || py < -4f || py > size.height + 4f) continue
-        val wave = if (reducedMotion) 1f else 0.80f + 0.20f * sin(timeSec * 0.85f + g.phase)
-        drawCircle(g.color.copy(alpha = (g.alpha * wave * dim).coerceIn(0.05f, 0.45f)), g.rDp * density, Offset(px, py))
     }
 }
 

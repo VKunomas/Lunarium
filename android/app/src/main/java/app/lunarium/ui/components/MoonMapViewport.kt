@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -105,18 +104,40 @@ fun MoonMapViewport(
     val context = LocalContext.current
     val view = LocalView.current
     val density = LocalDensity.current.density
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val scope = rememberCoroutineScope()
     val textMeasurer = rememberTextMeasurer()
 
-    val moonBitmap by produceState<ImageBitmap?>(
+    val phaseKey = MoonLighting.quantizePhaseKey(phase, illum)
+    val subsolarKey = (subsolarLatDeg * 10.0).roundToInt()
+    val previewBitmap by produceState<ImageBitmap?>(
         initialValue = null,
-        key1 = MoonLighting.quantizePhaseKey(phase, illum),
-        key2 = (subsolarLatDeg * 10.0).roundToInt(),
+        key1 = phaseKey,
+        key2 = subsolarKey,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            MoonTextureCache.renderMoonImageBitmap(context, 512, phase, illum, subsolarLatDeg, reliefStrength = 1.05f)
+        }
+    }
+    val hiResBitmap by produceState<ImageBitmap?>(
+        initialValue = null,
+        key1 = phaseKey,
+        key2 = subsolarKey,
     ) {
         value = withContext(Dispatchers.Default) {
             MoonTextureCache.renderMoonImageBitmap(context, 3072, phase, illum, subsolarLatDeg, reliefStrength = 1.05f)
         }
     }
+    val previewAlpha by animateFloatAsState(
+        targetValue = if (previewBitmap != null || hiResBitmap != null) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(260, easing = FastOutSlowInEasing),
+        label = "telescopePreviewAlpha",
+    )
+    val hiResAlpha by animateFloatAsState(
+        targetValue = if (hiResBitmap != null) 1f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(260, easing = FastOutSlowInEasing),
+        label = "telescopeHiResAlpha",
+    )
 
     var vpW by remember { mutableFloatStateOf(0f) }
     var vpH by remember { mutableFloatStateOf(0f) }
@@ -192,11 +213,8 @@ fun MoonMapViewport(
             },
         contentAlignment = Alignment.Center,
     ) {
-        val bmp = moonBitmap
-        if (bmp == null) {
-            CircularProgressIndicator(color = LunariumColors.AccentGold, strokeWidth = 2.dp, modifier = Modifier.size(32.dp))
-            return@Box
-        }
+        val preview = previewBitmap
+        val hiRes = hiResBitmap
         Canvas(Modifier.fillMaxSize()) {
             if (sidePx <= 0f) return@Canvas
             val z = zoomAnim.value; val p = panAnim.value
@@ -210,7 +228,14 @@ fun MoonMapViewport(
                 ),
                 diskSide * 0.68f, center,
             )
-            drawImage(bmp, dstOffset = IntOffset((center.x - diskSide * 0.5f).roundToInt(), (center.y - diskSide * 0.5f).roundToInt()), dstSize = IntSize(diskSide, diskSide), filterQuality = FilterQuality.High)
+            val dstOffset = IntOffset((center.x - diskSide * 0.5f).roundToInt(), (center.y - diskSide * 0.5f).roundToInt())
+            val dstSize = IntSize(diskSide, diskSide)
+            if (preview != null && previewAlpha > 0.005f && hiResAlpha < 0.995f) {
+                drawImage(preview, dstOffset = dstOffset, dstSize = dstSize, alpha = previewAlpha, filterQuality = FilterQuality.High)
+            }
+            if (hiRes != null && hiResAlpha > 0.005f) {
+                drawImage(hiRes, dstOffset = dstOffset, dstSize = dstSize, alpha = hiResAlpha, filterQuality = FilterQuality.High)
+            }
             if (z >= 1.30f || selectedFeatureId != null) {
                 val occupied = ArrayList<Rect>()
                 for (m in orderedMarkers) {

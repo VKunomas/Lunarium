@@ -10,6 +10,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.MyMoonK10cCopy
 import app.lunarium.ui.theme.LunariumColors
 
@@ -24,7 +26,8 @@ private val FooterPillSurface = Color(0xFF141826).copy(alpha = 0.62f)
 private val FooterPillBorder = LunariumColors.Border
 
 /**
- * Calm Luxury 2x2 footer card housing the four personal My Moon tools below the daily flow.
+ * Calm Luxury footer card housing the personal My Moon tools below the daily flow,
+ * plus an optional calm matte Tarot Sanctuary entry pill when `!pureAstronomy`.
  */
 @Composable
 fun MyMoonToolsFooterCard(
@@ -36,7 +39,10 @@ fun MyMoonToolsFooterCard(
     onOpenCompatibility: () -> Unit,
     onOpenJournal: () -> Unit,
     modifier: Modifier = Modifier,
+    pureAstronomy: Boolean = false,
+    onOpenTarotSanctuary: (() -> Unit)? = null,
 ) {
+    val tarotUi = remember(lang) { LunarTarotCopy.ui(lang) }
     Surface(
         color = LunariumColors.SurfaceGlass,
         shape = RoundedCornerShape(16.dp),
@@ -59,6 +65,14 @@ fun MyMoonToolsFooterCard(
                     FooterToolPill(k10cCopy.heroCompatButton, modifier = Modifier.weight(1f), onClick = onOpenCompatibility)
                     FooterToolPill(k10cCopy.heroJournalButton, badgeCount = journalCount, modifier = Modifier.weight(1f), onClick = onOpenJournal)
                 }
+                if (!pureAstronomy && onOpenTarotSanctuary != null) {
+                    FooterToolPill(
+                        label = tarotUi.footerToolTitle,
+                        badgeLabel = tarotUi.footerToolBadge,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = onOpenTarotSanctuary,
+                    )
+                }
             }
         }
     }
@@ -68,6 +82,7 @@ fun MyMoonToolsFooterCard(
 private fun FooterToolPill(
     label: String,
     badgeCount: Int = 0,
+    badgeLabel: String? = null,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -90,14 +105,15 @@ private fun FooterToolPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (badgeCount > 0) {
+        val badgeText = badgeLabel ?: if (badgeCount > 0) "$badgeCount" else null
+        if (badgeText != null) {
             Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
                     .background(LunariumColors.AccentSilver.copy(alpha = 0.14f), CircleShape)
                     .padding(horizontal = 6.dp, vertical = 1.dp),
             ) {
-                Text("$badgeCount", color = LunariumColors.AccentSilver, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                Text(badgeText, color = LunariumColors.AccentSilver, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
         }
     }
