@@ -5,13 +5,13 @@
   "architect_default_model": "gemini-4-neon-high",
   "roles": {
     "architect": "gemini-4-neon-high",
-    "scout": "gemini-4-hydrogen-high",
-    "executor": "gemini-4-hydrogen-high",
-    "auditor": "gemini-4-hydrogen-high",
-    "researcher": "gemini-4-hydrogen-high"
+    "scout": "gemini-helium-high",
+    "executor": "gemini-helium-high",
+    "auditor": "gemini-helium-high",
+    "researcher": "gemini-helium-high"
   },
   "escalation": {
-    "autonomous_ceiling": "gemini-4-hydrogen-high",
+    "autonomous_ceiling": "gemini-helium-high",
     "require_trace_reason": true,
     "top_tier_model": "gemini-4-carbon-high",
     "top_tier_owner_keys": [
@@ -25,9 +25,17 @@
     "forbid_inherit_and_self": true
   },
   "protected_dirs": [],
+  "context_thresholds_ktok": {
+    "yellow": 180,
+    "red": 280,
+    "red_repeat_ktok": 80,
+    "spawn_block_ktok": 420
+  },
   "context_thresholds_kb": {
-    "yellow": 250,
-    "red": 400
+    "yellow": 420,
+    "red": 670,
+    "red_repeat_kb": 150,
+    "spawn_block_kb": 1000
   },
   "closing_check": ""
 }
