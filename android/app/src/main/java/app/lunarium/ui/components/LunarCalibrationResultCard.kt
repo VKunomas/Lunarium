@@ -24,6 +24,7 @@ import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10gCopy
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 
 /**
@@ -39,8 +40,9 @@ fun LunarCalibrationResultCard(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     Surface(
-        color = Color(0x52101526),
+        color = palette.cardSurface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(0.9.dp, LunariumColors.AccentGold.copy(alpha = 0.42f)),
         modifier = modifier.fillMaxWidth(),
@@ -56,16 +58,16 @@ fun LunarCalibrationResultCard(
             GuidanceBlock(
                 title = MyMoonK10gCopy.trapSectionTitle(lang),
                 body = MyMoonK10gCopy.guidanceTrap(model, lang),
-                titleColor = LunariumColors.AccentSilver,
-                containerColor = Color(0x450C1222),
-                borderColor = LunariumColors.Border,
+                titleColor = palette.secondary,
+                containerColor = palette.insetSurface,
+                borderColor = palette.innerBorder,
             )
             GuidanceBlock(
                 title = MyMoonK10gCopy.ifThenSectionTitle(lang),
                 body = MyMoonK10gCopy.guidanceIfThen(model, lang),
-                titleColor = LunariumColors.Text,
-                containerColor = Color(0x450C1222),
-                borderColor = LunariumColors.Border,
+                titleColor = palette.primary,
+                containerColor = palette.insetSurface,
+                borderColor = palette.innerBorder,
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -98,10 +100,10 @@ fun LunarCalibrationResultCard(
                             onOpenTarotWithCalibration(model.snapshot)
                         },
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.8.dp, LunariumColors.Border),
+                        border = BorderStroke(0.8.dp, palette.innerBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = LunariumColors.SurfaceGlass,
-                            contentColor = LunariumColors.Text,
+                            containerColor = palette.insetSurface,
+                            contentColor = palette.primary,
                         ),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
                         modifier = Modifier.weight(1f),
@@ -128,6 +130,7 @@ private fun GuidanceBlock(
     containerColor: Color,
     borderColor: Color,
 ) {
+    val palette = LocalMyMoonTextPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -138,6 +141,6 @@ private fun GuidanceBlock(
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(title, color = titleColor, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-        Text(body, color = LunariumColors.Text.copy(alpha = 0.92f), fontSize = 13.sp, lineHeight = 18.5.sp)
+        Text(body, color = palette.primary.copy(alpha = 0.92f), fontSize = 13.sp, lineHeight = 18.5.sp)
     }
 }

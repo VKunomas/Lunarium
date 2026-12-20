@@ -32,6 +32,59 @@ import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
 import java.util.Locale
 
+private val CalmProfileActionBorder = LunariumColors.AccentGold.copy(alpha = 0.36f)
+private val CalmProfileActionText = Color(0xFFE6DCC2)
+
+internal enum class PersonalProfileField { NAME, BIRTH_DATE, CITY, GENDER }
+
+internal fun missingPersonalProfileFields(
+    name: String,
+    birthYmd: String?,
+    selectedCity: OfflineCity?,
+    gender: ProfileGender,
+): List<PersonalProfileField> = buildList {
+    if (name.isBlank()) add(PersonalProfileField.NAME)
+    if (birthYmd.isNullOrBlank()) add(PersonalProfileField.BIRTH_DATE)
+    if (selectedCity == null) add(PersonalProfileField.CITY)
+    if (gender == ProfileGender.UNSPECIFIED) add(PersonalProfileField.GENDER)
+}
+
+internal fun isPersonalProfileIncomplete(
+    name: String,
+    birthYmd: String?,
+    selectedCity: OfflineCity?,
+    gender: ProfileGender,
+): Boolean = missingPersonalProfileFields(name, birthYmd, selectedCity, gender).isNotEmpty()
+
+internal fun buildPersonalCompletionBadge(filledCount: Int, total: Int, lang: AppLanguage): String? {
+    val safeTotal = total.coerceAtLeast(1)
+    val safeFilled = filledCount.coerceIn(0, safeTotal)
+    if (safeFilled >= safeTotal) return null
+    return if (lang == AppLanguage.RU) "Заполнено $safeFilled/$safeTotal" else "$safeFilled/$safeTotal filled"
+}
+
+internal fun buildPersonalSectionSummary(
+    name: String,
+    birthYmd: String?,
+    selectedCity: OfflineCity?,
+    gender: ProfileGender,
+    lang: AppLanguage,
+): String {
+    val isRu = lang == AppLanguage.RU
+    val missing = missingPersonalProfileFields(name, birthYmd, selectedCity, gender)
+    if (missing.isEmpty()) return "${name.trim()} · ${selectedCity!!.displayName(isRu)}"
+    return when {
+        PersonalProfileField.BIRTH_DATE in missing ->
+            if (isRu) "Укажите дату рождения для личных подсказок" else "Add your birth date for personal cues"
+        PersonalProfileField.NAME in missing ->
+            if (isRu) "Укажите имя для личных подсказок" else "Add your name for personal cues"
+        PersonalProfileField.CITY in missing ->
+            if (isRu) "Укажите город для точного неба" else "Select a city for exact sky times"
+        else ->
+            if (isRu) "Укажите пол для точного обращения" else "Set profile form for accurate phrasing"
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PersonalProfileSection(
@@ -84,10 +137,34 @@ fun PersonalProfileSection(
         dialog.show()
     }
 
+    val missingFields = missingPersonalProfileFields(name, birthYmd, selectedCity, gender)
+    val isProfileIncomplete = missingFields.isNotEmpty()
+    val incompleteHintText = if (missingFields.size == 1) {
+        buildPersonalSectionSummary(name, birthYmd, selectedCity, gender, lang)
+    } else {
+        copy.incompleteProfileHint
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column {
             Text(copy.profileSectionTitle, color = LunariumColors.Muted, fontSize = 11.sp, letterSpacing = 0.8.sp)
             Text(copy.profilePrivacyNote, color = LunariumColors.Muted.copy(alpha = 0.8f), fontSize = 11.sp)
+        }
+        if (isProfileIncomplete) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = LunariumColors.AccentGold.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.24f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = incompleteHintText,
+                    color = LunariumColors.AccentSilver,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                )
+            }
         }
         OutlinedTextField(
             value = name,
@@ -109,50 +186,61 @@ fun PersonalProfileSection(
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text(copy.birthDateLabel, color = LunariumColors.Muted, fontSize = 11.sp)
-                Text(birthDisplay, color = if (birthYmd != null) LunariumColors.Text else LunariumColors.Muted, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(copy.birthDateLabel, color = LunariumColors.Muted, fontSize = 11.sp)
+            Text(
+                text = birthDisplay,
+                color = if (birthYmd != null) LunariumColors.Text else LunariumColors.Muted,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = ::openBirthDatePicker,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = CalmProfileActionText,
+                    ),
+                    border = BorderStroke(1.dp, CalmProfileActionBorder),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(if (birthYmd == null) copy.setBirthDateLabel else copy.changeCityLabel, color = CalmProfileActionText, fontSize = 12.sp)
+                }
                 if (birthYmd != null) {
                     TextButton(onClick = { onBirthYmdChange(null) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                         Text(copy.clearLabel, color = LunariumColors.Muted, fontSize = 11.sp)
                     }
                 }
-                OutlinedButton(
-                    onClick = ::openBirthDatePicker,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, LunariumColors.Border),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(if (birthYmd == null) copy.notSetLabel else copy.changeCityLabel, color = LunariumColors.AccentGold, fontSize = 12.sp)
-                }
             }
         }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column(Modifier.weight(1f)) {
-                Text(copy.cityLabel, color = LunariumColors.Muted, fontSize = 11.sp)
-                Text(
-                    text = selectedCity?.displayName(isRu) ?: copy.notSetLabel,
-                    color = if (selectedCity != null) LunariumColors.Text else LunariumColors.Muted,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(copy.cityLabel, color = LunariumColors.Muted, fontSize = 11.sp)
+            Text(
+                text = selectedCity?.displayName(isRu) ?: copy.notSetMasculineLabel,
+                color = if (selectedCity != null) LunariumColors.Text else LunariumColors.Muted,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(
+                    onClick = onOpenCityPicker,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = CalmProfileActionText,
+                    ),
+                    border = BorderStroke(1.dp, CalmProfileActionBorder),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                ) {
+                    Text(if (selectedCity == null) copy.pickCityLabel else copy.changeCityLabel, color = CalmProfileActionText, fontSize = 12.sp)
+                }
                 if (selectedCity != null) {
                     TextButton(onClick = onClearCity, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                         Text(copy.clearLabel, color = LunariumColors.Muted, fontSize = 11.sp)
                     }
-                }
-                OutlinedButton(
-                    onClick = onOpenCityPicker,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.5f)),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                ) {
-                    Text(if (selectedCity == null) copy.pickCityLabel else copy.changeCityLabel, color = LunariumColors.AccentGold, fontSize = 12.sp)
                 }
             }
         }
@@ -167,6 +255,12 @@ fun PersonalProfileSection(
                     )
                 }
             }
+            Text(
+                text = k10cCopy.defaultLensHelperCaption,
+                color = LunariumColors.Muted.copy(alpha = 0.85f),
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+            )
         }
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(k10cCopy.genderLabel, color = LunariumColors.Muted, fontSize = 11.sp)

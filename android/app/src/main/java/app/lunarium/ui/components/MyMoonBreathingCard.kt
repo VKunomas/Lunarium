@@ -1,9 +1,7 @@
 package app.lunarium.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,7 +22,8 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.myMoonK10cCopyFor
-import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.DarkLeatherTextPalette
+import app.lunarium.ui.theme.MyMoonLeatherCard
 
 /**
  * Calm Luxury entry card for Lunar Breathing Studio with unified circular expand button.
@@ -37,6 +36,7 @@ fun MyMoonBreathingCard(
     modifier: Modifier = Modifier,
     guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     gender: ProfileGender = ProfileGender.UNSPECIFIED,
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
     val view = LocalView.current
     val copy = remember(lang) { myMoonK10cCopyFor(lang) }
@@ -49,10 +49,10 @@ fun MyMoonBreathingCard(
         onOpenBreathing(suggestedMode)
     }
 
-    Surface(
-        color = LunariumColors.SurfaceGlass,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(0.9.dp, LunariumColors.Border),
+    val textPalette = DarkLeatherTextPalette
+
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
@@ -69,7 +69,7 @@ fun MyMoonBreathingCard(
             ) {
                 Text(
                     text = copy.breathingStudioTitle,
-                    color = LunariumColors.Text,
+                    color = textPalette.sectionHeaderGold,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -84,7 +84,7 @@ fun MyMoonBreathingCard(
 
             Text(
                 text = invitation,
-                color = LunariumColors.Text.copy(alpha = 0.90f),
+                color = textPalette.primary,
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
                 maxLines = 2,
@@ -98,7 +98,7 @@ fun MyMoonBreathingCard(
             }
             Text(
                 text = quietDetail,
-                color = LunariumColors.Muted,
+                color = textPalette.muted,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

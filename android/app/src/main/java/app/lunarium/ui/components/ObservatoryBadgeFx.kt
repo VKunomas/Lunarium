@@ -1,5 +1,6 @@
 package app.lunarium.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,7 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,25 +34,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.theme.LunariumColors
-import kotlin.math.PI
-import kotlin.math.cos
 
-private const val CYCLE_MS = 16_200f
-private const val SUPER_CYCLE_MS = 48_600
-private const val SPARKLE_START_MS = 120f
-private const val SPARKLE_GAP_MS = 860f
-private const val SPARKLE_DUR_MS = 820f
-private const val SWEEP_START_MS = 2_700f
-private const val SWEEP_END_MS = 5_000f
+private const val ICON_ECHO_STAGGER_MS = 240f
+private const val HARMONIC_BEATS = 2
+private const val HARMONIC_CYCLE_MS = (CALM_CUE_CYCLE_MS * HARMONIC_BEATS).toInt()
+private const val SWEEP_START_MS = 120f
+private const val SWEEP_END_MS = 2_600f
 private const val SWEEP_DUR_MS = SWEEP_END_MS - SWEEP_START_MS
-private const val HINT_START_MS = SWEEP_START_MS + 500f
-private const val HINT_END_MS = 6_000f
+private const val HINT_START_MS = 280f
+private const val HINT_END_MS = 4_800f
+private const val QUIET_SHIMMER_CYCLE_MS = 2_800
 
-private val SHUFFLED_ORDERS = arrayOf(
-    intArrayOf(1, 0, 2),
-    intArrayOf(2, 1, 0),
-    intArrayOf(0, 2, 1),
-)
+val LocalObservatoryAccentMode = compositionLocalOf { OnboardingAccentMode.FULL_HINT }
 
 @Immutable
 data class ObservatoryCapsuleFxState(
@@ -70,50 +67,52 @@ fun rememberObservatoryCapsuleFxState(
     hasSeenObservatoryBadge: Boolean,
     reducedMotion: Boolean,
 ): ObservatoryCapsuleFxState {
-    if (hasSeenObservatoryBadge || reducedMotion) return IDLE_CAPSULE_FX
+    val accentMode = LocalObservatoryAccentMode.current
+    if (hasSeenObservatoryBadge || reducedMotion || accentMode == OnboardingAccentMode.NONE) return IDLE_CAPSULE_FX
+    if (accentMode == OnboardingAccentMode.QUIET_GLOW_ONLY) {
+        val clockMs = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            clockMs.snapTo(0f)
+            clockMs.animateTo(QUIET_SHIMMER_CYCLE_MS.toFloat(), tween(QUIET_SHIMMER_CYCLE_MS, easing = LinearEasing))
+        }
+        return if (clockMs.value >= QUIET_SHIMMER_CYCLE_MS.toFloat()) IDLE_CAPSULE_FX
+        else computeCapsuleFx(clockMs.value, showHint = false)
+    }
     val transition = rememberInfiniteTransition(label = "observatoryCapsuleFx")
     val clockMs by transition.animateFloat(
         initialValue = 0f,
-        targetValue = SUPER_CYCLE_MS.toFloat(),
-        animationSpec = infiniteRepeatable(tween(SUPER_CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
+        targetValue = HARMONIC_CYCLE_MS.toFloat(),
+        animationSpec = infiniteRepeatable(tween(HARMONIC_CYCLE_MS, easing = LinearEasing), RepeatMode.Restart),
         label = "observatoryCapsuleClockMs",
     )
-    val cycleIdx = (clockMs / CYCLE_MS).toInt().coerceIn(0, SHUFFLED_ORDERS.lastIndex)
-    val order = SHUFFLED_ORDERS[cycleIdx]
-    val localMs = clockMs % CYCLE_MS
-    return computeCapsuleFx(localMs, order)
+    return computeCapsuleFx(clockMs, showHint = true)
 }
 
-private fun computeCapsuleFx(localMs: Float, order: IntArray): ObservatoryCapsuleFxState {
+internal fun computeCapsuleFx(clockMs: Float, showHint: Boolean = true): ObservatoryCapsuleFxState {
+    val beatMs = clockMs % CALM_CUE_CYCLE_MS
     val sparkles = List(3) { iconIdx ->
-        val rank = order.indexOf(iconIdx).coerceAtLeast(0)
-        val start = SPARKLE_START_MS + rank * SPARKLE_GAP_MS
-        if (localMs in start..(start + SPARKLE_DUR_MS)) {
-            0.5f * (1f - cos(2f * PI.toFloat() * (localMs - start) / SPARKLE_DUR_MS))
-        } else {
-            0f
-        }
+        calmCueGlowFactor(beatMs - iconIdx * ICON_ECHO_STAGGER_MS, reducedMotion = false)
     }
-    val activeSweep = localMs >= SWEEP_START_MS && localMs < SWEEP_END_MS
-    val activeHint = localMs >= HINT_START_MS && localMs < HINT_END_MS
+    val activeSweep = clockMs >= SWEEP_START_MS && clockMs < SWEEP_END_MS
+    val activeHint = showHint && clockMs >= HINT_START_MS && clockMs < HINT_END_MS
     if (!activeSweep && !activeHint) {
         return ObservatoryCapsuleFxState(sparkles, sweepProgress = 0f, sweepAlpha = 0f, hintAlpha = 0f)
     }
     val smoothProgress: Float
     val sweepAlpha: Float
     if (activeSweep) {
-        val raw = ((localMs - SWEEP_START_MS) / SWEEP_DUR_MS).coerceIn(0f, 1f)
+        val raw = ((clockMs - SWEEP_START_MS) / SWEEP_DUR_MS).coerceIn(0f, 1f)
         smoothProgress = raw * raw * (3f - 2f * raw)
-        val fadeIn = (raw / 0.14f).coerceIn(0f, 1f)
-        val fadeOut = ((1f - raw) / 0.22f).coerceIn(0f, 1f)
-        sweepAlpha = 0.96f * fadeIn * fadeOut
+        val fadeIn = (raw / 0.16f).coerceIn(0f, 1f)
+        val fadeOut = ((1f - raw) / 0.24f).coerceIn(0f, 1f)
+        sweepAlpha = 0.48f * fadeIn * fadeOut
     } else {
         smoothProgress = 0f
         sweepAlpha = 0f
     }
     val hintAlpha = if (activeHint) {
-        val hintIn = ((localMs - HINT_START_MS) / 500f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
-        val hintOut = ((HINT_END_MS - localMs) / 800f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val hintIn = ((clockMs - HINT_START_MS) / 620f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
+        val hintOut = ((HINT_END_MS - clockMs) / 1_000f).coerceIn(0f, 1f).let { it * it * (3f - 2f * it) }
         (hintIn * hintOut).coerceIn(0f, 1f)
     } else {
         0f
@@ -129,10 +128,10 @@ fun ObservatoryInstrumentButton(
     icon: @Composable (Color) -> Unit,
 ) {
     val s = sparkle.coerceIn(0f, 1f)
-    val borderColor = lerp(LunariumNavTokens.GoldBorder, Color(0xFFFFE59E), s * 0.78f)
-    val borderWidth = (1f + 0.50f * s).dp
-    val fillColor = lerp(LunariumNavTokens.DarkCircleFill, LunariumColors.AccentGold.copy(alpha = 0.20f), s * 0.65f)
-    val iconColor = lerp(LunariumNavTokens.GoldTint, Color(0xFFFFF4CF), s * 0.72f)
+    val borderColor = lerp(LunariumNavTokens.GoldBorder, Color(0xFFFFE59E), s * 0.48f)
+    val borderWidth = (1f + 0.30f * s).dp
+    val fillColor = lerp(LunariumNavTokens.DarkCircleFill, LunariumColors.AccentGold.copy(alpha = 0.14f), s * 0.45f)
+    val iconColor = lerp(LunariumNavTokens.GoldTint, Color(0xFFFFF4CF), s * 0.46f)
 
     Box(
         modifier = Modifier

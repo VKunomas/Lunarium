@@ -103,4 +103,14 @@ fun LunariumGoldCloseButton(
     onClick: () -> Unit,
     contentDescription: String,
     modifier: Modifier = Modifier,
-) = LunariumGoldTextCircleButton(label = "✕", contentDescription = contentDescription, onClick = onClick, modifier = modifier, fontSizeSp = 15f)
+    borderColor: Color = LunariumNavTokens.GoldBorder,
+    fillColor: Color = LunariumNavTokens.DarkCircleFill,
+) = LunariumGoldTextCircleButton(
+    label = "✕",
+    contentDescription = contentDescription,
+    onClick = onClick,
+    modifier = modifier,
+    fontSizeSp = 15f,
+    borderColor = borderColor,
+    fillColor = fillColor,
+)

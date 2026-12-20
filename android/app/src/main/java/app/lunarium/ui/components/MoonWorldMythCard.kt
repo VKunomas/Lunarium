@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -64,13 +66,24 @@ fun MoonWorldMythCard(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = MyMoonK10gCopy.mythSectionKicker(lang).uppercase(),
-                color = LunariumColors.AccentGold,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.7.sp,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = MyMoonK10gCopy.mythSectionKicker(lang).uppercase(),
+                    color = LunariumColors.AccentGold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.7.sp,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                LunariumExpandCircleButton(
+                    contentDescription = MyMoonK10gCopy.mythBrowseAllTitle(lang),
+                    onClick = openReader,
+                )
+            }
             Text(
                 text = MyMoonK10gCopy.mythTitle(todayMyth.id, lang),
                 color = LunariumColors.Text,

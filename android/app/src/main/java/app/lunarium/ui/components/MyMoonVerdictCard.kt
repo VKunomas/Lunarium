@@ -34,7 +34,10 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.passport.DailyVerdictCardData
 import app.lunarium.ui.passport.DailyVerdictCardExporter
+import app.lunarium.ui.theme.DarkLeatherTextPalette
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonLeatherCard
 
 /**
  * Calm Luxury 4-lens daily verdict card with matte lens pills, symmetric Do/Don't pair, and repeatable calibration control.
@@ -76,38 +79,52 @@ fun MyMoonVerdictCard(
 
     val title = if (pureAstronomy) k10bCopy.verdictPureAstroTitle else k10bCopy.verdictCardTitle
     val factorsHint = if (pureAstronomy) k10bCopy.verdictPureAstroFactorsHint else k10bCopy.verdictFactorsHint
+    val toneKey = lensComp.tone.name
+    val tonePillText = if (pureAstronomy) {
+        k10bCopy.verdictPureAstroTonePills[toneKey] ?: k10bCopy.verdictScoreLabel
+    } else {
+        k10bCopy.verdictTonePills[toneKey] ?: k10bCopy.verdictHeadlines[toneKey].orEmpty()
+    }
+    val textPalette = DarkLeatherTextPalette
 
-    Surface(
-        color = Color(0xD80C1020),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.95.dp, LunariumColors.Border),
+    MyMoonLeatherCard(
+        cornerRadius = 18.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
                 Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(title, color = LunariumColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        title, color = textPalette.sectionHeaderGold, fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
                     Spacer(Modifier.height(2.dp))
-                    Text(factorsHint, color = LunariumColors.Muted, fontSize = 11.5.sp, lineHeight = 15.5.sp)
+                    Text(factorsHint, color = textPalette.muted, fontSize = 11.5.sp, lineHeight = 15.5.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
-                        color = Color(0x48121728),
+                        color = textPalette.badgeBg,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(0.8.dp, LunariumColors.Border),
+                        border = BorderStroke(0.8.dp, textPalette.sectionHeaderGold.copy(alpha = 0.34f)),
+                        modifier = Modifier.height(LUNARIUM_BADGE_HEIGHT),
                     ) {
-                        Text(
-                            text = "${lensComp.scorePercent}%",
-                            color = LunariumColors.AccentSilver,
-                            style = TextStyle(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) {
+                            Text(
+                                text = tonePillText,
+                                color = textPalette.badgeText,
+                                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     Box(
-                        modifier = Modifier.size(32.dp).clip(CircleShape).background(LunariumNavTokens.DarkCircleFill)
-                            .border(0.9.dp, LunariumNavTokens.GoldBorder, CircleShape)
+                        modifier = Modifier.size(LUNARIUM_CONTROL_HEIGHT).clip(CircleShape).background(textPalette.elevatedCardSurface)
+                            .border(1.dp, LunariumNavTokens.GoldBorder, CircleShape)
                             .clickable(role = Role.Button) {
                                 LunariumHaptics.tickSoftTap(view)
                                 val cardData = DailyVerdictCardData(profileName, todayMillis, evaluation, synthesis, pureAstronomy, lang, activeLens, gender, null)
@@ -115,7 +132,7 @@ fun MyMoonVerdictCard(
                             }
                             .semantics { contentDescription = k10bCopy.shareForecastButton },
                         contentAlignment = Alignment.Center,
-                    ) { ThreeNodeShareGlyph(Modifier.size(15.dp)) }
+                    ) { ThreeNodeShareGlyph(Modifier.size(16.5.dp)) }
                 }
             }
 
@@ -125,8 +142,8 @@ fun MyMoonVerdictCard(
                     val selected = lens == activeLens
                     Box(
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) Color(0x56161C30) else Color(0x2E0F1422))
-                            .border(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.58f) else LunariumColors.Border.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                            .background(if (selected) textPalette.badgeBg else textPalette.insetSurface)
+                            .border(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.58f) else textPalette.innerBorder, RoundedCornerShape(10.dp))
                             .clickable(role = Role.Tab) {
                                 if (activeLens != lens) {
                                     LunariumHaptics.tickLensDetent(view)
@@ -139,7 +156,7 @@ fun MyMoonVerdictCard(
                     ) {
                         Text(
                             text = k10cCopy.lensLabels[lens].orEmpty(),
-                            color = if (selected) LunariumColors.Text else LunariumColors.Muted,
+                            color = if (selected) textPalette.primary else textPalette.muted,
                             fontSize = 11.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
@@ -160,7 +177,7 @@ fun MyMoonVerdictCard(
             )
 
             Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = LunariumColors.Border.copy(alpha = 0.65f))
+            HorizontalDivider(color = textPalette.divider)
             Spacer(Modifier.height(12.dp))
             VerdictThreePartSection(threePart = threePart)
 
@@ -179,75 +196,81 @@ private fun VerdictCalibrationStrip(
     onOpenCalibration: () -> Unit,
     onResetCalibration: () -> Unit,
 ) {
+    val textPalette = LocalMyMoonTextPalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0x3D12182D))
-            .border(0.7.dp, if (calModel != null) LunariumColors.AccentGold.copy(alpha = 0.40f) else LunariumColors.Border.copy(alpha = 0.72f), RoundedCornerShape(12.dp))
+            .background(textPalette.insetSurface)
+            .border(0.7.dp, if (calModel != null) LunariumColors.AccentGold.copy(alpha = 0.45f) else textPalette.innerBorder, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = MyMoonK10gCopy.recalibrateButton(calModel != null, lang),
-                color = if (calModel != null) LunariumColors.AccentGold else LunariumColors.Text,
+                color = if (calModel != null) LunariumColors.AccentGold else textPalette.primary,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f).clickable(role = Role.Button, onClick = onOpenCalibration),
+                modifier = Modifier.weight(1f).padding(end = 8.dp).clickable(role = Role.Button, onClick = onOpenCalibration),
             )
             if (calModel != null) {
                 Text(
                     text = MyMoonK10gCopy.resetButton(lang),
-                    color = LunariumColors.Muted,
+                    color = textPalette.muted,
                     fontSize = 11.5.sp,
                     modifier = Modifier.clickable(role = Role.Button, onClick = onResetCalibration).padding(start = 10.dp),
                 )
             } else {
-                Text("→", color = LunariumColors.Muted, fontSize = 13.sp, modifier = Modifier.clickable(role = Role.Button, onClick = onOpenCalibration))
+                LunariumExpandCircleButton(
+                    contentDescription = MyMoonK10gCopy.recalibrateButton(false, lang),
+                    onClick = onOpenCalibration,
+                )
             }
         }
         if (calModel != null) {
-            Text("${MyMoonK10gCopy.resonanceSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceResonance(calModel, lang)}", color = LunariumColors.Text.copy(alpha = 0.90f), fontSize = 12.5.sp, lineHeight = 17.5.sp)
-            Text("${MyMoonK10gCopy.trapSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceTrap(calModel, lang)}", color = LunariumColors.AccentSilver, fontSize = 12.sp, lineHeight = 17.sp)
-            Text("${MyMoonK10gCopy.ifThenSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceIfThen(calModel, lang)}", color = LunariumColors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("${MyMoonK10gCopy.resonanceSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceResonance(calModel, lang)}", color = textPalette.primary.copy(alpha = 0.90f), fontSize = 12.5.sp, lineHeight = 17.5.sp)
+            Text("${MyMoonK10gCopy.trapSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceTrap(calModel, lang)}", color = textPalette.secondary, fontSize = 12.sp, lineHeight = 17.sp)
+            Text("${MyMoonK10gCopy.ifThenSectionTitle(lang)}: ${MyMoonK10gCopy.guidanceIfThen(calModel, lang)}", color = textPalette.muted, fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 }
 
 @Composable
 internal fun VerdictThreePartSection(threePart: VerdictThreePartCopy) {
+    val textPalette = LocalMyMoonTextPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(Color(0x4511172A), RoundedCornerShape(12.dp))
-                .border(0.7.dp, LunariumColors.Border.copy(alpha = 0.85f), RoundedCornerShape(12.dp))
+            modifier = Modifier.fillMaxWidth().background(textPalette.insetSurface, RoundedCornerShape(12.dp))
+                .border(0.7.dp, textPalette.innerBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(threePart.waveTitle, color = LunariumColors.AccentSilver, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(threePart.waveBody, color = LunariumColors.Text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, lineHeight = 20.5.sp)
+            Text(threePart.waveTitle, color = textPalette.secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(threePart.waveBody, color = textPalette.primary, fontSize = 14.5.sp, fontWeight = FontWeight.Medium, lineHeight = 20.5.sp)
         }
         Column(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x45101526))
-                .border(0.7.dp, LunariumColors.Border.copy(alpha = 0.78f), RoundedCornerShape(12.dp))
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(textPalette.insetSurface)
+                .border(0.7.dp, textPalette.innerBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(threePart.blindSpotTitle, color = LunariumColors.AccentSilver, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(threePart.blindSpotBody, color = LunariumColors.Text.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 18.5.sp)
+            Text(threePart.blindSpotTitle, color = textPalette.secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(threePart.blindSpotBody, color = textPalette.primary.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 18.5.sp)
         }
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VerdictPairCell(threePart.doTitle, threePart.doBody, LunariumColors.Text, LunariumColors.Text.copy(alpha = 0.90f), Modifier.weight(1f).fillMaxHeight())
-            VerdictPairCell(threePart.dontTitle, threePart.dontBody, LunariumColors.AccentSilver, LunariumColors.Muted, Modifier.weight(1f).fillMaxHeight())
+            VerdictPairCell(threePart.doTitle, threePart.doBody, textPalette.primary, textPalette.primary.copy(alpha = 0.90f), Modifier.weight(1f).fillMaxHeight())
+            VerdictPairCell(threePart.dontTitle, threePart.dontBody, textPalette.secondary, textPalette.muted, Modifier.weight(1f).fillMaxHeight())
         }
     }
 }
 
 @Composable
 private fun VerdictPairCell(title: String, body: String, titleColor: Color, bodyColor: Color, modifier: Modifier = Modifier) {
+    val textPalette = LocalMyMoonTextPalette.current
     Column(
-        modifier = modifier.background(Color(0x45101628), RoundedCornerShape(12.dp))
-            .border(0.7.dp, LunariumColors.Border.copy(alpha = 0.80f), RoundedCornerShape(12.dp))
+        modifier = modifier.background(textPalette.insetSurface, RoundedCornerShape(12.dp))
+            .border(0.7.dp, textPalette.innerBorder, RoundedCornerShape(12.dp))
             .padding(horizontal = 11.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {

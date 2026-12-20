@@ -22,7 +22,7 @@ import app.lunarium.domain.astronomy.ProfileGender
 object MyMoonK10gCopy {
     private fun pick(lang: AppLanguage, ru: String, en: String): String = if (lang == AppLanguage.RU) ru else en
 
-    fun voiceSectionTitle(lang: AppLanguage): String = pick(lang, "Голос подсказок", "Guidance voice")
+    fun voiceSectionTitle(lang: AppLanguage): String = pick(lang, "Интонация советов", "Guidance tone")
 
     fun voiceTitle(voice: GuidanceVoice, lang: AppLanguage): String =
         if (lang == AppLanguage.RU) MyMoonK10gVoiceCopyRu.voiceTitle(voice) else MyMoonK10gVoiceCopyEn.voiceTitle(voice)

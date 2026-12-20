@@ -37,12 +37,13 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private val EngravingBgTop = Color(0xFF070912)
-private val EngravingBgMid = Color(0xFF0E1324)
+private val EngravingBgTop = Color(0xFF21150F)
+private val EngravingBgMid = Color(0xFF3A271C)
+private val BrightTarotGold = Color(0xFFF2D590)
 
 /**
  * Router composable rendering gilded Major Arcana WebP artwork (0..21) with 180° turned rotation,
- * Roman numeral pill, and gold hairline border, falling back to procedural engraving while decoding.
+ * Roman numeral pill, warm espresso-brown harmony glaze, and bright gold hairline border.
  */
 @Composable
 fun LunarTarotArcanaArt(
@@ -50,35 +51,48 @@ fun LunarTarotArcanaArt(
     romanNumeral: String,
     modifier: Modifier = Modifier,
     isTurned: Boolean = false,
-    accentGold: Color = LunariumColors.AccentGold,
+    accentGold: Color = BrightTarotGold,
     compact: Boolean = false,
 ) {
     val idx = arcanaIndex.mod(TarotDeckCatalog.MAJOR_ARCANA_COUNT); val silver = LunariumColors.AccentSilver
     val art = rememberTarotArtwork(LunarTarotArtworkCache.majorAssetPath(idx), if (compact) 220 else 440)
+    val gold = if (accentGold == LunariumColors.AccentGold) BrightTarotGold else accentGold
     Box(modifier = modifier.background(Brush.verticalGradient(listOf(EngravingBgTop, EngravingBgMid, EngravingBgTop)))) {
         if (art != null) {
             Image(
                 bitmap = art, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = if (isTurned) 180f else 0f },
             )
-            if (isTurned) Box(modifier = Modifier.fillMaxSize().background(Color(0x280B1022)))
+            // Warm espresso glaze harmonizing artwork with My Moon leather cards.
+            Box(
+                modifier = Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(listOf(Color(0x284A2D19), Color(0x165C3A20), Color(0x2E362013))),
+                ),
+            )
+            if (isTurned) Box(modifier = Modifier.fillMaxSize().background(Color(0x302A1910)))
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val pad = if (compact) 2.5.dp.toPx() else 4.dp.toPx()
                 val corner = (if (compact) 7f else 12f).dp.toPx()
                 drawRoundRect(
-                    color = accentGold.copy(alpha = 0.54f), topLeft = Offset(pad, pad),
+                    color = gold.copy(alpha = 0.82f), topLeft = Offset(pad, pad),
                     size = Size(size.width - pad * 2f, size.height - pad * 2f), cornerRadius = CornerRadius(corner, corner),
-                    style = Stroke(width = (if (compact) 0.75f else 1.05f).dp.toPx()),
+                    style = Stroke(width = (if (compact) 0.95f else 1.3f).dp.toPx()),
+                )
+                drawTarotCornerTicks(
+                    inset = pad + (if (compact) 2.5f else 4f).dp.toPx(),
+                    tickLen = (if (compact) 6f else 10f).dp.toPx(),
+                    color = Color(0xFFFFEAB0).copy(alpha = 0.88f),
+                    strokeWidth = (if (compact) 0.9f else 1.2f).dp.toPx(),
                 )
             }
             Box(
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else 8.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(Color(0xBA070912))
-                    .border(0.7.dp, accentGold.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                    .clip(RoundedCornerShape(999.dp)).background(Color(0xD424160F))
+                    .border(0.85.dp, gold.copy(alpha = 0.80f), RoundedCornerShape(999.dp))
                     .padding(horizontal = if (compact) 6.dp else 9.dp, vertical = if (compact) 1.5.dp else 2.5.dp),
             ) {
                 Text(
-                    text = romanNumeral, color = accentGold.copy(alpha = 0.94f),
+                    text = romanNumeral, color = Color(0xFFFFEAB0),
                     fontSize = if (compact) 8.5.sp else 10.5.sp, fontWeight = FontWeight.SemiBold,
                     letterSpacing = if (compact) 0.8.sp else 1.4.sp,
                 )
@@ -90,13 +104,19 @@ fun LunarTarotArcanaArt(
                 val outerPad = if (compact) 3.5.dp.toPx() else 6.dp.toPx()
                 val corner = (if (compact) 7f else 13f).dp.toPx()
                 drawRoundRect(
-                    color = accentGold.copy(alpha = 0.56f), topLeft = Offset(outerPad, outerPad),
+                    color = gold.copy(alpha = 0.84f), topLeft = Offset(outerPad, outerPad),
                     size = Size(w - outerPad * 2f, h - outerPad * 2f), cornerRadius = CornerRadius(corner, corner),
-                    style = Stroke(width = (if (compact) 0.75f else 1.0f).dp.toPx()),
+                    style = Stroke(width = (if (compact) 0.95f else 1.25f).dp.toPx()),
+                )
+                drawTarotCornerTicks(
+                    inset = outerPad + (if (compact) 3f else 4.5f).dp.toPx(),
+                    tickLen = (if (compact) 6f else 10f).dp.toPx(),
+                    color = Color(0xFFFFEAB0).copy(alpha = 0.88f),
+                    strokeWidth = (if (compact) 0.9f else 1.2f).dp.toPx(),
                 )
             }
             Text(
-                text = romanNumeral, color = accentGold.copy(alpha = 0.88f),
+                text = romanNumeral, color = Color(0xFFFFEAB0),
                 fontSize = if (compact) 9.sp else 11.5.sp, fontWeight = FontWeight.SemiBold,
                 letterSpacing = if (compact) 1.sp else 1.8.sp,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 6.dp else 11.dp),
@@ -108,17 +128,17 @@ fun LunarTarotArcanaArt(
                 ).graphicsLayer { rotationZ = if (isTurned) 180f else 0f },
             ) {
                 if (size.minDimension <= 4f) return@Canvas
-                if (idx <= 10) drawArcanaEngravingA(idx, accentGold, silver, compact) else drawArcanaEngravingB(idx, accentGold, silver, compact)
+                if (idx <= 10) drawArcanaEngravingA(idx, gold, silver, compact) else drawArcanaEngravingB(idx, gold, silver, compact)
             }
         }
     }
 }
 
 internal fun DrawScope.arcanaStroke(compact: Boolean): Stroke =
-    Stroke(width = (if (compact) 1.05f else 1.45f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    Stroke(width = (if (compact) 1.2f else 1.6f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
 internal fun DrawScope.thinStroke(compact: Boolean): Stroke =
-    Stroke(width = (if (compact) 0.72f else 0.95f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+    Stroke(width = (if (compact) 0.85f else 1.1f).dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
 
 internal fun DrawScope.drawSunRays(center: Offset, r: Float, rayLen: Float, count: Int, color: Color, stroke: Stroke) {
     drawCircle(color, r, center, style = stroke)
@@ -161,7 +181,7 @@ internal fun DrawScope.drawHexagram(center: Offset, r: Float, color: Color, stro
 
 private fun DrawScope.drawArcanaEngravingA(index: Int, gold: Color, silver: Color, compact: Boolean) {
     val cx = size.width * 0.5f; val cy = size.height * 0.5f; val u = min(size.width, size.height) * 0.42f
-    val main = arcanaStroke(compact); val thin = thinStroke(compact); val soft = gold.copy(alpha = 0.62f)
+    val main = arcanaStroke(compact); val thin = thinStroke(compact); val soft = gold.copy(alpha = 0.80f)
     when (index) {
         0 -> { // Fool: cliff edge, rising sun, pilgrim staff & bloom
             drawSunRays(Offset(cx + u * 0.58f, cy - u * 0.58f), u * 0.16f, u * 0.14f, 10, gold, thin)

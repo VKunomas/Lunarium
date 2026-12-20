@@ -18,11 +18,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
 import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.astroCopyFor
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Locale
@@ -42,26 +41,26 @@ fun CityPickerDialog(
         OfflineCityMath.search(cities, query, isRussian = isRu, limit = 60)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
-    ) {
+    LunariumDimmerDialog(onDismiss = onDismiss) { requestDismiss ->
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, LunariumColors.Border),
-            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).systemBarsPadding().imePadding().padding(horizontal = 20.dp).heightIn(max = 520.dp),
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (selectedCityId != null) {
-                            TextButton(onClick = { onSelectCity(null); onDismiss() }) {
-                                Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp)
+                            TextButton(
+                                onClick = { onSelectCity(null); requestDismiss() },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            ) {
+                                Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
-                        LunariumCloseCircleButton(copy.closeLabel, onDismiss)
+                        LunariumModalActionPair(topic = ModalHelpTopic.CITY_PICKER, lang = lang, onClose = requestDismiss)
                     }
                 }
                 OutlinedTextField(
@@ -99,7 +98,7 @@ fun CityPickerDialog(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.14f) else Color(0x08FFFFFF))
                                     .border(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border, RoundedCornerShape(12.dp))
-                                    .clickable { onSelectCity(city); onDismiss() }
+                                    .clickable { onSelectCity(city); requestDismiss() }
                                     .padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,

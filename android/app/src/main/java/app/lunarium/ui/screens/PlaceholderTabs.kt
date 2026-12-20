@@ -26,6 +26,7 @@ import app.lunarium.ui.components.MoonWorldMythCard
 import app.lunarium.ui.components.MoonWorldTelescopeBridgeCard
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MoonFactsRepository
+import app.lunarium.ui.sky.excludeFromSkyTaps
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 
@@ -55,32 +56,41 @@ fun MoonWorldPlaceholderTab(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            MoonWorldFlipCard(
-                strings = strings,
-                facts = facts,
-                reducedMotion = reducedMotion,
-            )
-            MoonWorldMythCard(
-                lang = strings.lang,
-                epochMillis = nowMillis,
-                phaseIndex = phaseIndex,
-            )
-            MoonWorldTelescopeBridgeCard(
-                lang = strings.lang,
-                epochMillis = nowMillis,
-                onOpenTelescopeFeature = onOpenTelescopeFeature,
-            )
-            LunariumSecretsTriggerCard(
-                strings = strings,
-                onOpen = { onSecretsOverlayChange(true) },
-            )
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mw_flip")) {
+                MoonWorldFlipCard(
+                    strings = strings,
+                    facts = facts,
+                    reducedMotion = reducedMotion,
+                )
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mw_myth")) {
+                MoonWorldMythCard(
+                    lang = strings.lang,
+                    epochMillis = nowMillis,
+                    phaseIndex = phaseIndex,
+                )
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mw_tele")) {
+                MoonWorldTelescopeBridgeCard(
+                    lang = strings.lang,
+                    epochMillis = nowMillis,
+                    onOpenTelescopeFeature = onOpenTelescopeFeature,
+                )
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mw_secrets")) {
+                LunariumSecretsTriggerCard(
+                    strings = strings,
+                    onOpen = { onSecretsOverlayChange(true) },
+                )
+            }
         }
     }
 }
 
 @Composable
 internal fun GlassCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
-    val baseMod = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+    val cardId = remember { Any() }
+    val baseMod = Modifier.fillMaxWidth().excludeFromSkyTaps(cardId).clip(RoundedCornerShape(16.dp))
     val mod = if (onClick != null) baseMod.clickable(role = Role.Button, onClick = onClick) else baseMod
     Surface(
         color = LunariumColors.SurfaceGlass,

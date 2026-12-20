@@ -18,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -34,6 +33,7 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.TarotSanctuaryUiCopy
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 
 @Composable
@@ -43,6 +43,7 @@ internal fun LunarTarotDeckTab(
     onOpenArcana: (Int) -> Unit,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     var query by remember { mutableStateOf("") }
     var selectedElement by remember { mutableStateOf<TarotElement?>(null) }
 
@@ -57,21 +58,21 @@ internal fun LunarTarotDeckTab(
     Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(Color(0x3D10162A))
-                .border(0.8.dp, LunariumColors.Border, RoundedCornerShape(12.dp))
+                .background(palette.insetSurface)
+                .border(0.8.dp, palette.innerBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
-                    Text(ui.deckSearchPlaceholder, color = LunariumColors.Muted, fontSize = 13.sp)
+                    Text(ui.deckSearchPlaceholder, color = palette.muted, fontSize = 13.sp)
                 }
                 BasicTextField(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = LunariumColors.Text, fontSize = 13.5.sp),
+                    textStyle = TextStyle(color = palette.primary, fontSize = 13.5.sp),
                     cursorBrush = SolidColor(LunariumColors.AccentGold),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -79,7 +80,7 @@ internal fun LunarTarotDeckTab(
             if (query.isNotEmpty()) {
                 Text(
                     text = "✕",
-                    color = LunariumColors.Muted,
+                    color = palette.muted,
                     fontSize = 13.sp,
                     modifier = Modifier.clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); query = "" }.padding(horizontal = 4.dp),
                 )
@@ -106,13 +107,13 @@ internal fun LunarTarotDeckTab(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${filteredIndices.size} ${ui.deckCardCountSuffix}", color = LunariumColors.Muted, fontSize = 11.5.sp)
-            Text(ui.openInDailyHint, color = LunariumColors.AccentSilver.copy(alpha = 0.78f), fontSize = 11.sp)
+            Text("${filteredIndices.size} ${ui.deckCardCountSuffix}", color = palette.muted, fontSize = 11.5.sp)
+            Text(ui.openInDailyHint, color = palette.secondary.copy(alpha = 0.80f), fontSize = 11.sp)
         }
 
         if (filteredIndices.isEmpty()) {
             TarotMatteCard {
-                Text(ui.deckEmptySearch, color = LunariumColors.Muted, fontSize = 13.5.sp)
+                Text(ui.deckEmptySearch, color = palette.muted, fontSize = 13.5.sp)
             }
         } else {
             LazyVerticalGrid(
@@ -139,14 +140,15 @@ private fun DeckGalleryCard(
     lang: AppLanguage,
     onClick: () -> Unit,
 ) {
+    val palette = LocalMyMoonTextPalette.current
     val meta = TarotDeckCatalog.metaFor(arcanaIndex)
     val copy = remember(arcanaIndex, lang) { LunarTarotCopy.arcana(arcanaIndex, lang) }
     val elementLabel = remember(meta.element, lang) { LunarTarotCopy.elementLabel(meta.element, lang) }
 
     Surface(
-        color = Color(0x4D10162A),
+        color = palette.cardSurface,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(0.8.dp, LunariumColors.Border),
+        border = BorderStroke(0.8.dp, palette.outerCardBorder),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick),
     ) {
         Column(
@@ -155,7 +157,7 @@ private fun DeckGalleryCard(
             verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Surface(
-                color = Color(0xFF080B16),
+                color = palette.elevatedCardSurface,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.42f)),
                 modifier = Modifier.fillMaxWidth().height(128.dp),
@@ -169,7 +171,7 @@ private fun DeckGalleryCard(
             }
             Text(
                 text = copy.title,
-                color = LunariumColors.Text,
+                color = palette.primary,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -177,7 +179,7 @@ private fun DeckGalleryCard(
             )
             Text(
                 text = "$elementLabel · ${copy.planetaryLabel}",
-                color = LunariumColors.Muted,
+                color = palette.muted,
                 fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

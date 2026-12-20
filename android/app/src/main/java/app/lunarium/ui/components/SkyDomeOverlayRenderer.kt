@@ -34,8 +34,17 @@ internal fun skyOverlayHash01(seed: Int): Float {
     return ((x ushr 8) and 0xFFFFFF) / 16777216f
 }
 
+internal const val ATLAS_MOON_REF_FOV_DEG = 78.0
+internal const val ATLAS_MOON_BASE_RADIUS_DP = 15.5f
+
+internal fun atlasMoonZoomScale(fovDeg: Double): Float {
+    if (!fovDeg.isFinite()) return 1f
+    val safeFov = fovDeg.coerceIn(SkyDomeMath.COMPASS_MIN_FOV_DEG, SkyDomeMath.MAX_ATLAS_FOV_DEG)
+    return (ATLAS_MOON_REF_FOV_DEG / safeFov).toFloat()
+}
+
 internal fun DrawScope.atlasMoonRadiusPx(fovDeg: Double): Float =
-    15.5.dp.toPx() * (78.0 / fovDeg).toFloat().coerceIn(0.88f, 1.32f)
+    ATLAS_MOON_BASE_RADIUS_DP.dp.toPx() * atlasMoonZoomScale(fovDeg)
 
 internal fun DrawScope.atlasPlanetClearancePx(planet: SkyPlanet, density: Float): Float {
     val vis = visualForPlanet(planet)

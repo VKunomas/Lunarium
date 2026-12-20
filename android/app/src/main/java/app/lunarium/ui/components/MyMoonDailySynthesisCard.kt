@@ -3,6 +3,7 @@ package app.lunarium.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,8 +28,10 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10bCopy
 import app.lunarium.ui.i18n.MyMoonK10gCopy
-import app.lunarium.ui.screens.GlassCard
+import app.lunarium.ui.theme.DarkLeatherTextPalette
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonLeatherCard
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -44,19 +48,21 @@ fun MyMoonBiorhythmsSectionCard(
     k10bCopy: MyMoonK10bCopy,
     modifier: Modifier = Modifier,
     lang: AppLanguage = AppLanguage.RU,
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
     onOpenDetail: () -> Unit = {},
 ) {
     val bio = synthesis.biorhythm
     val classic = remember(bio) { BiorhythmClassicAnalyzer.analyze(bio) }
     val isRu = lang == AppLanguage.RU
-    val cyclesLabel = if (isRu) "Циклы: 23 / 28 / 33 дня" else "Cycles: 23 / 28 / 33 days"
+    val cyclesLabel = if (isRu) "23 · 28 · 33 дня" else "23 · 28 · 33 days"
     val detailsCd = if (isRu) "Подробнее о биоритмах" else "Biorhythm details"
     val peakLead = k10bCopy.bioPeakLead[synthesis.dominantBioChannel.name].orEmpty()
     val restHint = k10bCopy.bioRestHint[synthesis.lowBioChannel.name].orEmpty()
+    val hasCritical = classic.todayCriticalChannels.isNotEmpty()
     val insightLine = when {
-        classic.todayCriticalChannels.isNotEmpty() -> {
+        hasCritical -> {
             val names = classic.todayCriticalChannels.map { channelShortName(it, copy) }
-            "${MyMoonK10gCopy.criticalDayBadge(lang)} · ${MyMoonK10gCopy.criticalDayDetail(names, lang)}"
+            MyMoonK10gCopy.criticalDayDetail(names, lang)
         }
         peakLead.isNotBlank() && restHint.isNotBlank() -> "$peakLead · $restHint"
         peakLead.isNotBlank() -> peakLead
@@ -68,8 +74,12 @@ fun MyMoonBiorhythmsSectionCard(
     val iSigned = (bio.intellectual * 100f).roundToInt().coerceIn(-100, 100)
     val avgSigned = ((pSigned + eSigned + iSigned) / 3f).roundToInt().coerceIn(-100, 100)
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        GlassCard(onClick = onOpenDetail) {
+    val textPalette = DarkLeatherTextPalette
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onOpenDetail),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -78,7 +88,7 @@ fun MyMoonBiorhythmsSectionCard(
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = k10bCopy.biorhythmSectionTitle,
-                        color = LunariumColors.Text,
+                        color = textPalette.sectionHeaderGold,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -86,28 +96,32 @@ fun MyMoonBiorhythmsSectionCard(
                     )
                     Text(
                         text = cyclesLabel,
-                        color = LunariumColors.Muted,
+                        color = textPalette.muted,
                         fontSize = 11.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val hasCrit = classic.todayCriticalChannels.isNotEmpty()
-                    val badgeText = if (hasCrit) MyMoonK10gCopy.criticalDayBadge(lang) else MyMoonK10gCopy.formatSignedPercent(avgSigned)
+                    val badgeText = if (hasCritical) MyMoonK10gCopy.criticalDayBadge(lang) else MyMoonK10gCopy.formatSignedPercent(avgSigned)
                     Surface(
-                        color = if (hasCrit) LunariumColors.AccentGold.copy(alpha = 0.12f) else Color(0x48121728),
+                        color = textPalette.badgeBg,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(0.65.dp, if (hasCrit) LunariumColors.AccentGold.copy(alpha = 0.55f) else LunariumColors.Border),
+                        border = BorderStroke(0.65.dp, if (hasCritical) textPalette.sectionHeaderGold.copy(alpha = 0.44f) else textPalette.sectionHeaderGold.copy(alpha = 0.34f)),
+                        modifier = Modifier.height(LUNARIUM_BADGE_HEIGHT),
                     ) {
-                        Text(
-                            text = badgeText,
-                            color = if (hasCrit) LunariumColors.AccentGold else LunariumColors.AccentSilver,
-                            style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 10.dp),
+                        ) {
+                            Text(
+                                text = badgeText,
+                                color = textPalette.badgeText,
+                                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                     LunariumExpandCircleButton(contentDescription = detailsCd, onClick = onOpenDetail)
                 }
@@ -126,8 +140,9 @@ fun MyMoonBiorhythmsSectionCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = insightLine,
-                    color = if (classic.todayCriticalChannels.isNotEmpty()) LunariumColors.AccentGold else LunariumColors.AccentSilver.copy(alpha = 0.88f),
+                    color = if (hasCritical) textPalette.badgeText.copy(alpha = 0.94f) else textPalette.secondary,
                     fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -153,11 +168,12 @@ private fun CompactBiorhythmPill(
 ) {
     val arrow = if (rising) "↗" else "↘"
     val fillFrac = (abs(signedPercent).coerceIn(0, 100) / 100f).coerceAtLeast(0.06f)
+    val textPalette = LocalMyMoonTextPalette.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0x3D0B1020))
-            .border(0.65.dp, if (isCritical) LunariumColors.AccentGold.copy(alpha = 0.62f) else LunariumColors.Border.copy(alpha = 0.72f), RoundedCornerShape(10.dp))
+            .background(textPalette.insetSurface)
+            .border(0.65.dp, if (isCritical) textPalette.sectionHeaderGold.copy(alpha = 0.42f) else textPalette.innerBorder, RoundedCornerShape(10.dp))
             .padding(horizontal = 6.dp, vertical = 7.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
@@ -171,13 +187,20 @@ private fun CompactBiorhythmPill(
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 modifier = Modifier.weight(1f).padding(end = 2.dp),
             ) {
-                Box(Modifier.size(5.5.dp).clip(CircleShape).background(accentColor))
-                Text(label, color = LunariumColors.Muted, fontSize = 10.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.size(5.dp).clip(CircleShape).background(if (isCritical) textPalette.sectionHeaderGold else accentColor))
+                Text(
+                    text = label,
+                    color = if (isCritical) textPalette.primary.copy(alpha = 0.90f) else textPalette.muted,
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             Text(
                 text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
-                color = if (isCritical) LunariumColors.AccentGold else LunariumColors.Text,
-                style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                color = if (isCritical) textPalette.badgeText else textPalette.primary,
+                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -187,14 +210,14 @@ private fun CompactBiorhythmPill(
                 .fillMaxWidth()
                 .height(3.dp)
                 .clip(RoundedCornerShape(999.dp))
-                .background(LunariumColors.Border.copy(alpha = 0.45f)),
+                .background(textPalette.divider),
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fillFrac)
                     .height(3.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background((if (signedPercent >= 0) accentColor else LunariumColors.Muted).copy(alpha = 0.85f)),
+                    .background((if (signedPercent >= 0) accentColor else textPalette.muted).copy(alpha = 0.85f)),
             )
         }
     }
@@ -209,6 +232,7 @@ fun MyMoonLunarAspectCard(
     copy: MyMoonK10Copy,
     k10bCopy: MyMoonK10bCopy,
     modifier: Modifier = Modifier,
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
     val lunarDayBadge = remember(copy.passportLunarDayTemplate, synthesis.lunarDay) {
         String.format(Locale.US, copy.passportLunarDayTemplate, synthesis.lunarDay)
@@ -216,15 +240,19 @@ fun MyMoonLunarAspectCard(
     val horoscopeTheme = remember(copy.horoscopeThemes, synthesis.horoscopeIndex) {
         if (copy.horoscopeThemes.isEmpty()) "" else copy.horoscopeThemes[synthesis.horoscopeIndex % copy.horoscopeThemes.size]
     }
-    Box(modifier = modifier.fillMaxWidth()) {
-        GlassCard {
+    val textPalette = DarkLeatherTextPalette
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(k10bCopy.horoscopeSectionTitle, color = LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                Text(lunarDayBadge, color = LunariumColors.Muted, fontSize = 11.sp, maxLines = 1)
+                Text(k10bCopy.horoscopeSectionTitle, color = textPalette.sectionHeaderGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(lunarDayBadge, color = textPalette.muted, fontSize = 11.sp, maxLines = 1)
             }
             if (horoscopeTheme.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Text(horoscopeTheme, color = LunariumColors.Text.copy(alpha = 0.90f), fontSize = 13.5.sp, lineHeight = 19.sp)
+                Text(horoscopeTheme, color = textPalette.primary, fontSize = 13.5.sp, lineHeight = 19.sp)
             }
         }
     }

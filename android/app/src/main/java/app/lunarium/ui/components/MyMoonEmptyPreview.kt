@@ -29,8 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.i18n.MyMoonK10Copy
-import app.lunarium.ui.screens.GlassCard
-import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.DarkLeatherTextPalette
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
+import app.lunarium.ui.theme.MyMoonLeatherCard
 
 /**
  * Muted locked preview badges shown in My Moon before a birth date is entered.
@@ -47,8 +48,12 @@ fun MyMoonEmptyPreview(
         listOf(copy.horoscopeBadge, copy.tarotBadge, copy.biorhythmBadge, copy.passportBadge)
     }
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        GlassCard {
+    val textPalette = DarkLeatherTextPalette
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 badges.chunked(2).forEach { pair ->
                     Row(
@@ -70,7 +75,7 @@ fun MyMoonEmptyPreview(
             Spacer(Modifier.height(10.dp))
             Text(
                 text = copy.emptyUnlockHint,
-                color = LunariumColors.Muted,
+                color = textPalette.muted,
                 fontSize = 12.sp,
                 lineHeight = 17.sp,
             )
@@ -83,10 +88,11 @@ private fun LockedPreviewBadge(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val textPalette = LocalMyMoonTextPalette.current
     Surface(
-        color = Color(0x3D121728),
+        color = textPalette.insetSurface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, LunariumColors.Border.copy(alpha = 0.70f)),
+        border = BorderStroke(0.85.dp, textPalette.innerBorder),
         modifier = modifier,
     ) {
         Row(
@@ -106,7 +112,7 @@ private fun LockedPreviewBadge(
                     )
                     lineTo(size.width * 0.70f, size.height * 0.46f)
                 }
-                val tint = LunariumColors.Muted.copy(alpha = 0.72f)
+                val tint = textPalette.muted.copy(alpha = 0.72f)
                 drawPath(shackle, tint, style = Stroke(width = stroke, cap = StrokeCap.Round))
                 drawRoundRect(
                     color = tint,
@@ -118,7 +124,7 @@ private fun LockedPreviewBadge(
             }
             Text(
                 text = label,
-                color = LunariumColors.Muted.copy(alpha = 0.88f),
+                color = textPalette.muted.copy(alpha = 0.88f),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,

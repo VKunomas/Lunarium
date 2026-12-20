@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -31,10 +32,12 @@ import app.lunarium.domain.astronomy.VerdictFocusLens
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.moon.MiniMoonCanvas
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -101,7 +104,17 @@ fun LunarJournalSheet(
     }
 
     BackHandler { if (isEditorOpen) closeEditor() else onDismiss() }
-    val backdrop = remember { Brush.verticalGradient(listOf(Color(0xF5060913), Color(0xF8090E1C), Color(0xF505070E))) }
+    val palette = LocalMyMoonTextPalette.current
+    val backdrop = remember(palette) {
+        val base = palette.elevatedCardSurface.copy(alpha = 1f)
+        Brush.verticalGradient(
+            listOf(
+                lerp(Color(0xFF050608), base, 0.45f).copy(alpha = 0.96f),
+                lerp(Color(0xFF050608), base, 0.68f).copy(alpha = 0.97f),
+                lerp(Color(0xFF050608), base, 0.35f).copy(alpha = 0.96f),
+            ),
+        )
+    }
 
     Box(modifier = Modifier.fillMaxSize().background(backdrop)) {
         Column(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -113,7 +126,7 @@ fun LunarJournalSheet(
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
@@ -126,7 +139,7 @@ fun LunarJournalSheet(
                     ) {
                         Text("+ ${copy.journalAddButton}", color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                     }
-                    LunariumGoldCloseButton(onClick = onDismiss, contentDescription = strings.close)
+                    LunariumModalActionPair(topic = ModalHelpTopic.JOURNAL, lang = lang, onClose = onDismiss)
                 }
             }
 
@@ -155,8 +168,8 @@ fun LunarJournalSheet(
             }
 
             if (entries.isEmpty() && !isEditorOpen) {
-                Surface(color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth()) {
-                    Text(copy.journalEmptyHint, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(16.dp))
+                Surface(color = palette.cardSurface, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxWidth()) {
+                    Text(copy.journalEmptyHint, color = palette.muted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(16.dp))
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 18.dp)) {
@@ -173,27 +186,28 @@ fun LunarJournalSheet(
 
 @Composable
 private fun JournalEntryRow(entry: LunarJournalEntry, strings: LunariumStrings, copy: MyMoonK10Copy, locale: Locale, onClick: () -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     val moonInfo = remember(entry.epochMillis) { MoonCalculator.info(entry.epochMillis) }
     val dateText = remember(entry.epochMillis, strings.lang) { formatShortDate(entry.epochMillis, strings.lang) }
     val dayText = remember(copy.passportLunarDayTemplate, entry.lunarDay, locale) { String.format(locale, copy.passportLunarDayTemplate, entry.lunarDay) }
     val moodText = copy.moodLabels[entry.mood.name] ?: entry.mood.name
 
     Surface(
-        color = LunariumColors.SurfaceGlass,
+        color = palette.cardSurface,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, LunariumColors.Border),
+        border = BorderStroke(1.dp, palette.outerCardBorder),
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick),
     ) {
         Row(modifier = Modifier.padding(13.dp), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             MiniMoonCanvas(phase = moonInfo.phase, illum = entry.illumPercent / 100.0, size = 34.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("$dateText · $dayText", color = LunariumColors.AccentSilver, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
-                    Surface(color = Color(0x45121728), shape = RoundedCornerShape(999.dp), border = BorderStroke(0.5.dp, LunariumColors.AccentGold.copy(alpha = 0.35f))) {
+                    Text("$dateText · $dayText", color = palette.secondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
+                    Surface(color = palette.badgeBg, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.5.dp, LunariumColors.AccentGold.copy(alpha = 0.35f))) {
                         Text(moodText, color = LunariumColors.AccentGold, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }
                 }
-                if (entry.note.isNotBlank()) Text(entry.note, color = LunariumColors.Text, fontSize = 13.sp, lineHeight = 18.sp)
+                if (entry.note.isNotBlank()) Text(entry.note, color = palette.primary, fontSize = 13.sp, lineHeight = 18.sp)
             }
         }
     }

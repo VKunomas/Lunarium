@@ -4,7 +4,7 @@
 - **Status:** `▷` **Release `1.0.7` (`versionCode 8`) verified locally — awaiting owner `! коммит` & `! пуш` for GitHub tag `v1.0.7` (item 5 still queued for design gate in fresh chat)**
   - `✓` **Release `1.0.7` (`versionCode 8`) local dry-run:** `K03_STATIC_OK` (213 files / 0 red / max 385L), `verify_apk.py --self-test` PASS, `193/193` JVM tests across 35 suites PASS, `:app:assembleRelease` (`Lunarium.apk`) = `7.40 MiB` <= `8.0 MiB` cap with `REQUEST_INSTALL_PACKAGES` intact (`localTest` stays stripped).
   - `✓` **Items 1–4 + App relaunch flash fix + `localTest` self-update strip + Polish wave:** all landed & verified.
-  - `■` **Item 5 («Моя Луна» 3-Second Personal Hook & 2-Tier Architecture):** queued behind design gate for next fresh chat.
+  - `■` **Item 5 («Моя Луна» 3-Second Personal Hook & 2-Tier Architecture):** queued behind design gate for next fresh chat (runs right after pre-requisite `K-10h.1` — [Tab Harmony, Personal Wow-Conversion, Unified Modals & Welcome Flow](K-10h1-tab-harmony-unified-modals-and-welcome.md)).
 - **Owner Direction Locked (2026-12-17):**
   - App has **two strong halves united by one cohesive spine**: (1) awe-inspiring astronomical observatory (Moon, Cosmos, Sky, Telescope, Moon Dance) and (2) intimate personal sanctuary with companion/Tamagotchi elements («Моя Луна» + upcoming Moon Flower Confidant in `K-08a`).
   - **CRITICAL DESIGN GATE (Next Step for Item 5):** Before coding the «Моя Луна» Hero redesign, review best-in-class personal apps (Oura, WHOOP, The Pattern, How We Feel, Gentler Streak, Endel, Finch, classic astronomical horologium/astrolabe instruments) and align with the owner on a dignified, high-craft **3-second personal hook** (NOT simplistic/kitschy) + cohesive **2-tier aesthetic architecture**.

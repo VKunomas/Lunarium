@@ -24,12 +24,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.*
 
+const val COMPASS_PAN_DISENGAGE_DP = 34f
+const val COMPASS_PINCH_GRACE_MS = 80L
+
+internal fun shouldDisengageCompassOnPan(
+    compassActive: Boolean,
+    pressedCount: Int,
+    hadMultiTouch: Boolean,
+    accumPanPx: Float,
+    density: Float,
+    elapsedSinceDownMs: Long,
+    panDeltaX: Float,
+): Boolean {
+    if (pressedCount != 1 || hadMultiTouch || abs(panDeltaX) <= 0.05f) return false
+    if (!compassActive) return accumPanPx > 0.2f
+    return elapsedSinceDownMs >= COMPASS_PINCH_GRACE_MS &&
+        accumPanPx >= COMPASS_PAN_DISENGAGE_DP * density
+}
+
 @Composable
 fun SkyAtlasFullScreenCanvas(
     frame: SkyAtlasFrame,
     lang: AppLanguage,
     showConstellationLines: Boolean,
     blueSpaceBackdrop: Boolean = false,
+    compassActive: Boolean = false,
     onPanZoom: (dAzDeg: Double, dAltDeg: Double, zoomFactor: Float) -> Unit,
     onDoubleTapReset: () -> Unit,
     modifier: Modifier = Modifier,
@@ -92,7 +111,7 @@ fun SkyAtlasFullScreenCanvas(
         key2 = (subsolarLatDeg * 10.0).roundToInt(),
     ) {
         value = withContext(Dispatchers.Default) {
-            MoonTextureCache.renderMoonImageBitmap(context, 160, frame.moon.phase, frame.moon.illum, subsolarLatDeg)
+            MoonTextureCache.renderMoonImageBitmap(context, 384, frame.moon.phase, frame.moon.illum, subsolarLatDeg)
         }
     }
     val milkyWayTexture by produceState<MilkyWayTexture?>(
@@ -153,24 +172,37 @@ fun SkyAtlasFullScreenCanvas(
     val currentFov by rememberUpdatedState(frame.fovDeg)
     val currentAlt by rememberUpdatedState(frame.viewAltDeg)
     val currentReset by rememberUpdatedState(onDoubleTapReset)
+    val currentCompassActive by rememberUpdatedState(compassActive)
 
     Canvas(
         modifier = modifier.fillMaxSize()
             .pointerInput(Unit) { detectTapGestures(onDoubleTap = { currentReset() }) }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val firstDown = awaitFirstDown(requireUnconsumed = false)
+                    val firstDownUptime = firstDown.uptimeMillis
+                    var hadMultiTouch = false
+                    var accumPanPx = 0f
                     do {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.count { it.pressed }
-                        if (pressed >= 1) {
+                        if (pressed >= 2) {
+                            hadMultiTouch = true; accumPanPx = 0f
+                            val zoom = event.calculateZoom()
+                            if (abs(zoom - 1f) > 0.002f) {
+                                currentPanZoom(0.0, 0.0, zoom)
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } else if (pressed == 1 && !hadMultiTouch) {
                             val pan = event.calculatePan()
-                            val zoom = if (pressed >= 2) event.calculateZoom() else 1f
-                            val scaleDim = max(1f, min(size.width, size.height) * 0.5f)
-                            val degPerPx = (currentFov * 0.54) / scaleDim
-                            val cosAlt = cos(Math.toRadians(currentAlt)).coerceAtLeast(0.28)
-                            if (abs(pan.x) > 0.2f || abs(zoom - 1f) > 0.002f) {
-                                currentPanZoom(-(pan.x * degPerPx) / cosAlt, 0.0, zoom)
+                            accumPanPx += abs(pan.x)
+                            val nowUptime = event.changes.firstOrNull { it.pressed }?.uptimeMillis ?: firstDownUptime
+                            val elapsedMs = (nowUptime - firstDownUptime).coerceAtLeast(0L)
+                            if (shouldDisengageCompassOnPan(currentCompassActive, pressed, hadMultiTouch, accumPanPx, density, elapsedMs, pan.x)) {
+                                val scaleDim = max(1f, min(size.width, size.height) * 0.5f)
+                                val degPerPx = (currentFov * 0.54) / scaleDim
+                                val cosAlt = cos(Math.toRadians(currentAlt)).coerceAtLeast(0.28)
+                                currentPanZoom(-(pan.x * degPerPx) / cosAlt, 0.0, 1f)
                                 event.changes.forEach { if (it.positionChanged()) it.consume() }
                             }
                         }

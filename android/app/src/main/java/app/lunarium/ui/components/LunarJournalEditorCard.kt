@@ -28,6 +28,7 @@ import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10cVerdictCopy
 import app.lunarium.ui.i18n.myMoonK10cCopyFor
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Locale
 import kotlin.math.floor
@@ -67,9 +68,10 @@ fun JournalEditorCard(
         MyMoonK10cVerdictCopy.journalReflectionPrompt(lang, gender, liveMoon.nameIndex, activeLens)
     }
     val trimmedQuote = remember(verdictQuote) { verdictQuote?.trim().orEmpty() }
+    val palette = LocalMyMoonTextPalette.current
 
     Surface(
-        color = LunariumColors.SurfaceGlass,
+        color = palette.cardSurface,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.38f)),
         modifier = Modifier.fillMaxWidth(),
@@ -96,7 +98,7 @@ fun JournalEditorCard(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = liveDayLabel,
-                            color = LunariumColors.AccentSilver,
+                            color = palette.secondary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
@@ -126,14 +128,14 @@ fun JournalEditorCard(
                 JournalMood.entries.forEach { mood ->
                     val selected = mood == selectedMood
                     Surface(
-                        color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.20f) else Color(0x42101524),
+                        color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.20f) else palette.insetSurface,
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border),
+                        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold else palette.innerBorder),
                         modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onMoodChange(mood) },
                     ) {
                         Text(
                             text = copy.moodLabels[mood.name] ?: mood.name,
-                            color = if (selected) LunariumColors.AccentGold else LunariumColors.AccentSilver,
+                            color = if (selected) LunariumColors.AccentGold else palette.secondary,
                             fontSize = 11.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -142,9 +144,9 @@ fun JournalEditorCard(
                 }
             }
             Surface(
-                color = Color(0x36121728),
+                color = palette.insetSurface,
                 shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.25f)),
+                border = BorderStroke(0.75.dp, palette.innerBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -157,7 +159,7 @@ fun JournalEditorCard(
                     )
                     Text(
                         text = reflectionPrompt,
-                        color = LunariumColors.AccentSilver,
+                        color = palette.secondary,
                         fontSize = 12.5.sp,
                         lineHeight = 17.sp,
                     )
@@ -192,14 +194,14 @@ fun JournalEditorCard(
             OutlinedTextField(
                 value = note,
                 onValueChange = onNoteChange,
-                placeholder = { Text(copy.journalNotePlaceholder, color = LunariumColors.Muted, fontSize = 13.sp) },
+                placeholder = { Text(copy.journalNotePlaceholder, color = palette.muted, fontSize = 13.sp) },
                 minLines = 3,
                 maxLines = 5,
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = LunariumColors.AccentGold,
-                    unfocusedBorderColor = LunariumColors.Border,
-                    focusedTextColor = LunariumColors.Text,
-                    unfocusedTextColor = LunariumColors.Text,
+                    unfocusedBorderColor = palette.innerBorder,
+                    focusedTextColor = palette.primary,
+                    unfocusedTextColor = palette.primary,
                     cursorColor = LunariumColors.AccentGold,
                 ),
                 modifier = Modifier.fillMaxWidth(),
@@ -207,7 +209,7 @@ fun JournalEditorCard(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (isEditingExisting) TextButton(onClick = onDelete) { Text(copy.journalDeleteButton, color = Color(0xFFE58D8D), fontSize = 12.5.sp) } else Spacer(Modifier.width(1.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = onCancel) { Text(copy.journalCancelButton, color = LunariumColors.Muted, fontSize = 12.5.sp) }
+                    TextButton(onClick = onCancel) { Text(copy.journalCancelButton, color = palette.muted, fontSize = 12.5.sp) }
                     OutlinedButton(
                         onClick = onSave,
                         border = BorderStroke(1.dp, LunariumColors.AccentGold),

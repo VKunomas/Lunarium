@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.*
@@ -42,9 +43,9 @@ private data class TelescopeStar(
 
 private const val MOON_DIAMETER_KM = 3474f
 private val SCALE_CANDIDATES_KM = intArrayOf(1000, 500, 250, 200, 100, 50)
-private val LUNAR_WHITE = Color(0xFFF3F4F6)
-private val LUNAR_SILVER = Color(0xFFE2E6EE)
-private val LUNAR_GOLD_TEXT = Color(0xFFFFF4D6)
+private val LUNAR_WHITE = Color(0xD0CCD4E2)
+private val LUNAR_SILVER = Color(0xCCB8C4D8)
+private val LUNAR_GOLD_TEXT = Color(0xFFEEDEB6)
 private val TELESCOPE_STAR_TINTS = arrayOf(Color(0xFFFFFFFF), Color(0xFFD2E1FF), Color(0xFFC6D8FA), Color(0xFFFFEED2))
 
 private val TELESCOPE_STARS: List<TelescopeStar> = Random(4409).let { rng ->
@@ -100,6 +101,8 @@ fun MoonMapViewport(
     onScaleChange: (scaleKm: Int, barDp: Float) -> Unit = { _, _ -> },
     onPanChange: (Offset) -> Unit = {},
     onDismissSelection: () -> Unit = {},
+    liveAtmosphereEnabled: Boolean = true,
+    atmosphereTimeProvider: () -> Float = { 0f },
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -215,57 +218,104 @@ fun MoonMapViewport(
     ) {
         val preview = previewBitmap
         val hiRes = hiResBitmap
-        Canvas(Modifier.fillMaxSize()) {
+        val shaderHandle = rememberTelescopeShaderHandle()
+        val useFallbackSway = shaderHandle == null
+        Canvas(
+            Modifier.fillMaxSize().graphicsLayer {
+                renderEffect = buildTelescopeRefractionEffect(
+                    shaderHandle = shaderHandle,
+                    timeSec = if (liveAtmosphereEnabled && !reducedMotion) atmosphereTimeProvider() else 0f,
+                    zoom = zoomAnim.value,
+                    widthPx = size.width,
+                    heightPx = size.height,
+                    density = density,
+                    liveAtmosphereEnabled = liveAtmosphereEnabled,
+                    reducedMotion = reducedMotion,
+                )
+            },
+        ) {
             if (sidePx <= 0f) return@Canvas
             val z = zoomAnim.value; val p = panAnim.value
+            val timeSec = if (liveAtmosphereEnabled && !reducedMotion) atmosphereTimeProvider() else 0f
+            val seeing = if (useFallbackSway) {
+                computeTelescopeSeeing(timeSec, z, liveAtmosphereEnabled, reducedMotion)
+            } else TelescopeSeeingSample.NEUTRAL
             val diskHalf = sidePx * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
             val center = Offset(size.width * 0.5f + p.x, size.height * 0.5f + p.y)
             val diskSide = (sidePx * z).roundToInt().coerceAtLeast(1)
-            drawCircle(
-                Brush.radialGradient(
-                    listOf(LunariumColors.AccentSilver.copy(alpha = 0.10f), Color.Transparent),
-                    center, diskSide * 0.68f,
-                ),
-                diskSide * 0.68f, center,
-            )
             val dstOffset = IntOffset((center.x - diskSide * 0.5f).roundToInt(), (center.y - diskSide * 0.5f).roundToInt())
             val dstSize = IntSize(diskSide, diskSide)
-            if (preview != null && previewAlpha > 0.005f && hiResAlpha < 0.995f) {
-                drawImage(preview, dstOffset = dstOffset, dstSize = dstSize, alpha = previewAlpha, filterQuality = FilterQuality.High)
+            withTransform({
+                if (seeing.dxDp != 0f || seeing.dyDp != 0f) translate(seeing.dxDp * density, seeing.dyDp * density)
+                if (seeing.scaleFactor != 1f) scale(seeing.scaleFactor, seeing.scaleFactor, pivot = center)
+            }) {
+                drawCircle(
+                    Brush.radialGradient(listOf(LunariumColors.AccentSilver.copy(alpha = 0.10f), Color.Transparent), center, diskSide * 0.68f),
+                    diskSide * 0.68f, center,
+                )
+                if (preview != null && previewAlpha > 0.005f && hiResAlpha < 0.995f) {
+                    drawImage(preview, dstOffset = dstOffset, dstSize = dstSize, alpha = previewAlpha, filterQuality = FilterQuality.High)
+                }
+                if (hiRes != null && hiResAlpha > 0.005f) {
+                    drawImage(hiRes, dstOffset = dstOffset, dstSize = dstSize, alpha = hiResAlpha, filterQuality = FilterQuality.High)
+                }
+                if (seeing.shimmerAlpha > 0.001f) {
+                    drawMoonAtmosphericShimmer(center, diskHalf * z, timeSec, seeing.shimmerAlpha)
+                }
             }
-            if (hiRes != null && hiResAlpha > 0.005f) {
-                drawImage(hiRes, dstOffset = dstOffset, dstSize = dstSize, alpha = hiResAlpha, filterQuality = FilterQuality.High)
-            }
-            if (z >= 1.30f || selectedFeatureId != null) {
-                val occupied = ArrayList<Rect>()
-                for (m in orderedMarkers) {
-                    val isSelected = m.feature.id == selectedFeatureId
-                    if (!shouldShowMarkerAtZoom(m, z, isSelected)) continue
-                    val pos = center + Offset((m.nx * diskHalf * z).toFloat(), (m.ny * diskHalf * z).toFloat())
-                    val margin = if (m.feature.kind == LunarFeatureKind.MARE) 96f * density else 24f * density
-                    if (pos.x < -margin || pos.x > size.width + margin || pos.y < -margin || pos.y > size.height + margin) continue
-                    if (m.feature.kind == LunarFeatureKind.MARE) {
-                        drawMareLabel(textMeasurer, m.label, pos, density, isSelected, occupied)
-                    } else {
-                        drawCraterCallout(textMeasurer, m, pos, density, isSelected, occupied)
-                    }
+        }
+        Canvas(Modifier.fillMaxSize()) {
+            if (sidePx <= 0f) return@Canvas
+            val z = zoomAnim.value; val p = panAnim.value
+            if (z < 1.30f && selectedFeatureId == null) return@Canvas
+            val diskHalf = sidePx * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat()
+            val center = Offset(size.width * 0.5f + p.x, size.height * 0.5f + p.y)
+            val occupied = ArrayList<Rect>()
+            for (m in orderedMarkers) {
+                val isSelected = m.feature.id == selectedFeatureId
+                if (!shouldShowMarkerAtZoom(m, z, isSelected)) continue
+                val pos = center + Offset((m.nx * diskHalf * z).toFloat(), (m.ny * diskHalf * z).toFloat())
+                val margin = if (m.feature.kind == LunarFeatureKind.MARE) 96f * density else 24f * density
+                if (pos.x < -margin || pos.x > size.width + margin || pos.y < -margin || pos.y > size.height + margin) continue
+                if (m.feature.kind == LunarFeatureKind.MARE) {
+                    drawMareLabel(textMeasurer, m.label, pos, density, isSelected, occupied)
+                } else {
+                    drawCraterCallout(textMeasurer, m, pos, density, isSelected, occupied)
                 }
             }
         }
     }
 }
 
-internal fun DrawScope.drawTelescopeStarfield(pan: Offset, density: Float, timeSec: Float, reducedMotion: Boolean) {
+internal fun DrawScope.drawTelescopeStarfield(
+    pan: Offset, density: Float, timeSec: Float, reducedMotion: Boolean,
+    liveAtmosphereEnabled: Boolean = true, zoom: Float = 1f,
+) {
     drawRect(Color(0xFF03050C))
     val shiftX = pan.x * 0.05f; val shiftY = pan.y * 0.05f
-    for (s in TELESCOPE_STARS) {
-        val x = ((s.nx * size.width + shiftX) % size.width + size.width) % size.width
-        val y = ((s.ny * size.height + shiftY) % size.height + size.height) % size.height
-        val wave = if (reducedMotion) 1f else 0.74f + 0.26f * sin(timeSec * s.speed + s.phase)
-        val a = (s.alpha * wave).coerceIn(0.08f, 0.92f)
+    TELESCOPE_STARS.forEachIndexed { idx, s ->
+        val isBright = s.rDp >= STAR_BRIGHT_RADIUS_THRESHOLD_DP
+        val sc = computeStarScintillation(timeSec, s.phase, idx, zoom, liveAtmosphereEnabled, reducedMotion, isBright, s.nx, s.ny)
+        val x = ((s.nx * size.width + shiftX) % size.width + size.width) % size.width + sc.dxDp * density
+        val y = ((s.ny * size.height + shiftY) % size.height + size.height) % size.height + sc.dyDp * density
+        val a = (s.alpha * sc.alphaFactor).coerceIn(0.06f, 0.98f)
         val r = s.rDp * density
-        if (s.rDp >= 0.95f) drawCircle(s.color.copy(alpha = a * 0.22f), r * 2.8f, Offset(x, y))
-        drawCircle(s.color.copy(alpha = a), r, Offset(x, y))
+        val pos = Offset(x, y)
+        if (isBright) {
+            val chroma = sc.chromaticShift; val absC = abs(chroma)
+            val haloTint = when {
+                chroma > 0f -> lerp(s.color, if (chroma > 0.45f) Color(0xFFFF9668) else Color(0xFFFFB276), (chroma * 0.94f).coerceAtMost(0.95f))
+                chroma < 0f -> lerp(s.color, if (chroma < -0.45f) Color(0xFF6AD0FF) else Color(0xFF8EDBFF), (-chroma * 0.94f).coerceAtMost(0.95f))
+                else -> s.color
+            }
+            drawCircle(haloTint.copy(alpha = (a * (0.25f + 0.21f * absC)).coerceAtMost(0.85f)), r * 3.15f * sc.haloBreath, pos)
+            if (absC > 0.15f && liveAtmosphereEnabled && !reducedMotion) {
+                val disp = r * (0.64f + 0.42f * absC); val fringeA = (a * 0.42f * absC).coerceAtMost(0.72f)
+                drawCircle(Color(0xFF6AD0FF).copy(alpha = fringeA), r * 0.96f, pos + Offset(0f, -disp))
+                drawCircle(Color(0xFFFF9668).copy(alpha = fringeA), r * 0.96f, pos + Offset(0f, disp))
+            }
+        }
+        drawCircle(s.color.copy(alpha = a), r, pos)
     }
 }
 
@@ -273,7 +323,7 @@ private fun DrawScope.drawMareLabel(measurer: TextMeasurer, label: String, pos: 
     val atlasText = label.uppercase()
     val shadow = Shadow(Color(0xEB05070D), Offset(0f, 1.2f * density), 4f * density)
     val style = TextStyle(
-        color = if (selected) LUNAR_GOLD_TEXT else LUNAR_SILVER.copy(alpha = 0.84f),
+        color = if (selected) LUNAR_GOLD_TEXT else LUNAR_SILVER.copy(alpha = 0.72f),
         fontSize = if (selected) 10.5.sp else 9.5.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
         letterSpacing = 1.35.sp,
@@ -330,6 +380,6 @@ private fun DrawScope.drawCraterCallout(measurer: TextMeasurer, marker: MoonMapM
     drawLine(lineColor, chosenTip, chosenTip + chosenU * (4.2f * density) - perp * (2.3f * density), stroke)
     val cr = CornerRadius(6f * density, 6f * density)
     drawRoundRect(Color(0x72121728), chosenRect.topLeft, chosenRect.size, cr)
-    drawRoundRect(if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else Color(0x38D4DAE6), chosenRect.topLeft, chosenRect.size, cr, style = Stroke((if (selected) 0.9f else 0.65f) * density))
+    drawRoundRect(if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else TELESCOPE_HAIRLINE_BORDER, chosenRect.topLeft, chosenRect.size, cr, style = Stroke((if (selected) 0.9f else 0.65f) * density))
     drawText(measured, topLeft = Offset(chosenRect.left + padX, chosenRect.top + padY))
 }

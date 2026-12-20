@@ -1,0 +1,288 @@
+package app.lunarium.ui.sky
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.abs
+
+class CometProfilesTest {
+    @Test
+    fun catalogDefinesTenDistinctProfilesWithSafeBrightnessBounds() {
+        assertEquals(10, COMET_PROFILE_CATALOG.size)
+        assertEquals(10, COMET_PROFILE_CATALOG.map { it.profileId }.toSet().size)
+        assertEquals(10, COMET_PROFILE_CATALOG.map { it.shape }.toSet().size)
+
+        for (p in COMET_PROFILE_CATALOG) {
+            assertTrue("${p.profileId} dustOuterAlpha out of safe range", p.dustOuterAlpha in 0f..0.16f)
+            assertTrue("${p.profileId} dustInnerAlpha out of safe range", p.dustInnerAlpha in 0f..0.12f)
+            assertTrue("${p.profileId} dustHaloAlpha out of safe range", p.dustHaloAlpha in 0f..0.06f)
+            assertTrue("${p.profileId} ionOuterAlpha out of safe range", p.ionOuterAlpha in 0f..0.14f)
+            assertTrue("${p.profileId} ionCoreAlpha out of safe range", p.ionCoreAlpha in 0f..0.16f)
+            assertTrue("${p.profileId} secondaryProngAlpha out of safe range", p.secondaryProngAlpha in 0f..0.12f)
+            assertTrue("${p.profileId} antiTailAlpha out of safe range", p.antiTailAlpha in 0f..0.13f)
+            assertTrue("${p.profileId} wingAlpha out of safe range", p.wingAlpha in 0f..0.10f)
+            assertTrue("${p.profileId} comaPeakAlpha out of safe range", p.comaPeakAlpha in 0.40f..0.54f)
+            assertTrue(
+                "${p.profileId} must render at least dust or ion",
+                p.dustOuterAlpha > 0f || p.ionOuterAlpha > 0f || p.ionCoreAlpha > 0f,
+            )
+        }
+    }
+
+    @Test
+    fun selectionByPassIdIsDeterministicAntiRepeatAndCoversAllTenProfiles() {
+        for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
+            for (passId in 1..30) {
+                val first = cometProfileForPass(passId, salt)
+                val second = cometProfileForPass(passId, salt)
+                assertEquals("Selection must be deterministic for passId=$passId salt=$salt", first, second)
+                val next = cometProfileForPass(passId + 1, salt)
+                assertNotEquals(
+                    "Adjacent passes $passId and ${passId + 1} must not repeat for salt=$salt",
+                    first.profileId,
+                    next.profileId,
+                )
+            }
+            for (startPass in listOf(1, 5, 11, 20)) {
+                val window = (startPass until startPass + 10).map { cometProfileForPass(it, salt).profileId }.toSet()
+                assertEquals(
+                    "10 consecutive passes starting at $startPass (salt=$salt) must cover all 10 profiles",
+                    10,
+                    window.size,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun allTenProfilesHaveDistinctStructuralSilhouettes() {
+        val ionNeedle = cometProfileFor(CometShape.PURE_ION_NEEDLE)
+        val dustPlume = cometProfileFor(CometShape.PURE_DUST_PLUME)
+        val vFork = cometProfileFor(CometShape.SHARP_V_FORK)
+        val teardrop = cometProfileFor(CometShape.MISTY_TEARDROP)
+        val gossamer = cometProfileFor(CometShape.TEAL_GOSSAMER_HAIR)
+        val amber = cometProfileFor(CometShape.CRESCENT_AMBER_SWEEP)
+        val antiTail = cometProfileFor(CometShape.SUNWARD_ANTITAIL)
+        val parallel = cometProfileFor(CometShape.TWIN_PARALLEL_RIBBONS)
+        val triple = cometProfileFor(CometShape.TRIPLE_FAN_CROWN)
+        val classic = cometProfileFor(CometShape.CLASSIC_TWIN_TAIL)
+
+        // Pure ion needle: zero dust fan, razor-narrow bright ion stream.
+        assertEquals(0f, ionNeedle.dustOuterAlpha, 1e-6f)
+        assertEquals(0f, ionNeedle.dustInnerAlpha, 1e-6f)
+        assertEquals(0f, ionNeedle.dustHaloAlpha, 1e-6f)
+        assertFalse(ionNeedle.hasInnerDustCore)
+        assertTrue(ionNeedle.ionCoreAlpha > classic.ionCoreAlpha)
+        assertTrue(ionNeedle.ionWidenDp < classic.ionWidenDp * 0.5f)
+
+        // Pure dust plume: zero ion beam, wide curved dust plume, lush coma.
+        assertEquals(0f, dustPlume.ionOuterAlpha, 1e-6f)
+        assertEquals(0f, dustPlume.ionCoreAlpha, 1e-6f)
+        assertTrue(dustPlume.fanBaseMinDp > classic.fanBaseMinDp)
+        assertTrue(dustPlume.dustCtrlYFactor > classic.dustCtrlYFactor)
+
+        // Sharp V-fork: widest diverging secondary prong, zero lower dust cloud.
+        assertEquals(0f, vFork.dustOuterAlpha, 1e-6f)
+        assertEquals(0f, vFork.dustHaloAlpha, 1e-6f)
+        assertTrue(vFork.ionSplayRad in 0.10f..0.12f)
+        assertTrue(vFork.secondaryProngAlpha > classic.secondaryProngAlpha * 2.5f)
+        assertTrue(vFork.secondaryProngLenMul >= 0.9f)
+
+        // Misty teardrop: puffed coma + short compact stubby veil, zero rigid ion beam.
+        assertEquals(0f, teardrop.ionOuterAlpha, 1e-6f)
+        assertEquals(0f, teardrop.ionCoreAlpha, 1e-6f)
+        assertTrue(teardrop.comaOuterScale >= 1.4f)
+        assertTrue(teardrop.ionLenMul < 0.55f && teardrop.dustLenMul < 0.55f)
+
+        // Teal gossamer hair: longest ultra-slender pale teal plasma filament with zero dust.
+        assertEquals(0f, gossamer.dustOuterAlpha, 1e-6f)
+        assertTrue(gossamer.ionLenMul > ionNeedle.ionLenMul)
+        assertTrue(gossamer.ionWidenDp < ionNeedle.ionWidenDp)
+        assertTrue(gossamer.ionTealBias > 0.5f)
+
+        // Crescent amber sweep: pure curved amber dust fan, zero rigid ion beam.
+        assertEquals(0f, amber.ionOuterAlpha, 1e-6f)
+        assertEquals(0f, amber.ionCoreAlpha, 1e-6f)
+        assertTrue(amber.dustCtrlYFactor > dustPlume.dustCtrlYFactor)
+        assertTrue(amber.dustWarmBias > 0.7f)
+
+        // Sunward anti-tail: forward spike enabled, clean tail with zero heavy dust cloud.
+        assertEquals(0f, antiTail.dustOuterAlpha, 1e-6f)
+        assertTrue(antiTail.antiTailAlpha > 0.08f && antiTail.antiTailLenMul > 0.15f)
+
+        // Twin parallel ribbons: visible gap between two side-by-side streams, zero dust cloud.
+        assertEquals(0f, parallel.dustOuterAlpha, 1e-6f)
+        assertTrue(parallel.parallelGapDp >= 5f && parallel.secondaryProngAlpha > 0.07f)
+
+        // Triple fan crown: symmetric side wings flanking central ray, zero dust cloud.
+        assertEquals(0f, triple.dustOuterAlpha, 1e-6f)
+        assertTrue(triple.wingAlpha > 0.05f && triple.wingAngleRad > 0.12f && triple.wingLenMul > 0.6f)
+
+        // Classic twin tail: balanced dust angle + inner dust core + both ion and dust visible.
+        assertTrue(classic.hasInnerDustCore && classic.dustOuterAlpha > 0.09f && classic.ionCoreAlpha > 0.10f)
+
+        // Family distribution: at most 3/10 classic twin-tail, noticeably varied coma sizes.
+        val classicTwinCount = COMET_PROFILE_CATALOG.count { it.dustOuterAlpha > 0f && it.ionCoreAlpha > 0f }
+        val pureIonCount = COMET_PROFILE_CATALOG.count { it.dustOuterAlpha == 0f && it.dustInnerAlpha == 0f && it.dustHaloAlpha == 0f && it.ionCoreAlpha > 0f }
+        val pureDustCount = COMET_PROFILE_CATALOG.count { it.ionOuterAlpha == 0f && it.ionCoreAlpha == 0f && it.dustOuterAlpha > 0f }
+        assertTrue("Expected <= 3 classic twin-tail profiles, got $classicTwinCount", classicTwinCount <= 3)
+        assertTrue("Expected >= 5 dust-free ion/geometric/antitail profiles, got $pureIonCount", pureIonCount >= 5)
+        assertTrue("Expected >= 3 pure dust/teardrop profiles, got $pureDustCount", pureDustCount >= 3)
+        val comaMin = COMET_PROFILE_CATALOG.minOf { it.comaOuterScale }
+        val comaMax = COMET_PROFILE_CATALOG.maxOf { it.comaOuterScale }
+        assertTrue("Expected noticeable coma size variety, got $comaMin..$comaMax", comaMax - comaMin >= 0.60f)
+    }
+
+    @Test
+    fun resumeEpochAdvancesFirstCometWithoutRepeatingFamilyAndUnlocksVariedPalettes() {
+        val prevSalt = SkySessionClock.sessionSalt
+        val prevEpoch = SkySessionClock.cometResumeEpoch
+        try {
+            SkySessionClock.sessionSalt = 100
+            SkySessionClock.cometResumeEpoch = 0
+            val firstPassShapes = mutableListOf<CometShape>()
+            val firstPassFamilies = mutableListOf<CometSilhouetteFamily>()
+            val firstPassPalettes = mutableSetOf<CometPalette>()
+            for (ep in 0 until 10) {
+                val salt = SkySessionClock.sessionSalt
+                val first = (100..220).firstNotNullOf { cometPassAt(it * 0.1f, unlockedAurora = false, sessionSalt = salt) }
+                assertEquals(1, first.passId)
+                firstPassShapes.add(first.shape)
+                firstPassFamilies.add(cometProfileFor(first.shape).family)
+                firstPassPalettes.add(first.palette)
+                if (ep > 0) {
+                    assertNotEquals("Resume epoch $ep repeated comet #1 shape", firstPassShapes[ep - 1], first.shape)
+                    assertNotEquals("Resume epoch $ep repeated comet #1 family", firstPassFamilies[ep - 1], firstPassFamilies[ep])
+                }
+                SkySessionClock.advanceCometSession()
+            }
+            assertEquals("10 resume epochs must cover all 10 shapes on pass #1", 10, firstPassShapes.toSet().size)
+            assertEquals(10, SkySessionClock.cometResumeEpoch)
+            assertTrue("Expected richer palette variety from pass #1, got $firstPassPalettes", firstPassPalettes.size >= 5)
+            assertFalse("Locked pass #1 must not expose AURORA_OPAL", firstPassPalettes.contains(CometPalette.AURORA_OPAL))
+        } finally {
+            SkySessionClock.sessionSalt = prevSalt
+            SkySessionClock.cometResumeEpoch = prevEpoch
+        }
+    }
+
+    @Test
+    fun consecutivePassesNeverRepeatSilhouetteFamily() {
+        for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
+            for (passId in 1..25) {
+                val a = cometProfileForPass(passId, salt)
+                val b = cometProfileForPass(passId + 1, salt)
+                assertNotEquals(
+                    "Adjacent passes $passId/${passId + 1} repeated family ${a.family} for salt=$salt",
+                    a.family,
+                    b.family,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun twoColorSplitDuosContrastCoolIonAgainstWarmDustAndShimmerNaturally() {
+        assertEquals(TAP_SHIFT_PALETTES.size, TAP_SPLIT_DUOS.size)
+        for (palette in TAP_SHIFT_PALETTES) {
+            val duo = splitDuoForPalette(palette)
+            val ionCool = duo.ionCore.blue > duo.ionCore.red || duo.ionCore.green > duo.ionCore.red
+            val dustWarm = duo.dustInner.red > duo.dustInner.blue
+            assertTrue("${duo.id} ionCore must be cool-tinted", ionCool)
+            assertTrue("${duo.id} dustInner must be warm-tinted", dustWarm)
+
+            val native = blendCometSplitColors(CometPalette.ICE_SILVER, duo, 0f)
+            assertEquals(CometPalette.ICE_SILVER.ionCore, native.ionCore)
+            val split = blendCometSplitColors(CometPalette.ICE_SILVER, duo, 1f)
+            assertEquals(duo.ionCore, split.ionCore)
+            assertEquals(duo.dustInner, split.dustInner)
+            assertNotEquals(split.ionCore, split.dustInner)
+        }
+
+        val mkPass = { passId: Int, elapsedFrac: Float ->
+            CometPass(
+                passId = passId, elapsed = 30f * elapsedFrac, dur = 30f, yFrac = 0.3f, dir = 1f,
+                slope = 0.1f, bendFrac = 0.03f, scale = 0.85f, shape = CometShape.CLASSIC_TWIN_TAIL,
+                palette = CometPalette.ICE_SILVER, ionLenDp = 260f, dustLenDp = 230f,
+                dustFanWidthDp = 36f, dustAngleRad = 0.34f, particleCount = 24,
+            )
+        }
+        val activePasses = (1..10).count { naturalCometShimmer(mkPass(it, 0.50f), salt = 7) != null }
+        assertEquals("Exactly 3 of 10 passes (~30%) should carry natural two-color shimmer", 3, activePasses)
+        val shimmeringPassId = (1..10).first { naturalCometShimmer(mkPass(it, 0.50f), salt = 7) != null }
+        assertEquals(null, naturalCometShimmer(mkPass(shimmeringPassId, 0.10f), salt = 7))
+        assertEquals(null, naturalCometShimmer(mkPass(shimmeringPassId, 0.90f), salt = 7))
+        val peak = naturalCometShimmer(mkPass(shimmeringPassId, 0.50f), salt = 7)!!
+        assertTrue("Expected noticeable mid-pass natural shimmer wave, got ${peak.blend}", peak.blend in 0.5f..0.85f)
+    }
+
+    @Test
+    fun cometTrailCurveReflectsDistinctProfileCurvature() {
+        val mkPass = { shape: CometShape ->
+            val p = cometProfileFor(shape)
+            CometPass(
+                passId = 1, elapsed = 10f, dur = 30f, yFrac = 0.3f, dir = 1f,
+                slope = 0.1f, bendFrac = 0.03f, scale = 0.85f, shape = shape,
+                palette = CometPalette.ICE_SILVER, ionLenDp = 260f * p.ionLenMul, dustLenDp = 230f * p.dustLenMul,
+                dustFanWidthDp = p.fanBaseMinDp, dustAngleRad = p.dustAngleRad,
+                particleCount = 24,
+            )
+        }
+        val cNeedle = cometTrailCurve(mkPass(CometShape.PURE_ION_NEEDLE), density = 3f)
+        val cAmber = cometTrailCurve(mkPass(CometShape.CRESCENT_AMBER_SWEEP), density = 3f)
+        val cTeardrop = cometTrailCurve(mkPass(CometShape.MISTY_TEARDROP), density = 3f)
+        val cGossamer = cometTrailCurve(mkPass(CometShape.TEAL_GOSSAMER_HAIR), density = 3f)
+
+        assertTrue("Amber sweep must curve much more than needle", abs(cAmber.dustCtrlY) > abs(cNeedle.dustCtrlY) * 10f)
+        assertTrue("Gossamer hair must be much longer than teardrop", cGossamer.ionLen > cTeardrop.ionLen * 2.5f)
+    }
+
+    @Test
+    fun allProfilesKeepSleekTailAnglesAndGentleCometGlide() {
+        for (p in COMET_PROFILE_CATALOG) {
+            assertTrue("${p.profileId} dustAngleRad=${p.dustAngleRad} > 0.16f", p.dustAngleRad <= 0.16f)
+            assertTrue("${p.profileId} ionSplayRad=${p.ionSplayRad} > 0.12f", p.ionSplayRad <= 0.12f)
+            assertTrue("${p.profileId} secondaryProngAngleOffsetRad=${p.secondaryProngAngleOffsetRad} > 0.14f", p.secondaryProngAngleOffsetRad <= 0.14f)
+            assertTrue("${p.profileId} wingAngleRad=${p.wingAngleRad} > 0.15f", p.wingAngleRad <= 0.15f)
+            if (p.shape != CometShape.CLASSIC_TWIN_TAIL) {
+                assertTrue("${p.profileId} dustAngleRad=${p.dustAngleRad} > 0.14f", p.dustAngleRad <= 0.14f)
+            }
+        }
+        var sampled = 0
+        for (salt in intArrayOf(0, 7, 42, 137)) {
+            for (tick in 0..4000) {
+                val c = cometPassAt(tick * 0.25f, sessionSalt = salt) ?: continue
+                val angleDeg = abs(kotlin.math.atan(c.slope)) * (180f / kotlin.math.PI.toFloat())
+                assertTrue("salt=$salt angleDeg=$angleDeg out of 3..7.5", angleDeg in 2.99f..7.51f)
+                assertTrue("salt=$salt bendFrac=${c.bendFrac} out of <=0.018", abs(c.bendFrac) <= 0.0181f)
+                assertTrue("salt=$salt dustAngleRad=${c.dustAngleRad} > 0.16f", c.dustAngleRad <= 0.16f)
+                sampled += 1
+            }
+        }
+        assertTrue("Expected sampled comet passes, got $sampled", sampled > 20)
+    }
+
+    @Test
+    fun sputnikGlossStateStaysMatteWhenUntappedAndGleamsWhenTapped() {
+        val matte = computeSputnikGlossState(aura = 0f, rho = 0.8f, elapsedSec = 2.0f)
+        assertEquals(0f, matte.metallicMix, 1e-6f)
+        assertEquals(0f, matte.crescentAlpha, 1e-6f)
+        assertEquals(0f, matte.horizonBandAlpha, 1e-6f)
+        assertEquals(0f, matte.warmBounceAlpha, 1e-6f)
+        assertEquals(0f, matte.solarGlintAlpha, 1e-6f)
+        assertEquals(0f, matte.starFlareAlpha, 1e-6f)
+
+        val glossy = computeSputnikGlossState(aura = 1f, rho = 0.6f, elapsedSec = 1.2f)
+        assertEquals(1f, glossy.metallicMix, 1e-6f)
+        assertTrue("Expected crisp crescent highlight", glossy.crescentAlpha >= 0.8f)
+        assertTrue("Expected deep horizon band contrast", glossy.horizonBandAlpha >= 0.65f)
+        assertTrue("Expected warm bounce rim", glossy.warmBounceAlpha >= 0.5f)
+        assertTrue("Expected bright solar glint", glossy.solarGlintAlpha >= 0.45f)
+        assertTrue("Expected star flare", glossy.starFlareAlpha > 0.3f)
+
+        val moved = computeSputnikGlossState(aura = 1f, rho = 1.9f, elapsedSec = 2.8f)
+        assertNotEquals("Solar glint should sweep across hemisphere", glossy.solarGlintOffsetX, moved.solarGlintOffsetX)
+    }
+}

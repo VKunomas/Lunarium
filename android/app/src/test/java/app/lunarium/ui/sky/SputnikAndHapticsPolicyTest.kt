@@ -78,51 +78,16 @@ class SputnikAndHapticsPolicyTest {
         assertEquals(10_000L, METEOR_HAPTIC_COOLDOWN_MS)
         val gate = AmbientHapticGate(meteorCooldownMs = METEOR_HAPTIC_COOLDOWN_MS)
 
-        assertFalse(
-            gate.tryTriggerBrightMeteor(
-                isGlow = true, nowMs = 1000L, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
-                isWindowFocused = false,
-            ),
-        )
-        assertFalse(
-            gate.tryStartSputnikPassBeep(
-                satActive = true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, isWindowFocused = false,
-            ),
-        )
-
-        assertTrue(
-            gate.tryTriggerBrightMeteor(
-                isGlow = true, nowMs = 1000L, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
-                isWindowFocused = true,
-            ),
-        )
+        assertFalse(gate.tryTriggerBrightMeteor(true, 1000L, true, false, true, false, false, false))
+        assertFalse(gate.tryStartSputnikPassBeep(true, 0.8f, 1, true, false, true, false, false))
+        assertTrue(gate.tryTriggerBrightMeteor(true, 1000L, true, false, true, false, false, true))
         assertFalse(gate.tryTriggerBrightMeteor(true, 2000L, true, false, true, false, false, true))
         assertFalse(gate.tryTriggerBrightMeteor(true, 10_999L, true, false, true, false, false, true))
         assertTrue(gate.tryTriggerBrightMeteor(true, 11_000L, true, false, true, false, false, true))
-        assertTrue(
-            gate.tryStartSputnikPassBeep(
-                satActive = true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, isWindowFocused = true,
-            ),
-        )
-
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.8f, 1, true, false, true, false, true))
         gate.resetForNewSession()
-        assertTrue(
-            gate.tryTriggerBrightMeteor(
-                isGlow = true, nowMs = 1500L, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
-                isWindowFocused = true,
-            ),
-        )
-        assertTrue(
-            gate.tryStartSputnikPassBeep(
-                satActive = true, fade = 0.8f, passId = 1, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false, isWindowFocused = true,
-            ),
-        )
+        assertTrue(gate.tryTriggerBrightMeteor(true, 1500L, true, false, true, false, false, true))
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.8f, 1, true, false, true, false, true))
     }
 
     @Test
@@ -167,10 +132,11 @@ class SputnikAndHapticsPolicyTest {
         val unlockedPalettes = mutableSetOf<CometPalette>()
         var sawSputnik = false
         var sawComet = false
+        val yFracs = mutableListOf<Float>()
+        val angles = mutableListOf<Float>()
         var prevCometPassId = -1
         var prevCometDir: Float? = null
         var prevCometYFrac: Float? = null
-        var prevCometAngleDeg: Float? = null
 
         for (tick in 0..4000) {
             val sec = tick * 0.25f
@@ -188,20 +154,15 @@ class SputnikAndHapticsPolicyTest {
                     prevCometDir?.let { assertTrue("Comet dir repeated at pass ${c.passId}", c.dir != it) }
                     prevCometYFrac?.let {
                         assertTrue(
-                            "Comet yFrac too close (${c.yFrac} vs $it)",
-                            kotlin.math.abs(c.yFrac - it) >= 0.15f,
-                        )
-                    }
-                    prevCometAngleDeg?.let {
-                        assertTrue(
-                            "Comet angle repeated ($angleDeg vs $it)",
-                            kotlin.math.abs(angleDeg - it) >= 1.5f,
+                            "Comet yFrac repeated (${c.yFrac} vs $it)",
+                            kotlin.math.abs(c.yFrac - it) >= 0.01f,
                         )
                     }
                     prevCometPassId = c.passId
                     prevCometDir = c.dir
                     prevCometYFrac = c.yFrac
-                    prevCometAngleDeg = angleDeg
+                    yFracs.add(c.yFrac)
+                    angles.add(angleDeg)
                     cometStarts.add(sec)
                 }
                 dirs.add(c.dir)
@@ -209,11 +170,11 @@ class SputnikAndHapticsPolicyTest {
                 palettes.add(c.palette)
                 assertTrue("dur=${c.dur} out of 28..36s", c.dur in 28f..36f)
                 assertTrue("yFrac=${c.yFrac} out of 0.08..0.78", c.yFrac in 0.08f..0.78f)
-                assertTrue("angleDeg=$angleDeg out of 8..32", angleDeg in 7.99f..32.01f)
+                assertTrue("angleDeg=$angleDeg out of 3..7.5", angleDeg in 2.99f..7.51f)
                 assertTrue("scale=${c.scale} out of 0.58..1.05", c.scale in 0.58f..1.05f)
-                assertTrue("ionLenDp=${c.ionLenDp} out of 215..340", c.ionLenDp in 215f..340f)
-                assertTrue("dustLenDp=${c.dustLenDp} out of 195..315", c.dustLenDp in 195f..315f)
-                assertTrue("fanWidth=${c.dustFanWidthDp} out of 22..65", c.dustFanWidthDp in 22f..65f)
+                assertTrue("ionLenDp=${c.ionLenDp} out of 100..410", c.ionLenDp in 100f..410f)
+                assertTrue("dustLenDp=${c.dustLenDp} out of 90..355", c.dustLenDp in 90f..355f)
+                assertTrue("fanWidth=${c.dustFanWidthDp} out of 15..70", c.dustFanWidthDp in 15f..70f)
                 assertTrue("particles=${c.particleCount} out of 22..31", c.particleCount in 22..31)
             }
             if (cUnlocked != null) {
@@ -222,9 +183,11 @@ class SputnikAndHapticsPolicyTest {
             }
         }
         assertTrue(sawSputnik && sawComet)
+        assertTrue("Expected varied comet yFracs across 6 bands, got $yFracs", (yFracs.maxOrNull()!! - yFracs.minOrNull()!!) >= 0.20f)
+        assertTrue("Expected varied gentle comet angles in 3..7.5°, got $angles", (angles.maxOrNull()!! - angles.minOrNull()!!) >= 1.0f)
         assertTrue("Expected both directions (-1f and 1f), got $dirs", dirs.contains(-1f) && dirs.contains(1f))
-        assertEquals("Expected all 4 comet shapes", 4, shapes.size)
-        assertEquals("Expected all 4 base comet palettes", 4, palettes.size)
+        assertTrue("Expected distinct comet shapes across passes, got $shapes", shapes.size == cometStarts.size && shapes.size >= 5)
+        assertTrue("Expected >= 4 varied comet palettes, got $palettes", palettes.size >= 4)
         assertFalse("Locked pass must not expose AURORA_OPAL", palettes.contains(CometPalette.AURORA_OPAL))
         assertTrue("Unlocked pass should include AURORA_OPAL", unlockedPalettes.contains(CometPalette.AURORA_OPAL))
         assertTrue("Expected >= 5 comet passes in 1000s, got ${cometStarts.size}", cometStarts.size >= 5)
@@ -371,11 +334,56 @@ class SputnikAndHapticsPolicyTest {
                 hapticsEnabled = true, suppressAmbientHaptics = false, sputnikActive = false,
             ),
         )
-        assertTrue(
-            gate.tryStartSputnikPassBeep(
-                satActive = true, fade = 0.9f, passId = 5, isResumed = true, reducedMotion = false,
-                hapticsEnabled = true, suppressAmbientHaptics = false,
-            ),
-        )
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.9f, 5, true, false, true, false))
+    }
+
+    @Test
+    fun tabSwitchMoratoriumResetAndRepeatAttenuationWorkCleanly() {
+        // Tab switch gates flyby haptics strictly to Sky tab (index 0) with active pass & haptics enabled.
+        assertTrue(shouldPlaySputnikFlybyHaptics(0, true, false, true, false, false, activeSputnikPassId = 1))
+        assertFalse(shouldPlaySputnikFlybyHaptics(1, true, false, true, false, false, activeSputnikPassId = 1))
+        assertFalse(shouldPlaySputnikFlybyHaptics(0, true, false, false, false, false, activeSputnikPassId = 1))
+        assertFalse(shouldPlaySputnikFlybyHaptics(0, true, false, true, true, false, activeSputnikPassId = 1))
+        assertFalse(shouldPlaySputnikFlybyHaptics(0, true, false, true, false, false, activeSputnikPassId = -1))
+
+        // Moratorium clearing after lifecycle reset increments epoch and unlocks pass 1 cleanly at 5.5s.
+        val policy = SkySessionPolicy()
+        policy.step(6.0f, isResumed = true, isWindowFocused = true)
+        assertTrue(policy.isSputnikAllowed)
+        policy.markBackgrounded()
+        assertTrue(policy.onLifecycleOrFocusChanged(isResumed = true, isWindowFocused = true))
+        assertEquals(1, policy.epoch)
+        assertFalse(policy.isSputnikAllowed)
+        policy.step(5.5f, isResumed = true, isWindowFocused = true)
+        assertTrue(policy.isSputnikAllowed)
+        assertNotNull(sputnikPassAt(policy.sessionSec))
+
+        // Repeat pass attenuation steps down on pass 3+ and resets cleanly for a new session.
+        val gate = AmbientHapticGate()
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.8f, 1, true, false, true, false, true))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.8f, 3, true, false, true, false, true))
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+        assertTrue(gate.tryStartSputnikPassBeep(true, 0.8f, 5, true, false, true, false, true))
+        assertEquals(0.60f, gate.currentSputnikIntensityScale(), 1e-6f)
+        gate.resetForNewSession()
+        assertEquals(1f, gate.currentSputnikIntensityScale(), 1e-6f)
+    }
+
+    @Test
+    fun sputnikTrajectoriesClearTopBarAndHitTestMatchesRenderedOrigin() {
+        val w = 1080f; val h = 2400f; val density = 3f; val mismatchPx = 196f
+        for (idx in 0..49) {
+            val base = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC + (idx * 2) * RARE_EVENT_SLOT_SEC)!!
+            for (step in 0..20) {
+                val sample = base.copy(elapsed = base.dur * (step / 20f))
+                val pos = sputnikPosition(sample, w, h, density)
+                if (pos.x in 0f..w) {
+                    assertTrue("pass=$idx y=${pos.y / h} intrudes on top bar", pos.y >= h * SPUTNIK_TOP_BAR_CLEAR_FRAC)
+                    assertTrue("exact root tap must hit", isSputnikTapHit(pos.x, pos.y, sample, w, h, density))
+                    assertFalse("old ~196px shifted tap must miss", isSputnikTapHit(pos.x, pos.y + mismatchPx, sample, w, h, density))
+                }
+            }
+        }
     }
 }

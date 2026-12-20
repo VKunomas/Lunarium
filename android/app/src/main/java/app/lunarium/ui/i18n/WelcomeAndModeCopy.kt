@@ -1,0 +1,117 @@
+package app.lunarium.ui.i18n
+
+import app.lunarium.domain.astronomy.PerceptionMode
+
+data class WelcomeAndModeStrings(
+    val welcomeTitle: String,
+    val beat1Subtitle: String,
+    val beat1PrimaryCta: String,
+    val skipCta: String,
+    val beat2Title: String,
+    val wheelsLabel: String,
+    val manualLabel: String,
+    val dayPlaceholder: String,
+    val monthPlaceholder: String,
+    val yearPlaceholder: String,
+    val invalidDateHint: String,
+    val trustWhisper: String,
+    val beat2PrimaryCta: String,
+    val perceptionSectionTitle: String,
+    val perceptionSectionSubtitle: String,
+    val replayTitle: String,
+    val replaySubtitle: String,
+    val monthsShort: List<String>,
+    val dayColCd: String,
+    val monthColCd: String,
+    val yearColCd: String,
+)
+
+private val RU_WELCOME_MODE_STRINGS = WelcomeAndModeStrings(
+    welcomeTitle = "Лунариум",
+    beat1Subtitle = "Живая\u00A0Луна, Небесный\u00A0купол и\u00A0календарь.\nВаш личный ритм\u00A0—\nбез аккаунтов и\u00A0лишнего шума.",
+    beat1PrimaryCta = "Настроить личный Космос",
+    skipCta = "Пропустить",
+    beat2Title = "Луна в день Вашего рождения",
+    wheelsLabel = "Диски",
+    manualLabel = "Цифры",
+    dayPlaceholder = "дд",
+    monthPlaceholder = "мм",
+    yearPlaceholder = "гггг",
+    invalidDateHint = "Укажите корректную дату с 1920 года",
+    trustWhisper = "100%\u00A0офлайн · Ваше личное пространство\nДанные остаются только на\u00A0этом устройстве",
+    beat2PrimaryCta = "Открыть мой Космос",
+    perceptionSectionTitle = "Диалог с Луной",
+    perceptionSectionSubtitle = "Выберите язык общения с приложением",
+    replayTitle = "Показать приветствие снова",
+    replaySubtitle = "Заново пройти настройку Луны рождения",
+    monthsShort = listOf("Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"),
+    dayColCd = "День рождения",
+    monthColCd = "Месяц рождения",
+    yearColCd = "Год рождения",
+)
+
+private val EN_WELCOME_MODE_STRINGS = WelcomeAndModeStrings(
+    welcomeTitle = "Lunarium",
+    beat1Subtitle = "Living\u00A0Moon, Sky\u00A0Dome, and\u00A0lunar\u00A0calendar.\nYour personal\u00A0rhythm\u00A0—\nno accounts, no\u00A0noise.",
+    beat1PrimaryCta = "Personalize My Cosmos",
+    skipCta = "Skip",
+    beat2Title = "The Moon on Your Birthday",
+    wheelsLabel = "Dials",
+    manualLabel = "Digits",
+    dayPlaceholder = "dd",
+    monthPlaceholder = "mm",
+    yearPlaceholder = "yyyy",
+    invalidDateHint = "Enter a valid date from 1920",
+    trustWhisper = "100%\u00A0offline · your private space\nData stays strictly on\u00A0this\u00A0device",
+    beat2PrimaryCta = "Open My Cosmos",
+    perceptionSectionTitle = "Lunar Dialogue",
+    perceptionSectionSubtitle = "Choose how the app speaks with you",
+    replayTitle = "Show welcome again",
+    replaySubtitle = "Replay the birth-Moon welcome screen",
+    monthsShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    dayColCd = "Birth day",
+    monthColCd = "Birth month",
+    yearColCd = "Birth year",
+)
+
+fun welcomeAndModeCopyFor(lang: AppLanguage): WelcomeAndModeStrings =
+    if (lang == AppLanguage.RU) RU_WELCOME_MODE_STRINGS else EN_WELCOME_MODE_STRINGS
+
+fun perceptionModeLabel(mode: PerceptionMode, lang: AppLanguage): String =
+    if (lang == AppLanguage.RU) {
+        when (mode) {
+            PerceptionMode.SCIENCE -> "Наука"
+            PerceptionMode.RHYTHM -> "Ритм"
+            PerceptionMode.MYSTIC -> "Мистика"
+        }
+    } else {
+        when (mode) {
+            PerceptionMode.SCIENCE -> "Science"
+            PerceptionMode.RHYTHM -> "Rhythm"
+            PerceptionMode.MYSTIC -> "Mystic"
+        }
+    }
+
+fun perceptionModeDescription(mode: PerceptionMode, lang: AppLanguage): String =
+    if (lang == AppLanguage.RU) {
+        when (mode) {
+            PerceptionMode.SCIENCE ->
+                "Только факты, оптика и точное движение небесных тел — чистый астрономический инструмент без личных трактовок."
+            PerceptionMode.RHYTHM ->
+                "Живой диалог между небом и Вашим внутренним циклом — спокойные ориентиры о созвучии дня, энергии и самочувствии."
+            PerceptionMode.MYSTIC ->
+                "Глубокий символический разговор — особое сияние Луны, образы Таро, древние мифы и тонкие знаки дня."
+        }
+    } else {
+        when (mode) {
+            PerceptionMode.SCIENCE ->
+                "Just facts, optics, and precise celestial motion — a pure astronomical instrument with no personal readings."
+            PerceptionMode.RHYTHM ->
+                "A living dialogue between the sky and your inner cycle — calm cues on daily alignment, energy, and well-being."
+            PerceptionMode.MYSTIC ->
+                "A deep symbolic conversation — a special lunar glow, Tarot imagery, ancient myths, and subtle daily signs."
+        }
+    }
+
+fun birthLunarDayRevealLabel(lunarDay: Int, lang: AppLanguage): String =
+    if (lang == AppLanguage.RU) "$lunarDay-е лунные сутки" else "Lunar day $lunarDay"

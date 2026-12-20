@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontStyle
@@ -44,14 +45,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.BirthDateEvaluation
-import app.lunarium.ui.components.LunariumGoldCloseButton
+import app.lunarium.ui.components.LunariumModalActionPair
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -80,10 +83,15 @@ fun LunarPassportSheet(
         LunarPassportData(profileName, birthYmd, formattedBirthDate, evaluation, includeBirthDate)
     }
 
+    val palette = LocalMyMoonTextPalette.current
+    val scrimColor = remember(palette) {
+        lerp(Color(0xFF050608), palette.elevatedCardSurface.copy(alpha = 1f), 0.58f).copy(alpha = 0.92f)
+    }
+
     BackHandler(onBack = onDismiss)
 
     Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xE0050814))
+        modifier = Modifier.fillMaxSize().background(scrimColor)
             .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss),
     ) {
         Column(
@@ -91,9 +99,9 @@ fun LunarPassportSheet(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Surface(
-                color = LunariumColors.SurfaceElevated,
+                color = palette.elevatedCardSurface,
                 shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, LunariumColors.Border),
+                border = BorderStroke(1.dp, palette.outerHeroBorder),
                 modifier = Modifier.fillMaxSize().clickable(interactionSource = cardInteraction, indication = null, onClick = {}),
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -105,9 +113,9 @@ fun LunarPassportSheet(
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(copy.passportTitle, color = LunariumColors.AccentGold, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(2.dp))
-                            Text(copy.passportSubtitle, color = LunariumColors.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                            Text(copy.passportSubtitle, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
                         }
-                        LunariumGoldCloseButton(onClick = onDismiss, contentDescription = strings.close)
+                        LunariumModalActionPair(topic = ModalHelpTopic.LUNAR_PASSPORT, lang = strings.lang, onClose = onDismiss)
                     }
                     Column(
                         modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
@@ -115,7 +123,7 @@ fun LunarPassportSheet(
                     ) {
                         PassportPostcardPreview(data = passportData, strings = strings, copy = copy)
                     }
-                    HorizontalDivider(color = LunariumColors.Border.copy(alpha = 0.55f))
+                    HorizontalDivider(color = palette.divider)
                     PassportActionFooter(
                         includeBirthDate = includeBirthDate,
                         savedToGallery = savedToGallery,
@@ -153,6 +161,7 @@ private fun PassportActionFooter(
     onSaveToGallery: () -> Unit,
     onShare: () -> Unit,
 ) {
+    val palette = LocalMyMoonTextPalette.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -163,18 +172,18 @@ private fun PassportActionFooter(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(copy.includeBirthDateLabel, color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(copy.includeBirthDateLabel, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(2.dp))
-                Text(copy.privacySafeHint, color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                Text(copy.privacySafeHint, color = palette.muted, fontSize = 11.sp, lineHeight = 15.sp)
             }
             Switch(
                 checked = includeBirthDate,
                 onCheckedChange = onToggleBirthDate,
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = LunariumColors.Bg,
+                    checkedThumbColor = palette.elevatedCardSurface.copy(alpha = 1f),
                     checkedTrackColor = LunariumColors.AccentGold,
-                    uncheckedThumbColor = LunariumColors.Muted,
-                    uncheckedTrackColor = LunariumColors.SurfaceGlass,
+                    uncheckedThumbColor = palette.muted,
+                    uncheckedTrackColor = palette.insetSurface,
                 ),
             )
         }
@@ -191,7 +200,7 @@ private fun PassportActionFooter(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             PassportFooterButton(
                 label = if (isRu) "Сохранить" else "Save",
-                containerColor = LunariumColors.SurfaceGlass,
+                containerColor = palette.insetSurface,
                 borderAlpha = 0.52f,
                 onClick = onSaveToGallery,
                 modifier = Modifier.weight(1f),
@@ -237,8 +246,13 @@ private fun PassportPostcardPreview(data: LunarPassportData, strings: LunariumSt
     val lunarDayText = String.format(localeFor(strings.lang), copy.passportLunarDayTemplate, lunarDay)
     val poeticLine = strings.birthdayLines[info.nameIndex.coerceIn(0, strings.birthdayLines.lastIndex)]
 
+    val palette = LocalMyMoonTextPalette.current
+    val cardCanvasColor = remember(palette) {
+        lerp(Color(0xFF050608), palette.elevatedCardSurface.copy(alpha = 1f), 0.72f)
+    }
+
     Box(
-        modifier = Modifier.fillMaxWidth().background(LunariumColors.Bg, RoundedCornerShape(18.dp))
+        modifier = Modifier.fillMaxWidth().background(cardCanvasColor, RoundedCornerShape(18.dp))
             .border(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f), RoundedCornerShape(18.dp)).padding(6.dp),
     ) {
         Column(
@@ -260,17 +274,17 @@ private fun PassportPostcardPreview(data: LunarPassportData, strings: LunariumSt
             data.profileName.trim().takeIf { it.isNotEmpty() }?.let { name ->
                 Text(name, color = LunariumColors.AccentGold, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
-            Text(phaseName, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-            Text("${strings.illum}: $illumPct% · $lunarDayText", color = LunariumColors.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+            Text(phaseName, color = palette.primary, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            Text("${strings.illum}: $illumPct% · $lunarDayText", color = palette.muted, fontSize = 12.sp, textAlign = TextAlign.Center)
             Text(
                 text = poeticLine, color = LunariumColors.AccentGold, fontSize = 13.sp,
                 fontStyle = FontStyle.Italic, textAlign = TextAlign.Center, lineHeight = 18.sp,
             )
             if (data.includeBirthDate && data.formattedBirthDate.isNotBlank()) {
-                Text("${copy.passportBornLabel}: ${data.formattedBirthDate}", color = LunariumColors.AccentSilver, fontSize = 12.sp)
+                Text("${copy.passportBornLabel}: ${data.formattedBirthDate}", color = palette.secondary, fontSize = 12.sp)
             }
-            HorizontalDivider(color = LunariumColors.Border.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp))
-            Text(copy.passportFooter, color = LunariumColors.Muted.copy(alpha = 0.8f), fontSize = 10.sp)
+            HorizontalDivider(color = palette.divider, modifier = Modifier.padding(top = 4.dp))
+            Text(copy.passportFooter, color = palette.muted.copy(alpha = 0.8f), fontSize = 10.sp)
         }
     }
 }

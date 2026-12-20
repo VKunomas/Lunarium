@@ -1,10 +1,10 @@
 # K-08a — Living Rewards, "Call of the Seed" & Moon Flower Tamagotchi
 
 ## Live Handoff Block
-- **Status:** `■` queued (priority right after `K-07b`, ahead of `K-08b` themes/styles)
+- **Status:** `■` queued (priority right after `K-10` "My Moon", closing Phase 3 ahead of the GitHub Release; `K-08b` themes/styles moved to start of Phase 4)
 - **Stop Point:** Full concept, Seed quest, personality-driven cultivars, multi-warning Tamagotchi wilting, living cosmos rewards, discovery guide, Icon Call, and Ghost Bud UX approved by owner (`2026-12-16`).
-- **Previous Baseline:** `K-07b` queued in sibling chat; existing foundation already wires Sputnik-1 golden rim (`>= 1`) / radio glints (`>= 3`), aurora-opal comet trails (`>= 1`), "True or Myth?" Lunar Quiz flip card, and `LunariumSecretsCard`.
-- **Next Concrete Step:** After `K-07b` ships, read ONLY this card (`K-08a`), freeze shared reward/flower contracts upfront, split into `3` strictly disjoint parallel `executor` tracks in `workspace: "share"` with named passports/receipts, verify `:app:testDebugUnitTest` + `:app:assembleRelease` + `scripts/verify_apk.py` (`<= 8 MB`), and deliver `Lunarium.apk`.
+- **Previous Baseline:** `K-07b` in progress, followed by `K-10` ("My Moon" hub, Birthday Moon, Passport, Compatibility, biorhythms & journal); existing foundation already wires Sputnik-1 golden rim (`>= 1`) / radio glints (`>= 3`), aurora-opal comet trails (`>= 1`), "True or Myth?" Lunar Quiz flip card, and `LunariumSecretsCard`.
+- **Next Concrete Step:** After `K-10` ships, read ONLY this card (`K-08a`), freeze shared reward/flower contracts upfront (plugging directly into `K-10`'s finished «Моя Луна» hub, Birthday Moon & lunar journal), split into `3` strictly disjoint parallel `executor` tracks in `workspace: "share"` with named passports/receipts, verify `:app:testDebugUnitTest` + `:app:assembleRelease` + `scripts/verify_apk.py` (`<= 8 MB`), and deliver `Lunarium.apk` for the Phase 3 GitHub Release.
 - **Target Scope:** Pure Kotlin flower/rewards engine + persistence + JVM tests; procedural Moon Flower Canvas, Herbarium & Observatory Shelf in «Моя Луна», Ghost Bud & Icon Call cues, transparent Secrets/Cultivar Guide; Living Cosmos rewards (Telescope Rover/Beacon, 3D Earth Polar Aurora, Sky Stardust Trail & Midnight Moon Whisper).
 
 ---
@@ -52,7 +52,7 @@ Real emotional stakes without sudden loss (deterministic day-counter logic, JVM 
 ---
 
 ## 3. Transparent Discovery UX
-- **Alive «Моя Луна» Hub (Ahead of `K-10`):** interactive **Moon Flower Card** (with expandable **"How the Flower Grows & Cultivars" guide** covering Sparks, Dew, all 4 varieties, and wilting warnings) + **Observatory Shelf & Herbarium** alongside Birthday Moon, leaving clean space for `K-10` Passport, Compatibility & Journal.
+- **Integrated «Моя Луна» Hub (Built Directly on `K-10`):** interactive **Moon Flower Card** (with expandable **"How the Flower Grows & Cultivars" guide** covering Sparks, Dew, all 4 varieties, and wilting warnings) + **Observatory Shelf & Herbarium** cleanly woven into `K-10`'s finished «Моя Луна» hub (so Birthday Moon and lunar journal entries directly feed the Seed quest & Lunar Dew).
 - **Clear Secrets Catalogue:** every Living Reward appears upfront in «Секреты Лунариума» / Observatory Shelf as a mysterious silhouette with poetic hint & calm progress dots; unlocking shows a short lore card with one-tap jump straight to the upgraded screen (Telescope / 3D Lunarium / My Moon).
 - **Gentle "Icon Call" Cue (Zero Red Badges):** newly awakened rewards trigger `1–2` warm golden halo pulses + subtle micro-haptic tick on the target icon (Telescope, 3D Lunarium, Moon World, or My Moon) plus a tiny golden star glint until visited.
 - **Ephemeral "Ghost Bud" Reminder:** normally invisible; periodically fades in near the top observatory circles when the Moon Flower wants dew, is ready to evolve/bloom, or is calling (Days 4–9), gently pulses `2–3` times, and dissolves back into space. Tap jumps straight to the flower.

@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -30,6 +29,7 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.TarotSanctuaryUiCopy
 import app.lunarium.ui.i18n.formatCompactDateTime
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 
 @Composable
@@ -41,6 +41,7 @@ internal fun LunarTarotMirrorTab(
     onUpdateResonance: (entryId: String, resonance: TarotResonanceTag, note: String) -> Unit,
     onOpenArcana: (Int) -> Unit,
 ) {
+    val palette = LocalMyMoonTextPalette.current
     val analytics = remember(entries, moonInfo) { LunarTarotEngine.computeSynodicAnalytics(entries, moonInfo) }
 
     Column(
@@ -49,8 +50,8 @@ internal fun LunarTarotMirrorTab(
     ) {
         if (entries.isEmpty()) {
             TarotMatteCard {
-                Text(ui.mirrorEmptyTitle, color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
-                Text(ui.mirrorEmptyBody, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 18.5.sp)
+                Text(ui.mirrorEmptyTitle, color = palette.primary, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(ui.mirrorEmptyBody, color = palette.muted, fontSize = 13.sp, lineHeight = 18.5.sp)
             }
             return@Column
         }
@@ -78,28 +79,29 @@ private fun SynodicAnalyticsCard(
     onOpenArcana: (Int) -> Unit,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     val maxElCount = (analytics.elementCounts.values.maxOrNull() ?: 1).coerceAtLeast(1)
 
     TarotMatteCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(ui.mirrorCycleTitle, color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Text("${analytics.resonatedCount} ✓ · ${analytics.differentCount} ≠", color = LunariumColors.AccentSilver, fontSize = 11.5.sp)
+            Text("${analytics.resonatedCount} ✓ · ${analytics.differentCount} ≠", color = palette.secondary, fontSize = 11.5.sp)
         }
 
-        Text(LunarTarotCopy.synodicInsight(analytics, lang), color = LunariumColors.Text, fontSize = 13.sp, lineHeight = 18.5.sp)
+        Text(LunarTarotCopy.synodicInsight(analytics, lang), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
 
         if (analytics.topArcana.isNotEmpty()) {
-            Text(ui.mirrorRecurringLabel, color = LunariumColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(ui.mirrorRecurringLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 analytics.topArcana.forEach { (idx, count) ->
                     val meta = TarotDeckCatalog.metaFor(idx)
                     val copy = LunarTarotCopy.arcana(idx, lang)
                     Text(
                         text = "${meta.romanNumeral} ${copy.title} ×$count",
-                        color = LunariumColors.Text,
+                        color = palette.primary,
                         fontSize = 11.5.sp,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp))
-                            .background(Color(0x3D161E34))
+                            .background(palette.badgeBg)
                             .border(0.7.dp, LunariumColors.AccentGold.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
                             .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onOpenArcana(idx) }
                             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -108,31 +110,31 @@ private fun SynodicAnalyticsCard(
             }
         }
 
-        Text(ui.mirrorElementsLabel, color = LunariumColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(ui.mirrorElementsLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             TarotElement.entries.forEach { el ->
                 val cnt = analytics.elementCounts[el] ?: 0
                 val frac = (cnt.toFloat() / maxElCount.toFloat()).coerceIn(0f, 1f)
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(LunarTarotCopy.elementLabel(el, lang), color = LunariumColors.AccentSilver, fontSize = 11.5.sp, modifier = Modifier.width(64.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF141A2C))) {
+                    Text(LunarTarotCopy.elementLabel(el, lang), color = palette.secondary, fontSize = 11.5.sp, modifier = Modifier.width(64.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.insetSurface)) {
                         if (frac > 0f) {
                             Box(modifier = Modifier.fillMaxWidth(frac).fillMaxHeight().background(LunariumColors.AccentGold.copy(alpha = 0.65f)))
                         }
                     }
-                    Text("$cnt", color = LunariumColors.Muted, fontSize = 11.sp, modifier = Modifier.width(20.dp))
+                    Text("$cnt", color = palette.muted, fontSize = 11.sp, modifier = Modifier.width(20.dp))
                 }
             }
         }
 
         val totalSplit = (analytics.waxingCount + analytics.waningCount).coerceAtLeast(1)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${ui.mirrorWaveLabel}: ↑ ${analytics.waxingCount} / ↓ ${analytics.waningCount}", color = LunariumColors.AccentSilver, fontSize = 11.5.sp)
-            Text("${(analytics.waxingCount * 100 / totalSplit)}% / ${(analytics.waningCount * 100 / totalSplit)}%", color = LunariumColors.Muted, fontSize = 11.sp)
+            Text("${ui.mirrorWaveLabel}: ↑ ${analytics.waxingCount} / ↓ ${analytics.waningCount}", color = palette.secondary, fontSize = 11.5.sp)
+            Text("${(analytics.waxingCount * 100 / totalSplit)}% / ${(analytics.waningCount * 100 / totalSplit)}%", color = palette.muted, fontSize = 11.sp)
         }
 
         if (analytics.stateTopArcana.isNotEmpty()) {
-            Text(ui.mirrorStateLinkLabel, color = LunariumColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(ui.mirrorStateLinkLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 analytics.stateTopArcana.entries.take(3).forEach { (st, idx) ->
                     val meta = TarotDeckCatalog.metaFor(idx)
@@ -152,6 +154,7 @@ private fun MirrorHistoryEntryCard(
     onOpenArcana: (Int) -> Unit,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     var noteDraft by remember(entry.id, entry.note) { mutableStateOf(entry.note) }
     val spreadTitle = remember(entry.isDaily, entry.spreadKind, lang) {
         if (entry.isDaily) ui.feedCardTitle else LunarTarotCopy.spreadMeta(entry.spreadKind, lang).title
@@ -170,13 +173,13 @@ private fun MirrorHistoryEntryCard(
             Text(spreadTitle, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 "${formatCompactDateTime(entry.epochMillis, lang)} · ${entry.lunarDay}",
-                color = LunariumColors.Muted,
+                color = palette.muted,
                 fontSize = 11.sp,
             )
         }
         Text(
             text = cardsLine,
-            color = LunariumColors.Text,
+            color = palette.primary,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.clickable(enabled = entry.cardIndices.isNotEmpty(), role = Role.Button) {
@@ -184,8 +187,8 @@ private fun MirrorHistoryEntryCard(
                 entry.cardIndices.firstOrNull()?.let(onOpenArcana)
             },
         )
-        HorizontalDivider(color = LunariumColors.Border.copy(alpha = 0.5f))
-        Text(ui.resonancePrompt, color = LunariumColors.Muted, fontSize = 11.5.sp)
+        HorizontalDivider(color = palette.divider)
+        Text(ui.resonancePrompt, color = palette.muted, fontSize = 11.5.sp)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TarotMattePill(
                 label = ui.resonanceYes,
@@ -203,18 +206,18 @@ private fun MirrorHistoryEntryCard(
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                    .background(Color(0x33090D18))
-                    .border(0.7.dp, LunariumColors.Border, RoundedCornerShape(10.dp))
+                    .background(palette.insetSurface)
+                    .border(0.7.dp, palette.innerBorder, RoundedCornerShape(10.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 if (noteDraft.isEmpty()) {
-                    Text(ui.resonanceNoteHint, color = LunariumColors.Muted.copy(alpha = 0.7f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                    Text(ui.resonanceNoteHint, color = palette.muted.copy(alpha = 0.72f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
                 }
                 BasicTextField(
                     value = noteDraft,
                     onValueChange = { if (it.length <= 120) noteDraft = it },
                     singleLine = true,
-                    textStyle = TextStyle(color = LunariumColors.Text, fontSize = 12.5.sp),
+                    textStyle = TextStyle(color = palette.primary, fontSize = 12.5.sp),
                     cursorBrush = SolidColor(LunariumColors.AccentGold),
                     modifier = Modifier.fillMaxWidth(),
                 )

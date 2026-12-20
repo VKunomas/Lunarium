@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import kotlin.math.PI
@@ -34,6 +35,18 @@ fun canFireAmbientHaptic(
     suppressAmbientHaptics: Boolean,
     isWindowFocused: Boolean = true,
 ): Boolean = isResumed && isWindowFocused && !reducedMotion && hapticsEnabled && !suppressAmbientHaptics
+
+fun shouldPlaySputnikFlybyHaptics(
+    activeTabIndex: Int,
+    isResumed: Boolean,
+    reducedMotion: Boolean,
+    hapticsEnabled: Boolean,
+    hasModalOverlay: Boolean,
+    isScrubbingMoon: Boolean,
+    activeSputnikPassId: Int,
+): Boolean = activeSputnikPassId != -1 &&
+    activeTabIndex == 0 &&
+    canFireAmbientHaptic(isResumed, reducedMotion, hapticsEnabled, suppressAmbientHaptics = hasModalOverlay || isScrubbingMoon)
 
 fun sputnikPassFade(progress: Float): Float =
     min(1f, min(progress / 0.05f, (1f - progress) / 0.05f)).coerceAtLeast(0f) * 0.96f
@@ -191,15 +204,22 @@ internal class MeteorItem(
     val sxFrac: Float, val syFrac: Float, val fromTop: Boolean, val dx: Float, val dy: Float,
     val crossSec: Float, val tailFrac: Float, val bright: Float, val widthDp: Float, val glow: Boolean,
     var elapsedSec: Float = 0f, var hapticChecked: Boolean = false,
+    val reverseDir: Boolean = false, val foregroundOfMoon: Boolean = false,
 )
 
-internal fun DrawScope.drawMeteors(meteors: List<MeteorItem>) {
+internal fun DrawScope.drawMeteors(meteors: List<MeteorItem>, foregroundOnly: Boolean? = null) {
     val diag = hypot(size.width, size.height)
     for (m in meteors) {
-        val sx = if (m.fromTop) m.sxFrac * size.width else size.width + 10f * density
+        if (foregroundOnly == true && !m.foregroundOfMoon) continue
+        if (foregroundOnly == false && m.foregroundOfMoon) continue
+        val sx = if (m.fromTop) m.sxFrac * size.width else if (m.reverseDir) -10f * density else size.width + 10f * density
         val sy = if (m.fromTop) -10f * density else m.syFrac * size.height
-        val tLeft = if (m.dx < 0f) (sx + 40f * density) / -m.dx else Float.POSITIVE_INFINITY
-        val dist = min(tLeft, (size.height + 40f * density - sy) / m.dy)
+        val tSide = when {
+            m.dx < 0f -> (sx + 40f * density) / -m.dx
+            m.dx > 0f -> (size.width + 40f * density - sx) / m.dx
+            else -> Float.POSITIVE_INFINITY
+        }
+        val dist = min(tSide, (size.height + 40f * density - sy) / m.dy)
         val travelled = (diag / m.crossSec) * m.elapsedSec
         val tailLen = m.tailFrac * diag
         if (travelled - tailLen >= dist + 40f * density) continue
@@ -230,6 +250,13 @@ internal data class SputnikPass(
     val progress: Float get() = if (dur > 0f) (elapsed / dur).coerceIn(0f, 1f) else 0f
 }
 
+internal const val SPUTNIK_MIN_Y_FRAC = 0.23f
+internal const val SPUTNIK_Y_SPAN_FRAC = 0.35f
+internal const val SPUTNIK_MIN_BEND_FRAC = 0.03f
+internal const val SPUTNIK_MAX_BEND_FRAC = 0.07f
+internal const val SPUTNIK_MAX_ABS_SLOPE = 0.05f
+internal const val SPUTNIK_TOP_BAR_CLEAR_FRAC = 0.145f
+
 internal fun sputnikPassAt(sessionSec: Float): SputnikPass? {
     if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
     val rel = sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC
@@ -241,9 +268,9 @@ internal fun sputnikPassAt(sessionSec: Float): SputnikPass? {
     if (inSlot >= dur) return null
     return SputnikPass(
         passId = idx + 1, elapsed = inSlot, dur = dur,
-        yFrac = 0.12f + rng.nextFloat() * 0.46f, dir = 1f,
-        bendFrac = (if (rng.nextFloat() < 0.5f) -1f else 1f) * (0.04f + rng.nextFloat() * 0.07f),
-        slope = (rng.nextFloat() - 0.5f) * 0.12f, rollSec = 15f + rng.nextFloat() * 7f,
+        yFrac = SPUTNIK_MIN_Y_FRAC + rng.nextFloat() * SPUTNIK_Y_SPAN_FRAC, dir = 1f,
+        bendFrac = (if (rng.nextFloat() < 0.5f) -1f else 1f) * (SPUTNIK_MIN_BEND_FRAC + rng.nextFloat() * (SPUTNIK_MAX_BEND_FRAC - SPUTNIK_MIN_BEND_FRAC)),
+        slope = (rng.nextFloat() - 0.5f) * (2f * SPUTNIK_MAX_ABS_SLOPE), rollSec = 15f + rng.nextFloat() * 7f,
         rollPhase = rng.nextFloat() * (2f * PI.toFloat()),
     )
 }
@@ -259,8 +286,13 @@ internal fun sputnikPosition(pass: SputnikPass, width: Float, height: Float, den
 internal fun DrawScope.drawSputnikPass(
     pass: SputnikPass,
     labelLayout: TextLayoutResult,
-    sputnikCatches: Int = 0,
+    goldenAuraStrength: Float,
     tapPulseProgress: Float = -1f,
+    ringCount: Int = 0,
+    ringFade: Float = 0f,
+    dischargeProgress: Float = -1f,
+    tapPattern: SputnikSignalPattern = SputnikSignalPattern.RADIO_RIPPLE,
+    tapPatternSeed: Int = 0,
 ) {
     val k = pass.progress
     val p = sputnikPosition(pass, size.width, size.height, density)
@@ -269,53 +301,28 @@ internal fun DrawScope.drawSputnikPass(
     val fade = sputnikPassFade(k)
     val rho = pass.rollPhase + (2f * PI.toFloat()) * (pass.elapsed / pass.rollSec)
     val bodyR = 12.6f * density
-    val golden = sputnikCatches >= 1
+    val aura = goldenAuraStrength.coerceIn(0f, 1f)
     withTransform({ translate(p.x, p.y); rotate(angDeg, pivot = Offset.Zero) }) {
-        if (golden) {
+        if (aura > 0.01f) {
             val haloR = bodyR * 2.3f
             drawCircle(
-                brush = Brush.radialGradient(listOf(Color(0xFFFFD878).copy(alpha = 0.34f * fade), Color.Transparent), Offset.Zero, haloR),
+                brush = Brush.radialGradient(listOf(Color(0xFFFFD878).copy(alpha = 0.34f * aura * fade), Color.Transparent), Offset.Zero, haloR),
                 radius = haloR, center = Offset.Zero,
             )
         }
-        drawSputnikAntennas(bodyR, rho, fade, front = false, golden = golden)
-        drawCircle(
-            brush = Brush.radialGradient(listOf(Color(0xFFF6F9FF), Color(0xFFA2ACBD), Color(0xFF454D5D)), Offset(-bodyR * 0.25f, -bodyR * 0.25f), bodyR * 1.4f),
-            radius = bodyR, center = Offset.Zero, alpha = fade,
-        )
-        if (golden) {
-            drawCircle(Color(0xFFFFDC82).copy(alpha = 0.80f * fade), radius = bodyR * 1.07f, center = Offset.Zero, style = Stroke(1.35f * density))
-        }
-        val seamHalf = bodyR * 0.94f
-        drawLine(Color(0xFF282F3D).copy(alpha = 0.62f * fade), Offset(-0.45f * density, -seamHalf), Offset(-0.45f * density, seamHalf), 0.95f * density, StrokeCap.Round)
-        drawLine(Color(0xFFEAF0FA).copy(alpha = 0.52f * fade), Offset(0.65f * density, -seamHalf), Offset(0.65f * density, seamHalf), 0.85f * density, StrokeCap.Round)
-        val glint = max(0f, cos(rho - 0.6f)).pow(20f)
-        if (glint > 0.02f) {
-            val glintColor = if (golden) Color(0xFFFFEAAD) else Color.White
-            drawCircle(glintColor.copy(alpha = glint * fade), bodyR * 0.55f, Offset(-bodyR * 0.3f, -bodyR * 0.35f))
-        }
-        drawSputnikAntennas(bodyR, rho, fade, front = true, golden = golden)
-        if (sputnikCatches >= 3) {
+        drawSputnikAntennas(bodyR, rho, fade, front = false, aura = aura)
+        drawSputnikSphereBody(bodyR, rho, pass.elapsed, fade, aura)
+        drawSputnikAntennas(bodyR, rho, fade, front = true, aura = aura)
+        if (aura > 0.25f) {
             val autoCycle = (pass.elapsed % 2.6f) / 2.6f
             if (autoCycle < 0.36f) {
                 val pAuto = autoCycle / 0.36f
-                drawCircle(Color(0xFFFFD97D).copy(alpha = 0.36f * (1f - pAuto) * fade), radius = bodyR * (1.25f + 2.5f * pAuto), center = Offset.Zero, style = Stroke(1.1f * density))
+                drawCircle(Color(0xFFFFD97D).copy(alpha = 0.36f * aura * (1f - pAuto) * fade), radius = bodyR * (1.25f + 2.5f * pAuto), center = Offset.Zero, style = Stroke(1.1f * density))
             }
         }
-        if (tapPulseProgress in 0f..1f) {
-            val pulseColor = if (golden) Color(0xFFFFDF8E) else Color(0xFF9BE6FF)
-            val a1 = (1f - tapPulseProgress).pow(1.4f) * 0.82f * fade
-            drawCircle(pulseColor.copy(alpha = a1), radius = bodyR * (1.2f + 4.4f * tapPulseProgress), center = Offset.Zero, style = Stroke(1.45f * density))
-            if (tapPulseProgress > 0.16f) {
-                val p2 = ((tapPulseProgress - 0.16f) / 0.84f).coerceIn(0f, 1f)
-                drawCircle(pulseColor.copy(alpha = (1f - p2).pow(1.4f) * 0.58f * fade), radius = bodyR * (1.2f + 3.8f * p2), center = Offset.Zero, style = Stroke(1.1f * density))
-            }
-            if (tapPulseProgress < 0.40f) {
-                val gAlpha = (1f - tapPulseProgress / 0.40f) * 0.92f * fade
-                val gR = bodyR * 1.75f
-                drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = gAlpha), pulseColor.copy(alpha = gAlpha * 0.45f), Color.Transparent), Offset.Zero, gR), gR, Offset.Zero)
-            }
-        }
+        drawSputnikAccumulatedRings(bodyR, fade, ringCount, ringFade, pass.passId, pass.elapsed)
+        drawSputnikDischargeBurst(bodyR, fade, dischargeProgress, pass.passId)
+        drawSputnikTapPattern(tapPattern, bodyR, fade, tapPulseProgress, aura, tapPatternSeed)
     }
     val labelAlpha = (0.44f * sputnikLabelAlpha(k) * fade).coerceIn(0f, 0.44f)
     if (labelAlpha > 0.01f) {
@@ -327,9 +334,9 @@ internal fun DrawScope.drawSputnikPass(
     }
 }
 
-private fun DrawScope.drawSputnikAntennas(bodyR: Float, rho: Float, fade: Float, front: Boolean, golden: Boolean = false) {
+private fun DrawScope.drawSputnikAntennas(bodyR: Float, rho: Float, fade: Float, front: Boolean, aura: Float = 0f) {
     val cosSweep = cos(0.61f); val sinSweep = sin(0.61f)
-    val mountBase = if (golden) Color(0xFFE7C278) else Color(0xFF99A5BA)
+    val mountBase = lerp(Color(0xFF99A5BA), Color(0xFFE7C278), aura)
     for (i in 0 until 4) {
         val phi = 0.785f + i * 1.571f + rho; val zTip = sinSweep * sin(phi)
         if ((zTip >= 0f) != front) continue
@@ -337,9 +344,10 @@ private fun DrawScope.drawSputnikAntennas(bodyR: Float, rho: Float, fade: Float,
         val dirX = -cosSweep; val dirY = sinSweep * cos(phi)
         val depthAlpha = (0.62f + 0.34f * zTip).coerceIn(0.35f, 0.96f) * fade
         val mountStart = Offset(dirX * bodyR * 0.36f, dirY * bodyR * 0.36f); val mountEnd = Offset(dirX * bodyR * 0.78f, dirY * bodyR * 0.78f)
-        drawLine(mountBase.copy(alpha = (depthAlpha * 0.92f).coerceIn(0f, 1f)), mountStart, mountEnd, 2.5f * density, StrokeCap.Round)
+        drawLine(mountBase.copy(alpha = (depthAlpha * (0.92f + 0.08f * aura)).coerceIn(0f, 1f)), mountStart, mountEnd, 2.5f * density, StrokeCap.Round)
+        if (aura > 0.05f) drawLine(Color(0xFFFFF6DC).copy(alpha = (depthAlpha * 0.52f * aura).coerceIn(0f, 1f)), mountStart, mountEnd, 0.75f * density, StrokeCap.Round)
         val midPt = Offset(dirX * antLen * 0.52f, dirY * antLen * 0.52f); val tipPt = Offset(dirX * antLen, dirY * antLen)
-        val rodColor = Color(0xFFDCE4F2).copy(alpha = depthAlpha)
+        val rodColor = lerp(Color(0xFFDCE4F2), Color(0xFFFFF3D4), aura * 0.35f).copy(alpha = depthAlpha)
         drawLine(rodColor, mountEnd, midPt, 1.25f * density, StrokeCap.Round)
         drawLine(rodColor, midPt, tipPt, 0.85f * density, StrokeCap.Round)
     }

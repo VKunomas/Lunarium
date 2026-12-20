@@ -22,8 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lunarium.data.LunarTarotMirrorStore
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.*
@@ -31,8 +29,10 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.passport.LunarTarotCardExporter
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -59,6 +59,7 @@ fun LunarTarotSanctuarySheet(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     val ui = remember(lang) { LunarTarotCopy.ui(lang) }
     val nowMillis = remember { System.currentTimeMillis() }
     val dayYmd = remember(nowMillis) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMillis)) }
@@ -78,9 +79,9 @@ fun LunarTarotSanctuarySheet(
     LaunchedEffect(toastMsg) { if (toastMsg != null) { delay(2200L); toastMsg = null } }
     val isSavedToday = remember(mirrorEntries, dayYmd) { mirrorEntries.any { it.isDaily && it.dayYmd == dayYmd } }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.94f) { requestDismiss ->
         Box(
-            modifier = Modifier.fillMaxSize().background(Color(0xF2050812)).drawBehind {
+            modifier = Modifier.fillMaxSize().drawBehind {
                 val c = Offset(size.width * 0.5f, size.height * 0.16f); val r = size.minDimension * 0.68f
                 drawCircle(Brush.radialGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.10f), Color.Transparent), c, r), r, c)
             },
@@ -91,19 +92,19 @@ fun LunarTarotSanctuarySheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         MoonDiskCanvas(moonInfo.phase, moonInfo.illum, 38.dp, phaseLabel, interactive = false, animateIdle = false, renderSizePx = 192)
                         Column(Modifier.weight(1f)) {
-                            Text(ui.sanctuaryTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$phaseLabel · ${if (lang == AppLanguage.RU) "$lunarDay-й лунный день" else "Lunar day $lunarDay"}", color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(ui.sanctuaryTitle, color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$phaseLabel · ${if (lang == AppLanguage.RU) "$lunarDay-й лунный день" else "Lunar day $lunarDay"}", color = palette.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
-                    LunariumCloseCircleButton(contentDescription = ui.closeContentDesc, onClick = onDismiss)
+                    LunariumModalActionPair(topic = ModalHelpTopic.TAROT_SANCTUARY, lang = lang, onClose = requestDismiss)
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp))
-                        .background(Color(0x4D0B1020)).border(0.8.dp, LunariumColors.Border, RoundedCornerShape(14.dp)).padding(4.dp),
+                        .background(palette.insetSurface).border(0.8.dp, palette.outerCardBorder, RoundedCornerShape(14.dp)).padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     listOf(
@@ -115,20 +116,20 @@ fun LunarTarotSanctuarySheet(
                         val active = selectedTab == tab
                         Box(
                             modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                                .background(if (active) Color(0x52172038) else Color.Transparent)
+                                .background(if (active) palette.badgeBg else Color.Transparent)
                                 .then(if (active) Modifier.border(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.55f), RoundedCornerShape(10.dp)) else Modifier)
                                 .clickable(role = Role.Tab) { LunariumHaptics.tickSoftTap(view); selectedTab = tab }
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(label, color = if (active) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, color = if (active) LunariumColors.AccentGold else palette.muted, fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
 
                 Surface(
-                    color = Color(0xD90B1020), shape = RoundedCornerShape(22.dp),
-                    border = BorderStroke(0.95.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth().weight(1f),
+                    color = palette.elevatedCardSurface, shape = RoundedCornerShape(22.dp),
+                    border = BorderStroke(0.95.dp, palette.outerHeroBorder), modifier = Modifier.fillMaxWidth().weight(1f),
                 ) {
                     Box(Modifier.fillMaxSize()) {
                         when (selectedTab) {
@@ -159,7 +160,7 @@ fun LunarTarotSanctuarySheet(
                         }
 
                         androidx.compose.animation.AnimatedVisibility(visible = toastMsg != null, modifier = Modifier.align(Alignment.BottomCenter).padding(14.dp)) {
-                            Surface(color = Color(0xEB10172C), shape = RoundedCornerShape(999.dp), border = BorderStroke(0.9.dp, LunariumColors.AccentGold.copy(alpha = 0.65f))) {
+                            Surface(color = palette.elevatedCardSurface, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.9.dp, LunariumColors.AccentGold.copy(alpha = 0.65f))) {
                                 Text(toastMsg.orEmpty(), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                             }
                         }
@@ -172,9 +173,10 @@ fun LunarTarotSanctuarySheet(
 
 @Composable
 internal fun TarotMatteCard(content: @Composable ColumnScope.() -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     Column(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x4D10162A))
-            .border(0.75.dp, LunariumColors.Border, RoundedCornerShape(14.dp)).padding(13.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(palette.cardSurface)
+            .border(0.75.dp, palette.outerCardBorder, RoundedCornerShape(14.dp)).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp),
         content = content,
     )
@@ -182,26 +184,28 @@ internal fun TarotMatteCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun TarotMattePill(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     Surface(
-        color = if (selected) Color(0x5218213A) else Color(0x330E1424),
+        color = if (selected) palette.badgeBg else palette.insetSurface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.68f) else LunariumColors.Border),
+        border = BorderStroke(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.68f) else palette.innerBorder),
         modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
     ) {
-        Text(label, color = if (selected) LunariumColors.AccentGold else LunariumColors.AccentSilver, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
+        Text(label, color = if (selected) LunariumColors.AccentGold else palette.secondary, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp))
     }
 }
 
 @Composable
 internal fun TarotInfoBadge(label: String, accent: Boolean = false) {
+    val palette = LocalMyMoonTextPalette.current
     Text(
         text = label,
-        color = if (accent) LunariumColors.AccentGold else LunariumColors.AccentSilver,
+        color = if (accent) LunariumColors.AccentGold else palette.badgeText,
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
-        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(Color(0x3D12182D))
-            .border(0.7.dp, if (accent) LunariumColors.AccentGold.copy(alpha = 0.45f) else LunariumColors.Border, RoundedCornerShape(999.dp))
+        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(palette.badgeBg)
+            .border(0.7.dp, if (accent) LunariumColors.AccentGold.copy(alpha = 0.45f) else palette.innerBorder, RoundedCornerShape(999.dp))
             .padding(horizontal = 9.dp, vertical = 3.dp),
     )
 }

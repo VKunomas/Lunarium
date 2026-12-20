@@ -1,8 +1,8 @@
 package app.lunarium.ui.components
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -16,17 +16,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -38,13 +44,17 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.ui.LunariumTab
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.random.Random
 
 @Composable
 fun LunariumTopBar(
     brand: String,
     settingsCd: String,
-    updateAvailable: Boolean,
     hasSeenObservatoryBadge: Boolean = true,
     reducedMotion: Boolean = false,
     skyAtlasCd: String = "",
@@ -82,16 +92,11 @@ fun LunariumTopBar(
                 onOpenTelescope = onOpenTelescope,
                 onOpenMoonDance = onOpenMoonDance,
             )
-            Box {
-                LunariumGoldIconCircleButton(
-                    icon = LunariumIcons.SettingsGear,
-                    contentDescription = settingsCd,
-                    onClick = onOpenSettings,
-                )
-                if (updateAvailable) {
-                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(8.dp).clip(CircleShape).background(LunariumColors.ScrubGold))
-                }
-            }
+            LunariumGoldIconCircleButton(
+                icon = LunariumIcons.SettingsGear,
+                contentDescription = settingsCd,
+                onClick = onOpenSettings,
+            )
         }
     }
 }
@@ -115,6 +120,9 @@ private fun ObservatoryTopCapsule(
     val segmentPath = remember { Path() }
     val pathMeasure = remember { PathMeasure() }
 
+    val capsulePulse = (fx.iconSparkles.maxOrNull() ?: 0f).coerceIn(0f, 1f)
+    val capsuleBorder = lerp(LunariumColors.Border, LunariumColors.AccentGold.copy(alpha = 0.62f), capsulePulse * 0.48f)
+
     Box(contentAlignment = Alignment.Center) {
         Box(contentAlignment = Alignment.Center) {
             Row(
@@ -122,7 +130,7 @@ private fun ObservatoryTopCapsule(
                     .height(44.dp)
                     .clip(shape)
                     .background(LunariumColors.SurfaceGlass)
-                    .border(0.85.dp, LunariumColors.Border, shape)
+                    .border((0.85f + 0.25f * capsulePulse).dp, capsuleBorder, shape)
                     .padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -189,6 +197,9 @@ private fun ObservatoryTopCapsule(
     }
 }
 
+internal val LUNARIUM_CONTROL_HEIGHT = 36.dp
+internal val LUNARIUM_BADGE_HEIGHT = 24.dp
+
 @Composable
 fun LunariumCloseCircleButton(
     contentDescription: String,
@@ -197,26 +208,57 @@ fun LunariumCloseCircleButton(
 ) = LunariumGoldCloseButton(onClick = onClick, contentDescription = contentDescription, modifier = modifier)
 
 @Composable
-fun LunariumExpandCircleButton(contentDescription: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun LunariumExpandCircleButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    allowPeriodicBreath: Boolean = false,
+) {
+    val context = LocalContext.current
     val view = LocalView.current
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    val staggerMs = remember { Random.nextLong(180L, 680L) }
+    val gleam = remember { Animatable(0f) }
+    LaunchedEffect(reducedMotion, allowPeriodicBreath) {
+        if (reducedMotion) { gleam.snapTo(0f); return@LaunchedEffect }
+        delay(staggerMs)
+        gleam.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+        gleam.animateTo(0f, tween(680, easing = FastOutSlowInEasing))
+        if (allowPeriodicBreath) {
+            while (true) {
+                delay(15_000L)
+                gleam.animateTo(0.65f, tween(650, easing = FastOutSlowInEasing))
+                gleam.animateTo(0f, tween(750, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    val g = gleam.value.coerceIn(0f, 1f)
+    val borderCol = lerp(LunariumNavTokens.GoldBorder, Color(0xFFFFE59E), g * 0.85f)
+    val fillCol = lerp(LunariumNavTokens.DarkCircleFill, LunariumColors.AccentGold.copy(alpha = 0.16f), g * 0.55f)
+    val arrowCol = lerp(LunariumColors.AccentGold, Color(0xFFFFF4CF), g * 0.70f)
     Box(
-        modifier = modifier.size(32.dp).clip(CircleShape).background(LunariumNavTokens.DarkCircleFill)
-            .border(0.9.dp, LunariumNavTokens.GoldBorder, CircleShape)
+        modifier = modifier.size(LUNARIUM_CONTROL_HEIGHT).clip(CircleShape).background(fillCol)
+            .border((1.0f + 0.55f * g).dp, borderCol, CircleShape)
             .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onClick() }
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(modifier = Modifier.size(13.dp)) {
+        Canvas(modifier = Modifier.size(14.5.dp)) {
             val s = size.minDimension; val stroke = 1.55.dp.toPx()
-            drawLine(LunariumColors.AccentGold, Offset(s * 0.24f, s * 0.76f), Offset(s * 0.76f, s * 0.24f), stroke, StrokeCap.Round)
+            drawLine(arrowCol, Offset(s * 0.24f, s * 0.76f), Offset(s * 0.76f, s * 0.24f), stroke, StrokeCap.Round)
             val head = Path().apply { moveTo(s * 0.34f, s * 0.24f); lineTo(s * 0.76f, s * 0.24f); lineTo(s * 0.76f, s * 0.66f) }
-            drawPath(head, LunariumColors.AccentGold, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(head, arrowCol, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
 
 @Composable
-fun LunariumBottomBar(selectedTab: LunariumTab, strings: LunariumStrings, onSelectTab: (LunariumTab) -> Unit) {
+fun LunariumBottomBar(
+    selectedTab: LunariumTab,
+    strings: LunariumStrings,
+    tabProgress: Float = selectedTab.ordinal.toFloat(),
+    onSelectTab: (LunariumTab) -> Unit,
+) {
     val tabs = listOf(
         Triple(LunariumTab.MOON, strings.tabMoon, LunariumIcons.MoonTab),
         Triple(LunariumTab.CALENDAR, strings.tabCalendar, LunariumIcons.CalendarTab),
@@ -229,50 +271,46 @@ fun LunariumBottomBar(selectedTab: LunariumTab, strings: LunariumStrings, onSele
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp),
-        ) {
-            val selectedIdx = tabs.indexOfFirst { it.first == selectedTab }.coerceAtLeast(0)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp)) {
             val slotWidth = maxWidth / tabs.size
-            val indicatorOffset by animateDpAsState(
-                targetValue = slotWidth * selectedIdx,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
-                label = "bottomBarCapsuleOffset",
+            val clampedProgress = tabProgress.coerceIn(0f, (tabs.size - 1).toFloat())
+            var prevProgress by remember { mutableFloatStateOf(clampedProgress) }
+            var motionDir by remember { mutableFloatStateOf(1f) }
+            SideEffect {
+                val delta = clampedProgress - prevProgress
+                if (abs(delta) > 0.002f) { motionDir = if (delta > 0f) 1f else -1f; prevProgress = clampedProgress }
+            }
+            val isMoving = abs(clampedProgress - clampedProgress.roundToInt()) > 0.008f || abs(clampedProgress - selectedTab.ordinal) > 0.008f
+            val motionAlpha by animateFloatAsState(
+                targetValue = if (isMoving) 1f else 0f,
+                animationSpec = tween(durationMillis = if (isMoving) 90 else 220, easing = FastOutSlowInEasing),
+                label = "bottom_bar_shimmer",
             )
             Box(modifier = Modifier.matchParentSize()) {
                 Box(
-                    modifier = Modifier
-                        .offset(x = indicatorOffset)
-                        .width(slotWidth)
-                        .fillMaxHeight()
+                    modifier = Modifier.offset(x = slotWidth * clampedProgress).width(slotWidth).fillMaxHeight()
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    LunariumColors.AccentGold.copy(alpha = 0.17f),
-                                    LunariumColors.AccentGold.copy(alpha = 0.08f),
-                                ),
-                            ),
-                        )
-                        .border(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.28f), RoundedCornerShape(14.dp)),
+                        .background(Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.17f + 0.05f * motionAlpha), LunariumColors.AccentGold.copy(alpha = 0.08f + 0.03f * motionAlpha))))
+                        .drawBehind {
+                            if (motionAlpha > 0.01f) {
+                                val c = Offset(size.width * (0.5f + motionDir * 0.28f), size.height * 0.45f)
+                                val r = size.maxDimension * 0.72f
+                                drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF2C9).copy(alpha = 0.24f * motionAlpha), Color.Transparent), c, r), r, c)
+                            }
+                        }
+                        .border(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.28f + 0.16f * motionAlpha), RoundedCornerShape(14.dp)),
                 ) {
                     Box(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 1.dp)
-                            .width(24.dp)
-                            .height(2.dp)
-                            .clip(CircleShape)
-                            .background(LunariumColors.ScrubGold.copy(alpha = 0.82f)),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp)
+                            .width(24.dp).height(2.dp).clip(CircleShape).background(LunariumColors.ScrubGold.copy(alpha = 0.82f)),
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                tabs.forEach { (tab, label, icon) ->
-                    BottomTabItem(label, icon, selectedTab == tab, { onSelectTab(tab) }, Modifier.weight(1f))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                tabs.forEachIndexed { idx, (tab, label, icon) ->
+                    val glowFraction = (1f - abs(clampedProgress - idx)).coerceIn(0f, 1f)
+                    val passPulse = ((1f - abs(clampedProgress - idx) / 0.85f).coerceIn(0f, 1f)) * motionAlpha
+                    BottomTabItem(label, icon, selectedTab == tab, glowFraction, passPulse, { onSelectTab(tab) }, Modifier.weight(1f))
                 }
             }
         }
@@ -280,16 +318,21 @@ fun LunariumBottomBar(selectedTab: LunariumTab, strings: LunariumStrings, onSele
 }
 
 @Composable
-private fun BottomTabItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tint by animateColorAsState(
-        targetValue = if (selected) LunariumColors.AccentGold else LunariumColors.Muted,
-        animationSpec = tween(durationMillis = 180),
-        label = "bottomTabTint",
-    )
+private fun BottomTabItem(
+    label: String, icon: ImageVector, selected: Boolean, activeFraction: Float,
+    passPulse: Float, onClick: () -> Unit, modifier: Modifier = Modifier,
+) {
+    val baseTint = lerp(LunariumColors.Muted, LunariumColors.AccentGold, activeFraction.coerceIn(0f, 1f))
+    val tint = lerp(baseTint, Color(0xFFFFF0C4), (passPulse * 0.45f).coerceIn(0f, 1f))
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable(role = Role.Tab, onClick = onClick)
+            .drawBehind {
+                if (passPulse > 0.01f) {
+                    val c = Offset(size.width * 0.5f, size.height * 0.40f)
+                    val r = size.minDimension * 0.62f
+                    drawCircle(Brush.radialGradient(listOf(LunariumColors.ScrubGold.copy(alpha = 0.22f * passPulse), Color.Transparent), c, r), r, c)
+                }
+            }
             .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -60,14 +60,14 @@ private val SAPPHIRE_NEBULA_VEILS = listOf(
 )
 
 private val BEACON_STARS = listOf(
-    BeaconStar(0.14f, 0.16f, 1.85f, 11.5f, 8.5f, Color(0xFFDCE8FF), 0.84f, 0.4f, 0.78f, 24f),
-    BeaconStar(0.81f, 0.14f, 1.75f, 10.5f, 7.5f, Color(0xFFFFE3B0), 0.80f, 1.7f, 0.62f, 28f),
-    BeaconStar(0.36f, 0.29f, 1.50f, 8.5f, 6.2f, Color(0xFFECEFF8), 0.74f, 2.9f, 0.88f, 20f),
-    BeaconStar(0.67f, 0.33f, 1.65f, 9.8f, 7.0f, Color(0xFFFFCCA8), 0.76f, 4.1f, 0.71f, 26f),
-    BeaconStar(0.19f, 0.54f, 1.55f, 9.0f, 6.5f, Color(0xFFDCE8FF), 0.75f, 5.2f, 0.66f, 30f),
-    BeaconStar(0.88f, 0.57f, 1.80f, 11.0f, 8.0f, Color(0xFFECEFF8), 0.82f, 0.9f, 0.74f, 25f),
-    BeaconStar(0.44f, 0.71f, 1.60f, 9.5f, 6.8f, Color(0xFFFFE3B0), 0.73f, 3.5f, 0.82f, 32f),
-    BeaconStar(0.73f, 0.82f, 1.48f, 8.2f, 6.0f, Color(0xFFFFCCA8), 0.70f, 2.2f, 0.69f, 22f),
+    BeaconStar(0.14f, 0.16f, 1.85f, 11.5f, 8.5f, Color(0xFFDCE8FF), 0.84f, 0.4f, 0.48f, 24f),
+    BeaconStar(0.81f, 0.14f, 1.75f, 10.5f, 7.5f, Color(0xFFFFE3B0), 0.80f, 1.7f, 0.38f, 28f),
+    BeaconStar(0.36f, 0.29f, 1.50f, 8.5f, 6.2f, Color(0xFFECEFF8), 0.74f, 2.9f, 0.55f, 20f),
+    BeaconStar(0.67f, 0.33f, 1.65f, 9.8f, 7.0f, Color(0xFFFFCCA8), 0.76f, 4.1f, 0.44f, 26f),
+    BeaconStar(0.19f, 0.54f, 1.55f, 9.0f, 6.5f, Color(0xFFDCE8FF), 0.75f, 5.2f, 0.41f, 30f),
+    BeaconStar(0.88f, 0.57f, 1.80f, 11.0f, 8.0f, Color(0xFFECEFF8), 0.82f, 0.9f, 0.46f, 25f),
+    BeaconStar(0.44f, 0.71f, 1.60f, 9.5f, 6.8f, Color(0xFFFFE3B0), 0.73f, 3.5f, 0.51f, 32f),
+    BeaconStar(0.73f, 0.82f, 1.48f, 8.2f, 6.0f, Color(0xFFFFCCA8), 0.70f, 2.2f, 0.43f, 22f),
 )
 
 fun DrawScope.drawExpressiveSkyBackdrop(
@@ -127,7 +127,7 @@ fun DrawScope.drawExpressiveSkyBackdrop(
         val x = ((rawX % wrapW) + wrapW) % wrapW - beaconMargin
         val y = ((rawY % wrapH) + wrapH) % wrapH - beaconMargin
 
-        val wave = if (reducedMotion) 1f else 0.76f + 0.24f * sin(timeSec * star.speed + star.phase)
+        val wave = if (reducedMotion) 1f else 0.85f + 0.15f * sin(timeSec * star.speed + star.phase)
         val alpha = (star.baseAlpha * wave).coerceIn(0.28f, 1f)
         val pos = Offset(x, y)
         val haloR = star.haloDp.dp.toPx() * (0.90f + 0.18f * wave)

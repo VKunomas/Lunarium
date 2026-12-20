@@ -23,6 +23,7 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.TarotSanctuaryUiCopy
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 
@@ -44,6 +45,7 @@ internal fun LunarTarotSpreadsTab(
     onShareSpread: (TarotSpreadReading) -> Unit,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     var selectedSpread by remember(initialSpread) { mutableStateOf(initialSpread) }
     var pickedIndices by remember(selectedSpread) { mutableStateOf<List<Int>>(emptyList()) }
     var drawSalt by remember(selectedSpread) { mutableLongStateOf(System.currentTimeMillis()) }
@@ -110,11 +112,11 @@ internal fun LunarTarotSpreadsTab(
 
         TarotMatteCard {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(spreadMeta.title, color = LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(spreadMeta.title, color = palette.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 TarotInfoBadge(spreadMeta.durationTag, accent = true)
             }
-            Text(spreadMeta.subtitle, color = LunariumColors.Muted, fontSize = 12.sp)
-            Text(spreadMeta.promptLine, color = LunariumColors.AccentSilver, fontSize = 12.5.sp, fontStyle = FontStyle.Italic)
+            Text(spreadMeta.subtitle, color = palette.muted, fontSize = 12.sp)
+            Text(spreadMeta.promptLine, color = palette.secondary, fontSize = 12.5.sp, fontStyle = FontStyle.Italic)
             if (activeCalibration != null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -124,7 +126,7 @@ internal fun LunarTarotSpreadsTab(
                     )
                     Text(
                         text = ui.detachCalibrationPill,
-                        color = LunariumColors.Muted,
+                        color = palette.muted,
                         fontSize = 11.sp,
                         modifier = Modifier.clip(RoundedCornerShape(999.dp))
                             .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onDetachCalibration() }
@@ -138,7 +140,7 @@ internal fun LunarTarotSpreadsTab(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("${ui.fanPromptPrefix} ${selectedSpread.cardCount}", color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Text("${ui.fanSelectedLabel}: ${pickedIndices.size}/${selectedSpread.cardCount}", color = LunariumColors.AccentSilver, fontSize = 12.sp)
+                    Text("${ui.fanSelectedLabel}: ${pickedIndices.size}/${selectedSpread.cardCount}", color = palette.secondary, fontSize = 12.sp)
                 }
                 TactileTarotFan(
                     selectedIndices = pickedIndices,
@@ -171,7 +173,7 @@ internal fun LunarTarotSpreadsTab(
         if (reading != null && revealed) {
             TarotMatteCard {
                 Text(ui.spreadSynthesisTitle, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(LunarTarotCopy.spreadSynthesis(reading, lang), color = LunariumColors.Text, fontSize = 13.5.sp, lineHeight = 19.sp)
+                Text(LunarTarotCopy.spreadSynthesis(reading, lang), color = palette.primary, fontSize = 13.5.sp, lineHeight = 19.sp)
             }
 
             val focusedCard = reading.cards.getOrElse(focusedSlot) { reading.cards.first() }
@@ -183,16 +185,16 @@ internal fun LunarTarotSpreadsTab(
                     Text(LunarTarotCopy.slotLabel(focusedCard.slotKey, lang), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     TarotInfoBadge(if (focusedCard.isTurned) ui.turnedBadge else ui.uprightBadge, accent = focusedCard.isTurned)
                 }
-                Text("${focusedMeta.romanNumeral} · ${focusedCopy.title}", color = LunariumColors.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(focusedCopy.archetypeKeywords, color = LunariumColors.AccentSilver, fontSize = 12.sp, fontStyle = FontStyle.Italic)
-                HorizontalDivider(color = LunariumColors.Border.copy(alpha = 0.55f))
+                Text("${focusedMeta.romanNumeral} · ${focusedCopy.title}", color = palette.primary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text(focusedCopy.archetypeKeywords, color = palette.secondary, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+                HorizontalDivider(color = palette.divider)
                 Text(
                     text = if (focusedCard.isTurned) "${focusedCopy.directResource} ${focusedCopy.turnedAspectHint}" else focusedCopy.directResource,
-                    color = LunariumColors.Text,
+                    color = palette.primary,
                     fontSize = 13.sp,
                     lineHeight = 18.5.sp,
                 )
-                Text(focusedCopy.reflectionQuestion, color = LunariumColors.AccentSilver, fontSize = 12.5.sp, fontStyle = FontStyle.Italic)
+                Text(focusedCopy.reflectionQuestion, color = palette.secondary, fontSize = 12.5.sp, fontStyle = FontStyle.Italic)
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

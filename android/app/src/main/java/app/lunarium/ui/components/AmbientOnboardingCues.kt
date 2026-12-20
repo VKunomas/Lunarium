@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -33,10 +34,16 @@ import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.PI
 import kotlin.math.cos
 
-private const val AMBIENT_CUE_CYCLE_MS = 10_000f
-private const val AMBIENT_PULSE_START_MS = 400f
-private const val AMBIENT_PULSE_END_MS = 3_800f
-private const val AMBIENT_REDUCED_MOTION_GLOW = 0.55f
+const val CALM_CUE_CYCLE_MS = 7_200f
+const val CALM_REDUCED_MOTION_GLOW = 0.40f
+private const val INHALE_END_MS = 1_200f
+private const val EXHALE_END_MS = 2_800f
+
+/**
+ * True while the unvisited Top Bar Planetarium capsule cue is active.
+ * In-page ambient cues yield to keep strictly one ambient cue active per screen.
+ */
+val LocalTopObservatoryCueActive = staticCompositionLocalOf { false }
 
 /**
  * Identifiers for first-time-only ambient self-onboarding cues stored in `lunarium_prefs`.
@@ -65,35 +72,64 @@ object AmbientCuePrefs {
 }
 
 /**
- * Computes the normalized golden shimmer factor in `[0f, 1f]` for an ambient onboarding cue.
- * Under `reducedMotion`, returns a steady non-animated gold accent factor.
+ * Single-cue-per-screen priority policy: suppresses in-page cues while the Top Bar
+ * Planetarium capsule cue is active. `TIDAL_LOCK` lives inside the full-screen
+ * `MoonDanceDialog` modal where the top bar is covered, so it is never suppressed.
  */
-fun ambientCueGlowFactor(cycleMs: Float, reducedMotion: Boolean): Float {
-    if (reducedMotion) return AMBIENT_REDUCED_MOTION_GLOW
+internal fun shouldSuppressAmbientCue(
+    cueId: AmbientCueId,
+    topObservatoryCueActive: Boolean,
+): Boolean = topObservatoryCueActive && cueId != AmbientCueId.TIDAL_LOCK
+
+/**
+ * Computes the calm, museum-grade single-breath glow factor in `[0f, 1f]` over a `7_200ms` cycle:
+ * gentle raised-cosine inhale `0..1_200ms` (`0 -> 1f`), velvety exhale `1_200..2_800ms` (`1f -> 0f`),
+ * and `4_400ms` of quiet nocturnal rest. Steady `0.40f` under `reducedMotion`.
+ */
+fun calmCueGlowFactor(cycleMs: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion) return CALM_REDUCED_MOTION_GLOW
     if (!cycleMs.isFinite()) return 0f
-    val wrapped = ((cycleMs % AMBIENT_CUE_CYCLE_MS) + AMBIENT_CUE_CYCLE_MS) % AMBIENT_CUE_CYCLE_MS
-    if (wrapped < AMBIENT_PULSE_START_MS || wrapped > AMBIENT_PULSE_END_MS) return 0f
-    val phase = (wrapped - AMBIENT_PULSE_START_MS) / (AMBIENT_PULSE_END_MS - AMBIENT_PULSE_START_MS)
-    return (0.5f * (1f - cos(2f * PI.toFloat() * phase))).coerceIn(0f, 1f)
+    val t = ((cycleMs % CALM_CUE_CYCLE_MS) + CALM_CUE_CYCLE_MS) % CALM_CUE_CYCLE_MS
+    val wave = when {
+        t in 0f..INHALE_END_MS ->
+            0.5f * (1f - cos(PI.toFloat() * t / INHALE_END_MS))
+        t > INHALE_END_MS && t <= EXHALE_END_MS ->
+            0.5f * (1f + cos(PI.toFloat() * (t - INHALE_END_MS) / (EXHALE_END_MS - INHALE_END_MS)))
+        else -> 0f
+    }
+    return wave.coerceIn(0f, 1f)
 }
 
 /**
- * Returns an animated golden pulse (`0f..1f`) while `active` is true, a steady gold accent under
- * `reducedMotion`, or `0f` once the cue has been dismissed/seen.
+ * Computes the normalized golden shimmer factor in `[0f, 1f]` for an ambient onboarding cue.
+ * Shares the unified `7_200ms` single-breath curve; steady `0.40f` under `reducedMotion`.
+ */
+fun ambientCueGlowFactor(cycleMs: Float, reducedMotion: Boolean): Float =
+    calmCueGlowFactor(cycleMs, reducedMotion)
+
+/**
+ * Returns an animated golden breath (`0f..1f`) while `active` is true and not yielded to the
+ * Top Bar Planetarium cue, a steady `0.40f` glow under `reducedMotion`, or `0f` when suppressed/seen.
  */
 @Composable
 fun rememberAmbientCuePulse(
     active: Boolean,
     reducedMotion: Boolean,
+    cueId: AmbientCueId? = null,
 ): Float {
-    if (!active) return 0f
+    val suppressed = shouldSuppressAmbientCue(
+        cueId = cueId ?: AmbientCueId.MOON_WORLD_QUIZ_FLIP,
+        topObservatoryCueActive = LocalTopObservatoryCueActive.current,
+    )
+    val effectiveActive = active && !suppressed
+    if (!effectiveActive) return 0f
     if (reducedMotion) return ambientCueGlowFactor(0f, reducedMotion = true)
     val transition = rememberInfiniteTransition(label = "ambientCuePulse")
     val clockMs by transition.animateFloat(
         initialValue = 0f,
-        targetValue = AMBIENT_CUE_CYCLE_MS,
+        targetValue = CALM_CUE_CYCLE_MS,
         animationSpec = infiniteRepeatable(
-            animation = tween(AMBIENT_CUE_CYCLE_MS.toInt(), easing = LinearEasing),
+            animation = tween(CALM_CUE_CYCLE_MS.toInt(), easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "ambientCueClockMs",
@@ -110,7 +146,11 @@ fun AmbientCueMicroHint(
     modifier: Modifier = Modifier,
     alpha: Float = 1f,
     onClick: (() -> Unit)? = null,
+    cueId: AmbientCueId? = null,
 ) {
+    if (shouldSuppressAmbientCue(cueId ?: AmbientCueId.MOON_WORLD_QUIZ_FLIP, LocalTopObservatoryCueActive.current)) {
+        return
+    }
     val clamped = alpha.coerceIn(0f, 1f)
     if (clamped <= 0.01f) return
     val shape = RoundedCornerShape(999.dp)

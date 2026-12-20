@@ -1,10 +1,10 @@
 # Lunarium / Лунариум
 
-**Offline-First · Native Kotlin + Jetpack Compose · `<= 8 MB` APK · Bilingual (RU / EN)**
+**100% Offline · Native Kotlin + Jetpack Compose · `<= 8 MB` APK · Bilingual (RU / EN)**
 
-**Lunarium** (`app.lunarium`) is a native offline-first Android lunar calendar and Moon companion built with Kotlin, Jetpack Compose, and custom Canvas rendering. All astronomy calculations, widgets, and lunar notifications run **100% offline** on your device using Jean Meeus algorithms; optional network access is used only when the user enables update checks or downloads an in-app update (verified via SHA-256).
+**Lunarium** (`app.lunarium`) is a native, 100% offline Android lunar calendar and Moon companion built with Kotlin, Jetpack Compose, and custom Canvas rendering. All astronomy calculations, widgets, and lunar notifications run **100% offline** on your device using Jean Meeus algorithms, with **zero internet/network (`INTERNET`) or package-install (`REQUEST_INSTALL_PACKAGES`) permissions**, zero analytics, and zero ads. See [PRIVACY.md](PRIVACY.md) for details.
 
-> **По-русски:** **Лунариум** — автономное нативное Android-приложение (Kotlin + Jetpack Compose) о Луне и её фазах. Все астрономические расчёты, виджеты и лунные уведомления работают локально без интернета; сеть используется только по желанию пользователя для проверки и установки обновлений (с проверкой SHA-256).
+> **По-русски:** **Лунариум** — полностью автономное нативное Android-приложение (Kotlin + Jetpack Compose) о Луне и её фазах. Все астрономические расчёты, виджеты и лунные уведомления работают **на 100% офлайн** на вашем устройстве — без разрешений на доступ в интернет и установку пакетов, без аналитики и рекламы. Подробнее — в [PRIVACY.md](PRIVACY.md).
 
 ---
 
@@ -16,7 +16,7 @@
 - **My Moon / Birthday Moon (`MyMoonScreen`, `MyMoonInsightsCard`):** Birth-date entry + native date picker (`1900–2100`), lunar phase and illumination, match with today's Moon, and a daily lunar whisper.
 - **Moon World (`MoonWorldPlaceholderTab`):** Shuffled offline Moon facts with smooth crossfade transitions.
 - **Homescreen Widgets & Offline Alerts:** Glance widgets (**Today's Phase**, **Week Ahead**, **Full Moon Countdown**) and offline Full Moon, New Moon, and lunar eclipse notifications.
-- **Opt-In Seamless In-App Updates:** Optional weekly or manual update check with in-app HTTPS APK download, SHA-256 verification against `SHA256SUMS.txt`, and native installer handoff.
+- **100% Offline & Private:** Requests zero internet (`INTERNET`) or package-install (`REQUEST_INSTALL_PACKAGES`) permissions, runs with zero telemetry, ads, or third-party SDKs, and stores all settings, birth date, journal, and calibration strictly on your device ([Privacy Policy](PRIVACY.md)).
 - **Bilingual UI (`LunariumApp`):** Smooth 4-tab pager across **Луна / Moon**, **Календарь / Calendar**, **Моя Луна / My Moon**, and **Мир Луны / Moon World**, with instant RU / EN switching.
 
 ---
@@ -32,7 +32,7 @@
    sha256sum -c SHA256SUMS.txt
    ```
 4. **Install on your phone:**
-   - Tap the `.apk` file on your Android device (Android 7.0 / API 24 or newer). If prompted, allow **Install unknown apps** for your browser or file manager (or for Lunarium when using in-app updates).
+   - Tap the `.apk` file on your Android device (Android 7.0 / API 24 or newer). If prompted, allow **Install unknown apps** for your browser or file manager. Lunarium itself requests neither internet nor package-install permissions.
 
 ---
 
@@ -57,4 +57,5 @@ When `MOON_KEYSTORE_PATH`, `MOON_KEYSTORE_PASSWORD`, `MOON_KEY_ALIAS`, and `MOON
 ## Credits & License
 
 - **Moon Photo:** NASA/JPL/USGS (Galileo, 1992)
+- **Privacy Policy:** [PRIVACY.md](PRIVACY.md)
 - **License:** [MIT License](LICENSE)

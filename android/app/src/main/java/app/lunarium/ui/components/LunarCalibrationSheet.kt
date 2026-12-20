@@ -21,13 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10gCopy
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
 import java.util.UUID
@@ -93,12 +93,12 @@ fun LunarCalibrationSheet(
         draftSnapshot?.let { LunarCalibrationMath.evaluate(it, synthesis, guidanceVoice, gender) }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(Color(0xE8050814))) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    val palette = LocalMyMoonTextPalette.current
+    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.90f) { requestDismiss ->
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Surface(
-                    color = LunariumColors.SurfaceElevated, shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, LunariumColors.Border), modifier = Modifier.fillMaxSize(),
+                    color = palette.elevatedCardSurface, shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, palette.outerHeroBorder), modifier = Modifier.fillMaxSize(),
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Row(
@@ -106,18 +106,18 @@ fun LunarCalibrationSheet(
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(MyMoonK10gCopy.calibrationSheetTitle(lang), color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${MyMoonK10gCopy.quickPulseTitle(lang)} · ${MyMoonK10gCopy.quickPulseHint(lang)}", color = LunariumColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(MyMoonK10gCopy.calibrationSheetTitle(lang), color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${MyMoonK10gCopy.quickPulseTitle(lang)} · ${MyMoonK10gCopy.quickPulseHint(lang)}", color = palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            LunariumCloseCircleButton(contentDescription = strings.close, onClick = onDismiss)
+                            LunariumModalActionPair(topic = ModalHelpTopic.CALIBRATION, lang = lang, onClose = requestDismiss)
                         }
-                        HorizontalDivider(color = LunariumColors.Border)
+                        HorizontalDivider(color = palette.divider)
 
                         Column(
                             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text(MyMoonK10gCopy.statePrompt(lang), color = LunariumColors.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(MyMoonK10gCopy.statePrompt(lang), color = palette.primary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 CalibrationStateTag.entries.forEach { tag ->
                                     CalibrationPill(MyMoonK10gCopy.stateLabel(tag, lang), stateTag == tag) {
@@ -126,7 +126,7 @@ fun LunarCalibrationSheet(
                                 }
                             }
 
-                            Text(MyMoonK10gCopy.aimPrompt(lang), color = LunariumColors.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(MyMoonK10gCopy.aimPrompt(lang), color = palette.primary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 CalibrationAimTag.entries.forEach { tag ->
                                     CalibrationPill(MyMoonK10gCopy.aimLabel(tag, lang), aimTag == tag) {
@@ -137,13 +137,13 @@ fun LunarCalibrationSheet(
 
                             Row(
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                                    .background(Color(0x3D12182D)).border(0.7.dp, LunariumColors.Border, RoundedCornerShape(12.dp))
+                                    .background(palette.insetSurface).border(0.7.dp, palette.innerBorder, RoundedCornerShape(12.dp))
                                     .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); deepExpanded = !deepExpanded }
                                     .padding(horizontal = 12.dp, vertical = 9.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(MyMoonK10gCopy.deepToggleLabel(deepExpanded, lang), color = LunariumColors.AccentSilver, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
-                                Text(if (deepExpanded) "▴" else "▾", color = LunariumColors.Muted, fontSize = 12.sp)
+                                Text(MyMoonK10gCopy.deepToggleLabel(deepExpanded, lang), color = palette.secondary, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+                                Text(if (deepExpanded) "▴" else "▾", color = palette.muted, fontSize = 12.sp)
                             }
 
                             AnimatedVisibility(visible = deepExpanded) {
@@ -153,7 +153,7 @@ fun LunarCalibrationSheet(
                                     CalibrationSliderRow(clarityLbl, mentalClarity) { mentalClarity = it }
                                     CalibrationSliderRow(groundLbl, emotionalGrounding) { emotionalGrounding = it }
 
-                                    Text(MyMoonK10gCopy.pressurePrompt(lang), color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(MyMoonK10gCopy.pressurePrompt(lang), color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         CalibrationPressureTag.entries.forEach { tag ->
                                             val active = tag in pressureTags
@@ -168,7 +168,7 @@ fun LunarCalibrationSheet(
                                         }
                                     }
 
-                                    Text(MyMoonK10gCopy.needPrompt(lang), color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(MyMoonK10gCopy.needPrompt(lang), color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         CalibrationNeedTag.entries.forEach { tag ->
                                             CalibrationPill(MyMoonK10gCopy.needLabel(tag, lang), needTag == tag) {
@@ -177,19 +177,19 @@ fun LunarCalibrationSheet(
                                         }
                                     }
 
-                                    Text(MyMoonK10gCopy.horizonPrompt(lang), color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(MyMoonK10gCopy.horizonPrompt(lang), color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         CalibrationHorizon.entries.forEach { h ->
                                             val active = horizon == h
                                             Box(
                                                 modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
-                                                    .background(if (active) Color(0x52161C30) else Color(0x300F1422))
-                                                    .border(0.85.dp, if (active) LunariumColors.AccentGold.copy(alpha = 0.65f) else LunariumColors.Border, RoundedCornerShape(12.dp))
+                                                    .background(if (active) palette.badgeBg else palette.insetSurface)
+                                                    .border(0.85.dp, if (active) LunariumColors.AccentGold.copy(alpha = 0.65f) else palette.innerBorder, RoundedCornerShape(12.dp))
                                                     .clickable(role = Role.RadioButton) { LunariumHaptics.tickLensDetent(view); horizon = h }
                                                     .padding(vertical = 9.dp),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Text(MyMoonK10gCopy.horizonLabel(h, lang), color = if (active) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+                                                Text(MyMoonK10gCopy.horizonLabel(h, lang), color = if (active) palette.primary else palette.muted, fontSize = 12.5.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
                                             }
                                         }
                                     }
@@ -205,34 +205,33 @@ fun LunarCalibrationSheet(
                             }
                         }
 
-                        HorizontalDivider(color = LunariumColors.Border)
+                        HorizontalDivider(color = palette.divider)
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             if (initialSnapshot != null) {
                                 OutlinedButton(
-                                    onClick = { LunariumHaptics.tickSoftTap(view); onResetSnapshot(); onDismiss() },
-                                    shape = RoundedCornerShape(12.dp), border = BorderStroke(0.8.dp, LunariumColors.Border),
-                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.SurfaceGlass, contentColor = LunariumColors.Muted),
+                                    onClick = { LunariumHaptics.tickSoftTap(view); onResetSnapshot(); requestDismiss() },
+                                    shape = RoundedCornerShape(12.dp), border = BorderStroke(0.8.dp, palette.innerBorder),
+                                    colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.insetSurface, contentColor = palette.muted),
                                     modifier = Modifier.weight(0.42f),
                                 ) { Text(MyMoonK10gCopy.resetButton(lang), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                             OutlinedButton(
                                 onClick = {
                                     draftSnapshot?.let { snap ->
-                                        LunariumHaptics.tickSoftTap(view); onSaveSnapshot(snap); onDismiss()
+                                        LunariumHaptics.tickSoftTap(view); onSaveSnapshot(snap); requestDismiss()
                                     }
                                 },
                                 enabled = draftSnapshot != null,
                                 shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, if (draftSnapshot != null) LunariumColors.AccentGold.copy(alpha = 0.65f) else LunariumColors.Border),
+                                border = BorderStroke(1.dp, if (draftSnapshot != null) LunariumColors.AccentGold.copy(alpha = 0.65f) else palette.innerBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.AccentGold.copy(alpha = 0.14f), contentColor = LunariumColors.AccentGold),
                                 modifier = Modifier.weight(1f),
                             ) { Text(MyMoonK10gCopy.applyButton(lang), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
                         }
                     }
-                }
             }
         }
     }
@@ -240,23 +239,25 @@ fun LunarCalibrationSheet(
 
 @Composable
 private fun CalibrationPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     Surface(
-        color = if (selected) Color(0x56161D32) else Color(0x300F1422),
+        color = if (selected) palette.badgeBg else palette.insetSurface,
         shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.68f) else LunariumColors.Border),
+        border = BorderStroke(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.68f) else palette.innerBorder),
         modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick),
     ) {
-        Text(label, color = if (selected) LunariumColors.Text else LunariumColors.AccentSilver, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
+        Text(label, color = if (selected) palette.primary else palette.secondary, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
     }
 }
 
 @Composable
 private fun CalibrationSliderRow(label: String, value: Int, onValueChange: (Int) -> Unit) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = LunariumColors.AccentSilver, fontSize = 12.sp)
-            Text("$value", color = LunariumColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = palette.secondary, fontSize = 12.sp)
+            Text("$value", color = palette.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         Slider(
             value = value.toFloat(),
@@ -266,7 +267,7 @@ private fun CalibrationSliderRow(label: String, value: Int, onValueChange: (Int)
                 onValueChange(next)
             },
             valueRange = 0f..100f,
-            colors = SliderDefaults.colors(thumbColor = LunariumColors.AccentGold, activeTrackColor = LunariumColors.AccentGold.copy(alpha = 0.72f), inactiveTrackColor = LunariumColors.Border),
+            colors = SliderDefaults.colors(thumbColor = LunariumColors.AccentGold, activeTrackColor = LunariumColors.AccentGold.copy(alpha = 0.72f), inactiveTrackColor = palette.divider),
         )
     }
 }

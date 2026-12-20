@@ -1,68 +1,43 @@
 package app.lunarium.ui
 
 import android.content.Context
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.unit.Dp
+import androidx.lifecycle.*
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.lunarium.data.LunarJournalStore
 import app.lunarium.data.UserProfilePrefs
-import app.lunarium.domain.astronomy.BirthDateEvaluation
-import app.lunarium.domain.astronomy.BreathingModeId
-import app.lunarium.domain.astronomy.OfflineCityMath
+import app.lunarium.domain.astronomy.*
 import app.lunarium.notifications.LunarAlarmScheduler
-import app.lunarium.ui.components.LunariumBottomBar
-import app.lunarium.ui.components.LunariumTopBar
-import app.lunarium.ui.components.rememberTabTransitionState
-import app.lunarium.ui.components.triggerWelcomeDoubleHaptic
+import app.lunarium.ui.components.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.stringsFor
-import app.lunarium.ui.screens.CalendarScreen
-import app.lunarium.ui.screens.MoonTodayScreen
-import app.lunarium.ui.screens.MoonWorldPlaceholderTab
-import app.lunarium.ui.screens.MyMoonScreen
-import app.lunarium.ui.screens.MyMoonSheetKind
-import app.lunarium.ui.sky.StarSkyCanvas
-import app.lunarium.ui.sky.isSystemReducedMotion
+import app.lunarium.ui.screens.*
+import app.lunarium.ui.sky.*
 import app.lunarium.ui.theme.LunariumTheme
-import app.lunarium.update.UpdateActions
-import app.lunarium.update.UpdateDownloadState
+import app.lunarium.widget.LunariumWidgetUpdater
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
 private const val PREFS_NAME = "lunarium_prefs"
 private const val KEY_LANG = "lang"
-private const val KEY_SEEN_TOP_OBSERVATORY_BADGE = "seen_top_observatory_badge"
 
 enum class LunariumTab { MOON, CALENDAR, MOON_WORLD, MY_MOON }
 
-data class UpdateUiState(
-    val version: String = "1.0.4",
-    val autoCheck: Boolean = false,
-    val status: String = "",
-    val latestVersion: String = "",
-    val available: Boolean = false,
-)
-
 @Composable
 fun LunariumApp(
-    updateState: UpdateUiState,
-    downloadState: UpdateDownloadState,
-    updateActions: UpdateActions,
     requestedTab: LunariumTab? = null,
     moonResetSignal: Int = 0,
     onConsumeRequestedTab: () -> Unit = {},
@@ -75,7 +50,15 @@ fun LunariumApp(
     val prefs = remember(context) { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
     var lang by remember { mutableStateOf(AppLanguage.fromCode(prefs.getString(KEY_LANG, "ru"))) }
     var hapticsEnabled by remember { mutableStateOf(LunariumHaptics.load(context)) }
-    var hasSeenObservatoryBadge by remember { mutableStateOf(prefs.getBoolean(KEY_SEEN_TOP_OBSERVATORY_BADGE, false)) }
+    var observatoryLaunchRecorded by rememberSaveable { mutableStateOf(false) }
+    var observatoryAccentMode by rememberSaveable { mutableStateOf(OnboardingAccentMode.NONE) }
+    LaunchedEffect(Unit) {
+        if (!observatoryLaunchRecorded) {
+            observatoryLaunchRecorded = true
+            val (count, tapped) = UserProfilePrefs.recordObservatoryIconLaunch(context)
+            observatoryAccentMode = if (reducedMotion) OnboardingAccentMode.NONE else evaluateOnboardingAccent(count, tapped)
+        }
+    }
     val strings = remember(lang) { stringsFor(lang) }
     val pagerState = remember {
         PagerState(currentPage = (requestedTab ?: LunariumTab.MOON).ordinal) { LunariumTab.entries.size }
@@ -94,6 +77,14 @@ fun LunariumApp(
     var journalCount by remember { mutableIntStateOf(LunarJournalStore.load(context).size) }
     var journalRefreshTick by remember { mutableIntStateOf(0) }
     var userProfile by remember { mutableStateOf(UserProfilePrefs.load(context)) }
+    var showWelcomeOverlay by remember { mutableStateOf(!userProfile.welcomeCompleted) }
+    var welcomeWasVisible by remember { mutableStateOf(showWelcomeOverlay) }
+    var welcomeCompletedViaSkip by remember { mutableStateOf(false) }
+    var tab1MoonCenterPx by remember { mutableStateOf<Offset?>(null) }
+    var tab1MoonDiskSizeDp by remember { mutableStateOf<Dp?>(null) }
+    var welcomeGlideBirthYmd by remember { mutableStateOf<String?>(null) }
+    var welcomeGlideToken by remember { mutableIntStateOf(0) }
+    var welcomeChromeAlpha by remember { mutableFloatStateOf(1f) }
     var activeMyMoonLens by remember(userProfile.defaultVerdictLens) { mutableStateOf(userProfile.defaultVerdictLens) }
     var latestVerdictQuote by remember { mutableStateOf<String?>(null) }
     var selectedBreathingMode by remember { mutableStateOf(BreathingModeId.LUNAR_SLEEP) }
@@ -112,27 +103,23 @@ fun LunariumApp(
     var overlayResetEpoch by remember { mutableIntStateOf(0) }
 
     fun dismissTransientOverlays() {
-        overlayEpochMillis = null
-        exploreOverlay = null
-        showSettings = false
-        showCityPicker = false
-        showSecrets = false
-        activeMyMoonSheet = null
+        overlayEpochMillis = null; exploreOverlay = null; showSettings = false; showCityPicker = false; showSecrets = false; activeMyMoonSheet = null
     }
 
     fun openObservatoryOverlay(kind: ExploreOverlayKind, millis: Long, featureId: String? = null) {
-        if (!hasSeenObservatoryBadge) {
-            hasSeenObservatoryBadge = true
-            prefs.edit().putBoolean(KEY_SEEN_TOP_OBSERVATORY_BADGE, true).apply()
-        }
+        UserProfilePrefs.markObservatoryIconTapped(context)
+        observatoryAccentMode = OnboardingAccentMode.NONE
         exploreOverlay = ExploreOverlayState(kind, millis, featureId)
     }
 
     suspend fun navigateToPage(target: Int, animate: Boolean, playHaptic: Boolean) {
-        if (playHaptic && target != lastHapticPage) LunariumHaptics.tickTabSwitch(view)
+        val distance = (target - pagerState.currentPage).absoluteValue
+        if (playHaptic && target != lastHapticPage && !(animate && !reducedMotion && distance >= 1)) {
+            LunariumHaptics.tickTabSwitch(view)
+        }
         lastHapticPage = target
         programmaticTargetPage = target
-        try { tabTransition.navigateTo(target, animate = animate) }
+        try { tabTransition.navigateTo(target, animate, playHaptic) { step, total -> LunariumHaptics.tickTabJumpStep(view, step, total) } }
         finally { if (programmaticTargetPage == target) programmaticTargetPage = null }
     }
 
@@ -159,7 +146,7 @@ fun LunariumApp(
     if (moonResetSignal != lastHandledMoonReset) {
         lastHandledMoonReset = moonResetSignal
         dismissTransientOverlays()
-        isScrubbingMoon = false
+        isScrubbingMoon = false; welcomeGlideToken = 0; welcomeGlideBirthYmd = null; welcomeChromeAlpha = 1f
         overlayResetEpoch++
         if (requestedTab == null) {
             lastHapticPage = LunariumTab.MOON.ordinal
@@ -198,7 +185,7 @@ fun LunariumApp(
             welcomePending = false
             scope.launch {
                 withFrameNanos { }
-                delay(720L)
+                delay(380L)
                 if (isResumed && pagerState.currentPage == LunariumTab.MOON.ordinal) {
                     LunariumHaptics.playWelcomePulse(view, reducedMotion)
                 }
@@ -219,73 +206,66 @@ fun LunariumApp(
         }
     }
 
+    LaunchedEffect(showWelcomeOverlay) {
+        if (showWelcomeOverlay) { welcomeWasVisible = true; SkyParallaxBridge.suppressForWelcome = true }
+        else if (welcomeWasVisible) { delay(3_000L); welcomeWasVisible = false; SkyParallaxBridge.suppressForWelcome = false }
+    }
+    DisposableEffect(Unit) { onDispose { SkyParallaxBridge.suppressForWelcome = false } }
     var didInitSettle by remember { mutableStateOf(false) }
     LaunchedEffect(pagerState.settledPage) {
         if (!didInitSettle) { didInitSettle = true; return@LaunchedEffect }
-        if (pagerState.settledPage == LunariumTab.MY_MOON.ordinal) triggerWelcomeDoubleHaptic(haptics, hapticsEnabled)
+        val settled = pagerState.settledPage
+        val fromJump = tabTransition.isJumping || tabTransition.consumeJumpArrivalSuppression(settled)
+        if (settled == LunariumTab.MY_MOON.ordinal && !fromJump) triggerWelcomeDoubleHaptic(haptics, hapticsEnabled)
     }
 
     val currentTab = LunariumTab.entries[pagerState.currentPage]
-    val hasModalOverlay = exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null || showSecrets || activeMyMoonSheet != null
+    val showOverlaySputnik = pagerState.settledPage == LunariumTab.MOON.ordinal || currentTab == LunariumTab.MOON
+    val hasModalOverlay = showWelcomeOverlay || exploreOverlay != null || showSettings || showCityPicker || overlayEpochMillis != null || showSecrets || activeMyMoonSheet != null
     val chromeAlpha by key(overlayResetEpoch) {
-        animateFloatAsState(
-            targetValue = if (showSecrets) 0f else 1f,
-            animationSpec = tween(if (reducedMotion) 0 else 300),
-            label = "secrets_chrome_fade",
-        )
+        animateFloatAsState(if (showSecrets) 0f else 1f, tween(if (reducedMotion) 0 else 300), label = "secrets_chrome_fade")
     }
 
+    CompositionLocalProvider(LocalTopObservatoryCueActive provides (observatoryAccentMode == OnboardingAccentMode.FULL_HINT), LocalObservatoryAccentMode provides observatoryAccentMode) {
     LunariumTheme {
-        Box(modifier = Modifier.fillMaxSize()) {
-            StarSkyCanvas(tabProgress = tabTransition.smoothStarTabProgress, suppressAmbientHaptics = isScrubbingMoon || hasModalOverlay, drawSputnik = (currentTab != LunariumTab.MOON), blueSpaceBackdrop = userProfile.blueSpaceBackdrop)
+        Box(modifier = Modifier.fillMaxSize().skyCometTapPass(enabled = !hasModalOverlay && !reducedMotion, activeTabIndex = pagerState.currentPage)) {
+            StarSkyCanvas(tabProgress = tabTransition.smoothStarTabProgress, suppressAmbientHaptics = isScrubbingMoon || hasModalOverlay, drawSputnik = !showOverlaySputnik, sputnikFlybyHapticsAllowed = (currentTab == LunariumTab.MOON && !isScrubbingMoon && !hasModalOverlay), blueSpaceBackdrop = userProfile.blueSpaceBackdrop, skyZoom = 1f)
 
+            val effectiveChromeAlpha = if (showWelcomeOverlay) 0f else welcomeChromeAlpha
+            val chromeLocked = showWelcomeOverlay || welcomeChromeAlpha < 0.5f
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = chromeAlpha }
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             ) {
-                LunariumTopBar(
-                    brand = strings.brand,
-                    settingsCd = strings.settingsTitle,
-                    updateAvailable = updateState.available,
-                    hasSeenObservatoryBadge = hasSeenObservatoryBadge,
-                    reducedMotion = reducedMotion,
-                    skyAtlasCd = if (lang == AppLanguage.RU) "Звёздное небо" else "Starry sky",
-                    telescopeCd = if (lang == AppLanguage.RU) "Телескоп" else "Telescope",
-                    moonDanceCd = if (lang == AppLanguage.RU) "Танец Луны" else "Moon Dance",
-                    onOpenSkyAtlas = { openObservatoryOverlay(ExploreOverlayKind.SKY_ATLAS, moonShownMillis) },
-                    onOpenTelescope = { openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, moonShownMillis) },
-                    onOpenMoonDance = { openObservatoryOverlay(ExploreOverlayKind.MOON_DANCE, moonShownMillis) },
-                    onOpenSettings = { showSettings = true },
-                )
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.graphicsLayer { alpha = effectiveChromeAlpha }.blockTouchesWhen(chromeLocked)) {
+                    LunariumTopBar(
+                        brand = strings.brand, settingsCd = strings.settingsTitle,
+                        hasSeenObservatoryBadge = (observatoryAccentMode == OnboardingAccentMode.NONE), reducedMotion = reducedMotion,
+                        skyAtlasCd = if (lang == AppLanguage.RU) "Небесный купол" else "Sky Dome",
+                        telescopeCd = if (lang == AppLanguage.RU) "Телескоп" else "Telescope",
+                        moonDanceCd = if (lang == AppLanguage.RU) "Танец Луны" else "Moon Dance",
+                        onOpenSkyAtlas = { openObservatoryOverlay(ExploreOverlayKind.SKY_ATLAS, moonShownMillis) },
+                        onOpenTelescope = { openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, moonShownMillis) },
+                        onOpenMoonDance = { openObservatoryOverlay(ExploreOverlayKind.MOON_DANCE, moonShownMillis) },
+                        onOpenSettings = { showSettings = true },
+                    )
+                }
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (showWelcomeOverlay) 0f else 1f }.blockTouchesWhen(showWelcomeOverlay)) {
                     HorizontalPager(
                         state = pagerState,
-                        beyondViewportPageCount = 2,
-                        userScrollEnabled = !isScrubbingMoon && !hasModalOverlay,
+                        beyondViewportPageCount = 3,
+                        userScrollEnabled = !isScrubbingMoon && !hasModalOverlay && !chromeLocked,
                         flingBehavior = PagerDefaults.flingBehavior(
                             state = pagerState,
                             snapPositionalThreshold = 0.32f,
                             snapAnimationSpec = spring(dampingRatio = 1.0f, stiffness = 210f),
                         ),
-                        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = tabTransition.jumpFadeAlpha; scaleX = tabTransition.jumpScale; scaleY = tabTransition.jumpScale },
+                        modifier = Modifier.fillMaxSize(),
                     ) { page ->
-                        Box(
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                if (!reducedMotion) {
-                                    val rawOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                    val pageOffset = rawOffset.absoluteValue.coerceIn(0f, 1f)
-                                    alpha = ((1f - 0.68f * pageOffset).coerceIn(0f, 1f)) * tabTransition.intermediatePageAlphaFactor(page)
-                                    val s = 1f - 0.085f * pageOffset
-                                    scaleX = s
-                                    scaleY = s
-                                    cameraDistance = 16f * density
-                                    rotationY = (-rawOffset * 6.5f).coerceIn(-8f, 8f)
-                                    translationX = rawOffset * size.width * 0.10f
-                                }
-                            },
-                        ) {
+                        CompositionLocalProvider(LocalSkyExclusionTabIndex provides page) {
+                        Box(Modifier.fillMaxSize().lunariumTabPageTransform(page, pagerState, tabTransition, 0f, reducedMotion)) {
                             when (LunariumTab.entries[page]) {
                                 LunariumTab.MOON -> MoonTodayScreen(
                                     strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
@@ -294,6 +274,18 @@ fun LunariumApp(
                                     onOpenTelescope = { openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, it) },
                                     onOpenMoonDance = { openObservatoryOverlay(ExploreOverlayKind.MOON_DANCE, it) },
                                     onShownMillisChange = { moonShownMillis = it },
+                                    birthYmd = userProfile.birthYmd, perceptionMode = userProfile.perceptionMode,
+                                    welcomeGlideFromBirthYmd = welcomeGlideBirthYmd, welcomeGlideToken = welcomeGlideToken,
+                                    cinematicChromeAlpha = welcomeChromeAlpha,
+                                    onCinematicChromeAlphaChange = { welcomeChromeAlpha = it },
+                                    onWelcomeGlideConsumed = { welcomeGlideToken = 0; welcomeGlideBirthYmd = null; welcomeChromeAlpha = 1f },
+                                    onOpenMyMoon = { scope.launch { navigateToPage(LunariumTab.MY_MOON.ordinal, animate = true, playHaptic = true) } },
+                                    welcomeCoversStage = showWelcomeOverlay,
+                                    onMoonStageGeometry = { center, diskDp ->
+                                        if (pagerState.currentPage == LunariumTab.MOON.ordinal && pagerState.currentPageOffsetFraction == 0f) {
+                                            tab1MoonCenterPx = center; tab1MoonDiskSizeDp = diskDp
+                                        }
+                                    },
                                 )
                                 LunariumTab.CALENDAR -> CalendarScreen(
                                     strings = strings, selectedCity = selectedCity, onOpenCityPicker = { showCityPicker = true },
@@ -301,10 +293,11 @@ fun LunariumApp(
                                     onOpenSkyAtlas = { openObservatoryOverlay(ExploreOverlayKind.SKY_ATLAS, it) },
                                     onOpenTelescope = { openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, it) },
                                     onOpenMoonDance = { openObservatoryOverlay(ExploreOverlayKind.MOON_DANCE, it) },
+                                    birthYmd = userProfile.birthYmd, perceptionMode = userProfile.perceptionMode,
                                 )
                                 LunariumTab.MY_MOON -> MyMoonScreen(
                                     strings = strings, prefs = prefs, birthYmd = userProfile.birthYmd, profileName = userProfile.name,
-                                    pureAstronomy = userProfile.pureAstronomy, journalCount = journalCount,
+                                    pureAstronomy = userProfile.pureAstronomy, perceptionMode = userProfile.perceptionMode, journalCount = journalCount,
                                     defaultVerdictLens = userProfile.defaultVerdictLens, gender = userProfile.gender,
                                     hapticsEnabled = hapticsEnabled, activeLens = activeMyMoonLens, journalRefreshTick = journalRefreshTick,
                                     guidanceVoice = userProfile.guidanceVoice, onOpenSettings = { showSettings = true },
@@ -314,6 +307,7 @@ fun LunariumApp(
                                     onBirthYmdSaved = { ymd ->
                                         userProfile = UserProfilePrefs.saveBirthYmd(context, ymd)
                                         LunarAlarmScheduler.reschedule(context)
+                                        LunariumWidgetUpdater.updateAll(context)
                                     },
                                     onOpenSheet = { kind, eval, ymd ->
                                         activeMyMoonEval = eval; activeMyMoonYmd = ymd; activeMyMoonSheet = kind
@@ -324,49 +318,37 @@ fun LunariumApp(
                                     pureAstronomy = userProfile.pureAstronomy,
                                     onSecretsOverlayChange = { showSecrets = it },
                                     onOpenTelescopeFeature = { featureId ->
-                                        openObservatoryOverlay(
-                                            ExploreOverlayKind.TELESCOPE,
-                                            System.currentTimeMillis(),
-                                            featureId,
-                                        )
+                                        openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, System.currentTimeMillis(), featureId)
                                     },
                                 )
                             }
                         }
+                        }
                     }
                 }
-                LunariumBottomBar(currentTab, strings) { tab ->
-                    overlayEpochMillis = null
-                    scope.launch { navigateToPage(tab.ordinal, animate = true, playHaptic = true) }
+                Box(Modifier.graphicsLayer { alpha = effectiveChromeAlpha }.blockTouchesWhen(chromeLocked)) {
+                    LunariumBottomBar(currentTab, strings, tabProgress = tabTransition.smoothStarTabProgress) { tab ->
+                        overlayEpochMillis = null
+                        scope.launch { navigateToPage(tab.ordinal, animate = true, playHaptic = true) }
+                    }
                 }
+            }
+
+            if (showOverlaySputnik) {
+                SputnikPassOverlay(Modifier.fillMaxSize().graphicsLayer { alpha = chromeAlpha * effectiveChromeAlpha }, suppressPasses = showWelcomeOverlay)
             }
 
             key(overlayResetEpoch) {
                 LunariumAppOverlays(
-                    context = context,
-                    prefs = prefs,
-                    lang = lang,
-                    strings = strings,
-                    updateState = updateState,
-                    downloadState = downloadState,
-                    updateActions = updateActions,
-                    hapticsEnabled = hapticsEnabled,
-                    reducedMotion = reducedMotion,
-                    userProfile = userProfile,
-                    cities = cities,
-                    selectedCity = selectedCity,
-                    exploreOverlay = exploreOverlay,
-                    showSettings = showSettings,
-                    showCityPicker = showCityPicker,
-                    overlayEpochMillis = overlayEpochMillis,
-                    lastOverlayMillis = lastOverlayMillis,
-                    showSecrets = showSecrets,
-                    activeMyMoonSheet = activeMyMoonSheet,
-                    activeMyMoonEval = activeMyMoonEval,
-                    activeMyMoonYmd = activeMyMoonYmd,
-                    activeMyMoonLens = activeMyMoonLens,
-                    latestVerdictQuote = latestVerdictQuote,
-                    selectedBreathingMode = selectedBreathingMode,
+                    context = context, prefs = prefs, lang = lang, strings = strings,
+                    hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                    userProfile = userProfile, cities = cities, selectedCity = selectedCity,
+                    exploreOverlay = exploreOverlay, showSettings = showSettings,
+                    showCityPicker = showCityPicker, overlayEpochMillis = overlayEpochMillis,
+                    lastOverlayMillis = lastOverlayMillis, showSecrets = showSecrets,
+                    activeMyMoonSheet = activeMyMoonSheet, activeMyMoonEval = activeMyMoonEval,
+                    activeMyMoonYmd = activeMyMoonYmd, activeMyMoonLens = activeMyMoonLens,
+                    latestVerdictQuote = latestVerdictQuote, selectedBreathingMode = selectedBreathingMode,
                     onUserProfileChange = { userProfile = it },
                     onLangChange = { lang = it },
                     onHapticsChange = { hapticsEnabled = it },
@@ -378,8 +360,38 @@ fun LunariumApp(
                     onDismissSecrets = { showSecrets = false },
                     onDismissMyMoonSheet = { activeMyMoonSheet = null },
                     onJournalChanged = { count -> journalCount = count; journalRefreshTick++ },
+                    showWelcome = showWelcomeOverlay,
+                    welcomeCompletedViaSkip = welcomeCompletedViaSkip,
+                    tab1MoonCenterPx = tab1MoonCenterPx,
+                    tab1MoonDiskSizeDp = tab1MoonDiskSizeDp,
+                    onCompleteWelcome = { birthYmd ->
+                        welcomeCompletedViaSkip = false
+                        UserProfilePrefs.saveBirthYmd(context, birthYmd)
+                        userProfile = UserProfilePrefs.saveWelcomeCompleted(context, true)
+                        LunarAlarmScheduler.reschedule(context)
+                        LunariumWidgetUpdater.updateAll(context)
+                        welcomeGlideBirthYmd = birthYmd
+                        welcomeGlideToken += 1
+                        if (!reducedMotion) welcomeChromeAlpha = 0f
+                        if (pagerState.currentPage != LunariumTab.MOON.ordinal) {
+                            lastHapticPage = LunariumTab.MOON.ordinal
+                            tabTransition.snapToPageSync(LunariumTab.MOON.ordinal)
+                        }
+                        showWelcomeOverlay = false
+                    },
+                    onSkipWelcome = {
+                        welcomeCompletedViaSkip = true
+                        userProfile = UserProfilePrefs.saveWelcomeCompleted(context, true)
+                        welcomeChromeAlpha = 1f
+                        showWelcomeOverlay = false
+                    },
+                    onReplayWelcome = {
+                        dismissTransientOverlays()
+                        SkyParallaxBridge.suppressForWelcome = true; showWelcomeOverlay = true
+                    },
                 )
             }
         }
+    }
     }
 }

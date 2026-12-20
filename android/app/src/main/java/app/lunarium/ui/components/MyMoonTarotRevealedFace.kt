@@ -17,7 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 
 /**
  * Gilded Major Arcana revealed card face showing compact Tarot artwork, copy column,
@@ -37,6 +37,7 @@ internal fun MyMoonTarotRevealedFace(
     reducedMotion: Boolean,
     onOpenDetail: () -> Unit,
 ) {
+    val textPalette = LocalMyMoonTextPalette.current
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -55,7 +56,7 @@ internal fun MyMoonTarotRevealedFace(
             Column(modifier = Modifier.fillMaxSize()) {
                 Text(
                     text = sectionTitle.uppercase(),
-                    color = LunariumColors.AccentGold.copy(alpha = 0.78f),
+                    color = Color(0xFFF4D994).copy(alpha = 0.94f),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.1.sp,
@@ -68,7 +69,7 @@ internal fun MyMoonTarotRevealedFace(
                 Spacer(Modifier.height(7.dp))
                 Text(
                     text = name,
-                    color = LunariumColors.Text,
+                    color = textPalette.primary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     lineHeight = 20.sp,
@@ -78,7 +79,7 @@ internal fun MyMoonTarotRevealedFace(
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = insight,
-                    color = LunariumColors.AccentSilver.copy(alpha = 0.92f),
+                    color = textPalette.secondary.copy(alpha = 0.96f),
                     fontSize = if (mysticDetail != null) 12.sp else 13.sp,
                     fontStyle = FontStyle.Italic,
                     lineHeight = if (mysticDetail != null) 16.sp else 17.5.sp,
@@ -91,13 +92,13 @@ internal fun MyMoonTarotRevealedFace(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0x40161420), RoundedCornerShape(9.dp))
-                            .border(0.7.dp, LunariumColors.AccentGold.copy(alpha = 0.22f), RoundedCornerShape(9.dp))
+                            .background(Color(0x8A2A1A11), RoundedCornerShape(9.dp))
+                            .border(0.85.dp, Color(0x70F2D28E), RoundedCornerShape(9.dp))
                             .padding(horizontal = 9.dp, vertical = 6.dp),
                     ) {
                         Text(
                             text = mysticDetail,
-                            color = LunariumColors.Text.copy(alpha = 0.88f),
+                            color = textPalette.primary.copy(alpha = 0.94f),
                             fontSize = 11.sp,
                             lineHeight = 14.5.sp,
                             maxLines = 3,

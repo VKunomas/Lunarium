@@ -103,9 +103,9 @@ object StarDustField {
         timeSec: Float,
         reducedMotion: Boolean,
     ) {
-        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 10f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.24f)
+        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 10f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
         drawMilkyWayBand(tabProgress, density)
-        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
+        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.09f)
     }
 
     private fun spineV(uAlong: Float): Float =
@@ -222,7 +222,7 @@ object StarDustField {
                 baseAlpha = minA + rng.nextFloat() * (maxA - minA),
                 color = palette[(idx + rng.nextInt(palette.size)) % palette.size],
                 phase = rng.nextFloat() * 6.283f,
-                speed = 0.35f + rng.nextFloat() * 0.55f,
+                speed = 0.21f + rng.nextFloat() * 0.33f,
             )
         }
     }

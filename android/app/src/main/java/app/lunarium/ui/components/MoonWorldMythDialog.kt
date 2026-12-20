@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -33,12 +34,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lunarium.domain.astronomy.LunarMythCatalog
 import app.lunarium.domain.astronomy.LunarMythEntry
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.theme.LunariumColors
 
@@ -58,27 +58,20 @@ internal fun MythReaderDialog(
         entries.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
     }
     val listState = rememberLazyListState()
-    val closeDesc = if (lang == AppLanguage.RU) "Закрыть" else "Close"
 
     LaunchedEffect(initialMyth.id) {
         val idx = entries.indexOfFirst { it.id == initialMyth.id }
         if (idx > 0) listState.scrollToItem(idx)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-            usePlatformDefaultWidth = false,
-        ),
-    ) {
+    LunariumDimmerDialog(onDismiss = onDismiss) { requestDismiss ->
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(20.dp),
             border = BorderStroke(1.dp, LunariumColors.Border),
             modifier = Modifier
                 .fillMaxWidth()
+                .systemBarsPadding()
                 .padding(horizontal = 14.dp, vertical = 24.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -109,7 +102,7 @@ internal fun MythReaderDialog(
                             fontWeight = FontWeight.Medium,
                         )
                     }
-                    LunariumCloseCircleButton(closeDesc, onDismiss)
+                    LunariumModalActionPair(topic = ModalHelpTopic.MYTH_READER, lang = lang, onClose = requestDismiss)
                 }
                 LazyRow(
                     state = listState,

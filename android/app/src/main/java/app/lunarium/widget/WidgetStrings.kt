@@ -13,10 +13,19 @@ import app.lunarium.ui.i18n.*
 import java.util.Locale
 import java.util.TimeZone
 
+internal enum class PersonalBioChannel {
+    BODY, EMOTION, MIND;
+    companion object {
+        fun dominantOf(physical: Float, emotional: Float, intellectual: Float): PersonalBioChannel =
+            if (physical >= emotional && physical >= intellectual) BODY else if (emotional >= intellectual) EMOTION else MIND
+    }
+}
+
 internal object WidgetTheme {
     val Gold = ColorProvider(Color(0xFFF4E7C5))
     val PrimaryText = ColorProvider(Color(0xFFE8ECF4))
     val SecondaryText = ColorProvider(Color(0xFF9AA6BF))
+    val CompanionText = ColorProvider(Color(0xFFE2E0D8))
     val TodayHighlight = ColorProvider(Color(0x28F4E7C5))
     val DividerTint = ColorProvider(Color(0x3396AADC))
 }
@@ -63,6 +72,33 @@ internal data class WidgetCopy(
     fun formatDaysBadge(days: Long): String = if (days <= 0L) todayLabel else "$days$dayUnit"
 
     fun diurnalLine(window: IntradayLunarWindow): String = MyMoonK10gCopy.windowWidgetLine(window, lang)
+
+    fun personalStateLine(phaseIndex: Int, isPeak: Boolean, isMystic: Boolean): String =
+        WidgetStrings.personalStateLine(lang, phaseIndex, isPeak, isMystic)
+
+    fun personalHeadline(
+        isPeak: Boolean, isRising: Boolean, alignmentPct: Int, channel: PersonalBioChannel,
+        birthDateKey: Int, localEpochDay: Long, isMystic: Boolean = false,
+        daysToLunarReturn: Int = 14, criticalChannel: PersonalBioChannel? = null, dailyArcana: String? = null,
+        birthPhase: Double = 0.0, todayPhase: Double = 0.0, todayPhaseIndex: Int = 0,
+        bioPhysical: Float = 0f, bioEmotional: Float = 0f, bioIntellectual: Float = 0f,
+    ): String = WidgetStrings.personalHeadline(
+        lang, isPeak, isRising, alignmentPct, channel, birthDateKey, localEpochDay,
+        isMystic, daysToLunarReturn, criticalChannel, dailyArcana,
+        birthPhase, todayPhase, todayPhaseIndex, bioPhysical, bioEmotional, bioIntellectual,
+    )
+
+    fun personalCompanionLine(
+        isPeak: Boolean, isRising: Boolean, alignmentPct: Int, channel: PersonalBioChannel,
+        birthDateKey: Int, localEpochDay: Long, isMystic: Boolean = false,
+        daysToLunarReturn: Int = 14, criticalChannel: PersonalBioChannel? = null, dailyArcana: String? = null,
+        birthPhase: Double = 0.0, todayPhase: Double = 0.0, todayPhaseIndex: Int = 0,
+        bioPhysical: Float = 0f, bioEmotional: Float = 0f, bioIntellectual: Float = 0f,
+    ): String = WidgetStrings.personalCompanionLine(
+        lang, isPeak, isRising, alignmentPct, channel, birthDateKey, localEpochDay,
+        isMystic, daysToLunarReturn, criticalChannel, dailyArcana,
+        birthPhase, todayPhase, todayPhaseIndex, bioPhysical, bioEmotional, bioIntellectual,
+    )
 
     fun skyEventTitle(ev: SkyEvent): String = when (ev.kind) {
         SkyEventKind.LUNAR_ECLIPSE -> astroCopy.lunarEclipse
@@ -134,6 +170,153 @@ internal object WidgetStrings {
         }
     }
 
+    fun personalStateLine(lang: AppLanguage, phaseIndex: Int, isPeak: Boolean, isMystic: Boolean): String {
+        val idx = ((phaseIndex % 8) + 8) % 8
+        val table = when (lang) {
+            AppLanguage.RU -> when {
+                isMystic && isPeak -> RU_MYSTIC_PEAK
+                isMystic -> RU_MYSTIC
+                isPeak -> RU_RHYTHM_PEAK
+                else -> RU_RHYTHM
+            }
+            AppLanguage.EN -> when {
+                isMystic && isPeak -> EN_MYSTIC_PEAK
+                isMystic -> EN_MYSTIC
+                isPeak -> EN_RHYTHM_PEAK
+                else -> EN_RHYTHM
+            }
+        }
+        return table[idx]
+    }
+
+    fun birthDateKey(birthYmd: String?): Int {
+        val clean = birthYmd?.trim().orEmpty()
+        if (clean.isEmpty()) return 0
+        var hash = 17L
+        for (ch in clean) {
+            hash = (hash * 31L + ch.code.toLong()) and 0x7FFFFFFFL
+        }
+        return hash.toInt()
+    }
+
+    fun localEpochDay(nowMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Long =
+        Math.floorDiv(nowMillis + timeZone.getOffset(nowMillis).toLong(), 86_400_000L)
+
+    fun personalHeadline(
+        lang: AppLanguage, isPeak: Boolean, isRising: Boolean, alignmentPct: Int,
+        channel: PersonalBioChannel, birthDateKey: Int, localEpochDay: Long, isMystic: Boolean = false,
+        daysToLunarReturn: Int = 14, criticalChannel: PersonalBioChannel? = null, dailyArcana: String? = null,
+        birthPhase: Double = 0.0, todayPhase: Double = 0.0, todayPhaseIndex: Int = 0,
+        bioPhysical: Float = 0f, bioEmotional: Float = 0f, bioIntellectual: Float = 0f,
+    ): String = WidgetPersonalCopy.pick(
+        lang,
+        WidgetPersonalSignal(
+            isPeak = isPeak, isRising = isRising, alignmentPct = alignmentPct, channel = channel,
+            birthDateKey = birthDateKey, localEpochDay = localEpochDay, isMystic = isMystic,
+            daysToLunarReturn = daysToLunarReturn, criticalChannel = criticalChannel, dailyArcana = dailyArcana,
+            birthPhase = birthPhase, todayPhase = todayPhase, todayPhaseIndex = todayPhaseIndex,
+            bioPhysical = bioPhysical, bioEmotional = bioEmotional, bioIntellectual = bioIntellectual,
+        ),
+    ).first
+
+    fun personalCompanionLine(
+        lang: AppLanguage, isPeak: Boolean, isRising: Boolean, alignmentPct: Int,
+        channel: PersonalBioChannel, birthDateKey: Int, localEpochDay: Long, isMystic: Boolean = false,
+        daysToLunarReturn: Int = 14, criticalChannel: PersonalBioChannel? = null, dailyArcana: String? = null,
+        birthPhase: Double = 0.0, todayPhase: Double = 0.0, todayPhaseIndex: Int = 0,
+        bioPhysical: Float = 0f, bioEmotional: Float = 0f, bioIntellectual: Float = 0f,
+    ): String = WidgetPersonalCopy.pick(
+        lang,
+        WidgetPersonalSignal(
+            isPeak = isPeak, isRising = isRising, alignmentPct = alignmentPct, channel = channel,
+            birthDateKey = birthDateKey, localEpochDay = localEpochDay, isMystic = isMystic,
+            daysToLunarReturn = daysToLunarReturn, criticalChannel = criticalChannel, dailyArcana = dailyArcana,
+            birthPhase = birthPhase, todayPhase = todayPhase, todayPhaseIndex = todayPhaseIndex,
+            bioPhysical = bioPhysical, bioEmotional = bioEmotional, bioIntellectual = bioIntellectual,
+        ),
+    ).second
+
     fun openTabAction(tabName: String): Action =
         actionStartActivity<MainActivity>(parameters = actionParametersOf(OPEN_TAB_KEY to tabName))
+
+    private val RU_RHYTHM = listOf(
+        "Тихий старт. Берегите силы для главного",
+        "Время первых шагов без лишней спешки",
+        "Хороший момент закрепить начатый курс",
+        "Силы прибывают — ровный фокус на деле",
+        "Ясность на пике. Темп лучше держать ровным",
+        "Время делиться опытом и завершать дела",
+        "Отпустите лишнее, оставьте только суть",
+        "Мягкое замедление перед новым циклом",
+    )
+    private val RU_RHYTHM_PEAK = listOf(
+        "Ваш лунный возврат: тихое обновление",
+        "Ваш ритм совпадает с ростом фазы",
+        "Ваша фаза: ясный выбор и спокойный шаг",
+        "Пик вашего ритма: хороший запас сил",
+        "Ваш личный пик ясности и собранности",
+        "Ваш ритм в гармонии — время мягкой отдачи",
+        "Ваша фаза: легко отсечь второстепенное",
+        "Ваш личный покой: время глубокого отдыха",
+    )
+    private val RU_MYSTIC = listOf(
+        "Тёмная гладь неба — время тихих замыслов",
+        "Тонкий серп задаёт начало новым шагам",
+        "Свет и тень в равновесии — время выбора",
+        "Луна набирает силу — виднее суть планов",
+        "Полный свет проявляет то, что давно зрело",
+        "Свет смягчается, унося лишнее в сторону",
+        "Пора расплести старые нити и выдохнуть",
+        "Тихий ход Луны зовёт к внутренней тишине",
+    )
+    private val RU_MYSTIC_PEAK = listOf(
+        "Лунный возврат: ваша фаза обновляется",
+        "Ваш лунный знак: время ясных намерений",
+        "Точка вашего отклика: чутьё звучит точно",
+        "Ваш лунный прилив: опора на свою фазу",
+        "Ваш лунный зенит: ясность и интуиция",
+        "Ваш тихий дар: глубина даётся без усилий",
+        "Ваш порог: старое уходит спокойно",
+        "Ваш лунный возврат в мягкой тишине",
+    )
+    private val EN_RHYTHM = listOf(
+        "Quiet reset. Save energy for what matters",
+        "Room for first steps without rushing",
+        "Good moment to steady your course",
+        "Momentum builds — stay focused on one aim",
+        "Clarity peaks. Keep your pace measured",
+        "Time to share results and close open loops",
+        "Release extra noise, keep what is essential",
+        "Gentle slowing down before a new cycle",
+    )
+    private val EN_RHYTHM_PEAK = listOf(
+        "Your lunar return: quiet personal renewal",
+        "Your rhythm aligns with growth — begin",
+        "Your phase window: clear choice, calm step",
+        "Your rhythm peaks: momentum is on your side",
+        "Your personal peak of clarity and steadiness",
+        "Your rhythm flows — effortless follow-through",
+        "Your phase window: easy to clear clutter",
+        "Your quiet return: time for deep rest",
+    )
+    private val EN_MYSTIC = listOf(
+        "Dark sky holds quiet seeds of intention",
+        "A slender crescent wakes new currents",
+        "Light and shadow balance — choose gently",
+        "The tide deepens, revealing your path",
+        "Full moonlight brings hidden truths near",
+        "Softening light carries excess away",
+        "Unweave old threads and let them drift",
+        "Moonlight whispers you back to stillness",
+    )
+    private val EN_MYSTIC_PEAK = listOf(
+        "Your lunar return: stillness hums with signs",
+        "Your natal spark: the rising arc answers you",
+        "Your resonance point: intuition rings clear",
+        "Your rising tide: the night answers in kind",
+        "Your lunar zenith: radiant intuition",
+        "Your quiet gift: depth opens without effort",
+        "Your threshold: old forms fade cleanly away",
+        "Your lunar return in soft, sacred calm",
+    )
 }

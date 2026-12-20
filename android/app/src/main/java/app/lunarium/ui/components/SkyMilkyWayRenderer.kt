@@ -120,14 +120,14 @@ internal fun DrawScope.drawStarryMilkyWay(
     val cosLst = cos(lstRad); val sinLst = sin(lstRad)
     val cosLat = cos(latRad); val sinLat = sin(latRad)
     val azRad = viewAzDeg * PI / 180.0
-    val altRad = SkyDomeMath.clampAtlasAlt(viewAltDeg) * PI / 180.0
+    val altRad = SkyDomeMath.clampRenderAlt(viewAltDeg) * PI / 180.0
     val cosAlt = cos(altRad); val sinAlt = sin(altRad)
     val cosAz = cos(azRad); val sinAz = sin(azRad)
 
     val fx = cosAlt * cosAz; val fy = cosAlt * sinAz; val fz = sinAlt
     val rx = -sinAz; val ry = cosAz
     val ux = -sinAlt * cosAz; val uy = -sinAlt * sinAz; val uz = cosAlt
-    val rHalf = (2.0 * tan((SkyDomeMath.clampAtlasFov(fovDeg) * 0.5) * PI / 180.0 * 0.5)).toFloat()
+    val rHalf = (2.0 * tan((fovDeg.coerceIn(SkyDomeMath.COMPASS_MIN_FOV_DEG, SkyDomeMath.MAX_ATLAS_FOV_DEG) * 0.5) * PI / 180.0 * 0.5)).toFloat()
 
     val h00 = (-sinLat * cosLst).toFloat(); val h01 = (-sinLat * sinLst).toFloat(); val h02 = cosLat.toFloat()
     val h10 = (-sinLst).toFloat(); val h11 = cosLst.toFloat()

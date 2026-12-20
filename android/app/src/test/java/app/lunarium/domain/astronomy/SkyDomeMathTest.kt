@@ -61,6 +61,10 @@ class SkyDomeMathTest {
         val ids = SkyDomeMath.STAR_CATALOG.map { it.id }.toSet()
         assertEquals("Star IDs must be unique", SkyDomeMath.STAR_CATALOG.size, ids.size)
         assertEquals(14, SkyDomeMath.CONSTELLATIONS.size)
+        for (star in SkyDomeMath.STAR_CATALOG) {
+            assertTrue("Invalid RA for ${star.id}: ${star.raHours}", star.raHours in 0.0..24.0)
+            assertTrue("Invalid Dec for ${star.id}: ${star.decDeg}", star.decDeg in -90.0..90.0)
+        }
         for (c in SkyDomeMath.CONSTELLATIONS) {
             assertTrue("Constellation ${c.id} has no segments", c.segments.isNotEmpty())
             for ((a, b) in c.segments) {
@@ -68,6 +72,24 @@ class SkyDomeMathTest {
                 assertTrue("Missing star id $b in ${c.id}", b in ids)
             }
         }
+        val byId = SkyDomeMath.CONSTELLATIONS.associateBy { it.id }
+        fun hasEdge(cid: String, a: String, b: String) = byId[cid]!!.segments.any { (x, y) -> (x == a && y == b) || (x == b && y == a) }
+        assertFalse("uma must not use direct dubhe-muscida stick", hasEdge("uma", "uma_dubhe", "uma_muscida"))
+        assertFalse("tau must not use direct ain-alcyone stick", hasEdge("tau", "tau_ain", "tau_alcyone"))
+        assertTrue("tau_alcyone must stay in catalog", "tau_alcyone" in ids)
+        assertTrue(hasEdge("uma", "uma_dubhe", "uma_23") && hasEdge("uma", "uma_23", "uma_muscida"))
+        assertTrue(hasEdge("uma", "uma_theta", "uma_iota") && hasEdge("uma", "uma_iota", "uma_kappa"))
+        assertTrue(hasEdge("uma", "uma_chi", "uma_psi") && hasEdge("uma", "uma_mu", "uma_lambda"))
+        assertTrue(hasEdge("uma", "uma_chi", "uma_nu") && hasEdge("uma", "uma_nu", "uma_xi"))
+        assertTrue(hasEdge("per", "per_tau", "per_theta") && hasEdge("per", "per_iota", "per_kappa") && hasEdge("per", "per_eps", "per_xi"))
+        assertTrue(hasEdge("ori", "ori_pi2", "ori_pi3") && hasEdge("ori", "ori_betelgeuse", "ori_mu") && hasEdge("ori", "ori_theta", "ori_iota"))
+        assertTrue(hasEdge("lyr", "lyr_sulafat", "lyr_delta2") && hasEdge("lyr", "lyr_delta2", "lyr_zeta"))
+        assertTrue(hasEdge("sco", "sco_dschubba", "sco_pi"))
+        assertTrue(hasEdge("aql", "aql_altair", "aql_delta") && hasEdge("aql", "aql_delta", "aql_lambda") && hasEdge("aql", "aql_okab", "aql_epsilon"))
+        assertTrue(hasEdge("cyg", "cyg_fawaris", "cyg_iota") && hasEdge("cyg", "cyg_iota", "cyg_kappa") && hasEdge("cyg", "cyg_gienah", "cyg_zeta"))
+        assertTrue(hasEdge("aur", "aur_almaaz", "aur_haedus") && hasEdge("aur", "aur_haedus", "aur_zeta") && hasEdge("aur", "aur_zeta", "aur_almaaz"))
+        assertTrue(hasEdge("leo", "leo_regulus", "leo_eta") && hasEdge("leo", "leo_eta", "leo_algieba"))
+        assertTrue(hasEdge("tau", "tau_aldebaran", "tau_theta") && hasEdge("tau", "tau_theta", "tau_hyadum1"))
         assertEquals(24, StarAtlasCatalog.MILKY_WAY_GALACTIC_PLANE.size)
     }
 
@@ -331,5 +353,36 @@ class SkyDomeMathTest {
         assertTrue("Ecliptic run should have dense points (>= 30), had ${run.size}", run.size >= 30)
         val maxStep = run.zipWithNext { a, b -> hypot(b.first - a.first, b.second - a.second) }.maxOrNull() ?: 0.0
         assertTrue("Ecliptic run must have smooth step spacing with zero seam jump, max=$maxStep", maxStep < 0.25)
+    }
+
+    @Test
+    fun compassHorizonAdaptsToViewportAspectRatioAndSitsAtLowBand() {
+        for (ratio in listOf(2.11, 2.222, 2.31)) {
+            val sy = SkyDomeMath.compassHorizonAnchorSy(ratio)
+            assertTrue("Portrait ratio $ratio should map sy into 1.52..1.75, was $sy", sy in 1.52..1.75)
+            for (fov in listOf(SkyDomeMath.DEFAULT_ATLAS_FOV_DEG, SkyDomeMath.COMPASS_START_FOV_DEG)) {
+                val alt = SkyDomeMath.compassHorizonAltDeg(fov, ratio)
+                val proj = SkyDomeMath.projectHorizontalToAtlas(0.0, 180.0, 180.0, alt, fov)
+                assertTrue("Horizon must project for ratio $ratio fov=$fov", proj != null)
+                val yFrac = 0.5 + proj!!.second / (2.0 * ratio)
+                assertTrue("Horizon yFrac should sit at ~86-88% for ratio $ratio fov=$fov, was $yFrac", yFrac in 0.86..0.88)
+            }
+        }
+        assertEquals(22.0, SkyDomeMath.COMPASS_MIN_FOV_DEG, 1e-6)
+        assertEquals(22.0, SkyDomeMath.clampCompassFov(12.0), 1e-6)
+        assertEquals(78.0, SkyDomeMath.clampCompassFov(95.0), 1e-6)
+        assertEquals(0.85, SkyDomeMath.compassHorizonAnchorSy(1.0), 1e-6)
+        assertEquals(0.85, SkyDomeMath.compassHorizonAnchorSy(0.5), 1e-6)
+        assertEquals(1.78, SkyDomeMath.compassHorizonAnchorSy(2.8), 1e-6)
+        assertEquals(
+            SkyDomeMath.compassHorizonAnchorSy(SkyDomeMath.DEFAULT_COMPASS_ASPECT_RATIO),
+            SkyDomeMath.compassHorizonAnchorSy(Double.NaN),
+            1e-6,
+        )
+        assertEquals(
+            SkyDomeMath.compassHorizonAnchorSy(SkyDomeMath.DEFAULT_COMPASS_ASPECT_RATIO),
+            SkyDomeMath.compassHorizonAnchorSy(0.0),
+            1e-6,
+        )
     }
 }

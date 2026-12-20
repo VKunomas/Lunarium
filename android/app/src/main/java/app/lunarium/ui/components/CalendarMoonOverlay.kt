@@ -46,12 +46,15 @@ fun CalendarMoonOverlay(
 
     BackHandler(enabled = visible, onBack = onDismiss)
 
-    AnimatedVisibility(
+    LunariumModalCollapseHost(
         visible = visible,
-        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(380)) + scaleIn(initialScale = 0.92f, animationSpec = tween(380)),
-        exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(280)) + scaleOut(targetScale = 0.95f, animationSpec = tween(280)),
+        scrimColor = Color(0xFF050814),
+        scrimAlpha = 0.84f,
+        contentAlignment = Alignment.Center,
+        reducedMotion = reducedMotion,
+        showLuminousSilhouette = true,
+        onBackdropClick = onDismiss,
     ) {
-        val scrimInteraction = remember { MutableInteractionSource() }
         val cardInteraction = remember { MutableInteractionSource() }
         var dayOffset by remember(anchorEpochMillis) { mutableIntStateOf(0) }
         val animatedOffset by animateFloatAsState(
@@ -75,28 +78,21 @@ fun CalendarMoonOverlay(
             pulse
         }
 
-        Box(
+        Surface(
+            color = LunariumColors.SurfaceElevated,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, LunariumColors.Border),
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xD6050814))
-                .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss)
-                .padding(horizontal = 22.dp, vertical = 24.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp, vertical = 24.dp)
+                .clickable(interactionSource = cardInteraction, indication = null, onClick = {}),
         ) {
-            Surface(
-                color = LunariumColors.SurfaceElevated,
-                shape = RoundedCornerShape(24.dp),
-                border = BorderStroke(1.dp, LunariumColors.Border),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(interactionSource = cardInteraction, indication = null, onClick = {}),
-            ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        LunariumCloseCircleButton(strings.close, onDismiss)
+                        LunariumModalActionPair(topic = ModalHelpTopic.CALENDAR_DAY_PREVIEW, lang = strings.lang, onClose = onDismiss)
                     }
                     Spacer(Modifier.height(8.dp))
                     Row(
@@ -156,7 +152,6 @@ fun CalendarMoonOverlay(
             }
         }
     }
-}
 
 @Composable
 private fun rememberQuarterForMillis(epochMillis: Long): MoonQuarter? {

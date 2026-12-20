@@ -26,32 +26,33 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonLeatherCard
 import java.util.Calendar
 import java.util.Locale
-
-private val HeroQuietSurface = Color(0xFF141826).copy(alpha = 0.34f)
 
 /**
  * Unified Calm Luxury "My Moon Today" Hero with personal hook, diurnal window, resonance badge & lunar guidance.
  */
 @Composable
 fun MyMoonHeroSection(
-    @Suppress("UNUSED_PARAMETER") evaluation: BirthDateEvaluation,
+    evaluation: BirthDateEvaluation,
     synthesis: PersonalDailySynthesis,
     profileName: String,
     lang: AppLanguage,
     gender: ProfileGender,
     strings: LunariumStrings,
-    @Suppress("UNUSED_PARAMETER") k10bCopy: MyMoonK10bCopy,
+    k10bCopy: MyMoonK10bCopy,
     modifier: Modifier = Modifier,
     guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     pureAstronomy: Boolean = false,
     copy: MyMoonK10Copy? = null,
 ) {
-    val todayInfo = remember(synthesis.todayPhaseIndex, synthesis.lunarDay) {
-        MoonCalculator.info(System.currentTimeMillis())
+    val nowMillis = remember(synthesis.todayPhaseIndex, synthesis.lunarDay) {
+        System.currentTimeMillis()
     }
+    val todayInfo = remember(nowMillis) { MoonCalculator.info(nowMillis) }
     val todayPhaseName = strings.phases[todayInfo.nameIndex.coerceIn(0, strings.phases.lastIndex)]
     val window = remember { IntradayLunarWindow.forHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     val titlePrefix = MyMoonK10gCopy.heroTitle(lang)
@@ -59,7 +60,15 @@ fun MyMoonHeroSection(
     val hookLine = remember(window, guidanceVoice, gender, synthesis.todayPhaseIndex, lang) {
         MyMoonK10gCopy.heroHook(window, guidanceVoice, gender, synthesis.todayPhaseIndex, lang)
     }
-    val resonanceBadge = "${MyMoonK10gCopy.resonanceSectionTitle(lang)} · ${synthesis.resonanceScorePercent}%"
+    val alignmentPercent = remember(evaluation.ymdStorage, nowMillis, synthesis.resonanceScorePercent) {
+        PersonalResonanceMath.computeSnapshot(evaluation.ymdStorage, nowMillis)?.alignmentPercent
+            ?: synthesis.resonanceScorePercent
+    }
+    val resonanceBadge = if (pureAstronomy) {
+        "${k10bCopy.pureAstroPhaseMatchLabel} · $alignmentPercent%"
+    } else {
+        "${k10bCopy.birthAlignmentLabel} · $alignmentPercent%"
+    }
     val guidanceLine = remember(copy, synthesis.horoscopeIndex, pureAstronomy) {
         if (pureAstronomy || copy == null || copy.horoscopeThemes.isEmpty()) ""
         else copy.horoscopeThemes[synthesis.horoscopeIndex % copy.horoscopeThemes.size]
@@ -67,11 +76,10 @@ fun MyMoonHeroSection(
     val lunarDayCaption = remember(copy, synthesis.lunarDay) {
         copy?.let { String.format(Locale.US, it.passportLunarDayTemplate, synthesis.lunarDay) }.orEmpty()
     }
+    val textPalette = DarkLeatherTextPalette
 
-    Surface(
-        color = LunariumColors.SurfaceGlass,
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(0.95.dp, LunariumColors.Border),
+    MyMoonLeatherCard(
+        cornerRadius = 18.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -82,7 +90,7 @@ fun MyMoonHeroSection(
             ) {
                 Text(
                     text = headerLabel,
-                    color = LunariumColors.Text,
+                    color = textPalette.sectionHeaderGold,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -90,18 +98,21 @@ fun MyMoonHeroSection(
                     modifier = Modifier.weight(1f).padding(end = 10.dp),
                 )
                 Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .background(LunariumColors.AccentGold.copy(alpha = 0.10f), RoundedCornerShape(999.dp))
-                        .border(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.42f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                        .height(LUNARIUM_BADGE_HEIGHT)
+                        .background(textPalette.badgeBg, RoundedCornerShape(999.dp))
+                        .border(0.75.dp, textPalette.sectionHeaderGold.copy(alpha = 0.34f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp),
                 ) {
                     Text(
                         text = resonanceBadge,
-                        color = LunariumColors.AccentGold,
+                        color = textPalette.badgeText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -123,14 +134,14 @@ fun MyMoonHeroSection(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = hookLine,
-                        color = LunariumColors.Text,
+                        color = textPalette.primary,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         lineHeight = 21.sp,
                     )
                     Text(
                         text = MyMoonK10gCopy.windowTitle(window, lang),
-                        color = LunariumColors.AccentSilver,
+                        color = textPalette.secondary,
                         fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -141,7 +152,7 @@ fun MyMoonHeroSection(
                     ).joinToString(" · ")
                     Text(
                         text = techLine,
-                        color = LunariumColors.Muted,
+                        color = textPalette.muted,
                         fontSize = 11.sp,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         maxLines = 1,
@@ -153,12 +164,13 @@ fun MyMoonHeroSection(
             if (guidanceLine.isNotEmpty()) {
                 Text(
                     text = guidanceLine,
-                    color = LunariumColors.Text.copy(alpha = 0.88f),
+                    color = textPalette.primary.copy(alpha = 0.92f),
                     fontSize = 13.sp,
                     lineHeight = 18.5.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(HeroQuietSurface, RoundedCornerShape(12.dp))
+                        .background(textPalette.insetSurface, RoundedCornerShape(12.dp))
+                        .border(0.7.dp, textPalette.innerBorder, RoundedCornerShape(12.dp))
                         .padding(horizontal = 11.dp, vertical = 8.dp),
                 )
             }
@@ -175,15 +187,17 @@ fun MyMoonBirthdayInputCard(
     onFieldChange: (TextFieldValue) -> Unit,
     onSubmit: () -> Unit,
     onOpenPicker: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
-    Surface(
-        color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(0.9.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth(),
+    val textPalette = DarkLeatherTextPalette
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(strings.birthdayTitle, color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(strings.birthdayTitle, color = textPalette.primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text(strings.birthdayHint, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(strings.birthdayHint, color = textPalette.muted, fontSize = 13.sp, lineHeight = 18.sp)
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -197,19 +211,19 @@ fun MyMoonBirthdayInputCard(
                             },
                         )
                     },
-                    placeholder = { Text(strings.birthdayPlaceholder, color = LunariumColors.Muted, fontSize = 14.sp) },
+                    placeholder = { Text(strings.birthdayPlaceholder, color = textPalette.muted, fontSize = 14.sp) },
                     singleLine = true, isError = showError,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { onSubmit() }),
                     trailingIcon = {
                         IconButton(onClick = onOpenPicker) {
-                            Icon(LunariumIcons.CalendarTab, contentDescription = strings.pickDateCd, tint = LunariumColors.Muted, modifier = Modifier.size(20.dp))
+                            Icon(LunariumIcons.CalendarTab, contentDescription = strings.pickDateCd, tint = textPalette.muted, modifier = Modifier.size(20.dp))
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = LunariumColors.Text.copy(alpha = 0.86f), unfocusedTextColor = LunariumColors.Text.copy(alpha = 0.68f),
-                        focusedBorderColor = LunariumColors.AccentGold, unfocusedBorderColor = LunariumColors.Border,
-                        focusedContainerColor = LunariumColors.SurfaceElevated, unfocusedContainerColor = LunariumColors.SurfaceElevated,
+                        focusedTextColor = textPalette.primary.copy(alpha = 0.86f), unfocusedTextColor = textPalette.primary.copy(alpha = 0.68f),
+                        focusedBorderColor = LunariumColors.AccentGold, unfocusedBorderColor = textPalette.innerBorder,
+                        focusedContainerColor = textPalette.elevatedCardSurface, unfocusedContainerColor = textPalette.elevatedCardSurface,
                         cursorColor = LunariumColors.AccentGold,
                     ),
                     shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f),
@@ -231,16 +245,25 @@ fun MyMoonBirthdayInputCard(
 
 @Composable
 fun MyMoonEmptyActionButton(label: String, badgeCount: Int = 0, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val textPalette = DarkLeatherTextPalette
     OutlinedButton(
-        onClick = onClick, shape = RoundedCornerShape(12.dp), border = BorderStroke(0.8.dp, LunariumColors.Border),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.SurfaceElevated.copy(alpha = 0.72f), contentColor = LunariumColors.Text),
+        onClick = onClick, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, textPalette.outerCardBorder),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = textPalette.cardSurface, contentColor = textPalette.primary),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp), modifier = modifier,
     ) {
         Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (badgeCount > 0) {
             Spacer(Modifier.width(6.dp))
-            Box(Modifier.background(LunariumColors.AccentGold.copy(alpha = 0.22f), CircleShape).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                Text("$badgeCount", color = LunariumColors.AccentGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .height(LUNARIUM_BADGE_HEIGHT)
+                    .widthIn(min = LUNARIUM_BADGE_HEIGHT)
+                    .background(textPalette.badgeBg, CircleShape)
+                    .border(0.65.dp, textPalette.sectionHeaderGold.copy(alpha = 0.34f), CircleShape)
+                    .padding(horizontal = 8.dp),
+            ) {
+                Text("$badgeCount", color = textPalette.badgeText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }

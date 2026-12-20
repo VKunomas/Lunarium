@@ -4,6 +4,7 @@ import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -38,11 +40,13 @@ import app.lunarium.domain.astronomy.MoonInfo
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.formatBirthInputDate
 import app.lunarium.ui.i18n.formatShortDate
 import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
 
@@ -105,21 +109,26 @@ fun LunarCompatibilitySheet(
         }.show()
     }
 
+    val palette = LocalMyMoonTextPalette.current
+    val scrimColor = remember(palette) {
+        lerp(Color(0xFF050608), palette.elevatedCardSurface.copy(alpha = 1f), 0.58f).copy(alpha = 0.92f)
+    }
+
     BackHandler(onBack = onDismiss)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xE0050814))
+            .background(scrimColor)
             .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss)
             .statusBarsPadding()
             .padding(horizontal = 18.dp, vertical = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            color = LunariumColors.SurfaceElevated,
+            color = palette.elevatedCardSurface,
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, LunariumColors.Border),
+            border = BorderStroke(1.dp, palette.outerHeroBorder),
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(interactionSource = cardInteraction, indication = null, onClick = {}),
@@ -132,12 +141,12 @@ fun LunarCompatibilitySheet(
                     Column(Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(copy.compatTitle, color = LunariumColors.AccentGold, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(2.dp))
-                        Text(copy.compatSubtitle, color = LunariumColors.Muted, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(copy.compatSubtitle, color = palette.muted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
-                    LunariumGoldCloseButton(onClick = onDismiss, contentDescription = strings.close)
+                    LunariumModalActionPair(topic = ModalHelpTopic.COMPATIBILITY, lang = strings.lang, onClose = onDismiss)
                 }
 
-                Text(copy.partnerBirthLabel, color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(copy.partnerBirthLabel, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -156,23 +165,23 @@ fun LunarCompatibilitySheet(
                             }
                             showError = false
                         },
-                        placeholder = { Text(strings.birthdayPlaceholder, color = LunariumColors.Muted, fontSize = 14.sp) },
+                        placeholder = { Text(strings.birthdayPlaceholder, color = palette.muted, fontSize = 14.sp) },
                         singleLine = true,
                         isError = showError,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { submitPartnerInput(partnerField.text) }),
                         trailingIcon = {
                             IconButton(onClick = ::openPartnerPicker) {
-                                Icon(LunariumIcons.CalendarTab, contentDescription = strings.pickDateCd, tint = LunariumColors.Muted, modifier = Modifier.size(20.dp))
+                                Icon(LunariumIcons.CalendarTab, contentDescription = strings.pickDateCd, tint = palette.muted, modifier = Modifier.size(20.dp))
                             }
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = LunariumColors.Text.copy(alpha = 0.9f),
-                            unfocusedTextColor = LunariumColors.Text.copy(alpha = 0.72f),
+                            focusedTextColor = palette.primary.copy(alpha = 0.9f),
+                            unfocusedTextColor = palette.primary.copy(alpha = 0.72f),
                             focusedBorderColor = LunariumColors.AccentGold,
-                            unfocusedBorderColor = LunariumColors.Border,
-                            focusedContainerColor = LunariumColors.BgMid,
-                            unfocusedContainerColor = LunariumColors.BgMid,
+                            unfocusedBorderColor = palette.innerBorder,
+                            focusedContainerColor = palette.insetSurface,
+                            unfocusedContainerColor = palette.insetSurface,
                             cursorColor = LunariumColors.AccentGold,
                         ),
                         shape = RoundedCornerShape(10.dp),
@@ -193,9 +202,9 @@ fun LunarCompatibilitySheet(
 
                 val partnerEval = partnerEvaluation
                 if (compatibilityResult == null || partnerEval == null) {
-                    Text(copy.partnerPickHint, color = LunariumColors.Muted, fontSize = 13.sp, lineHeight = 18.sp)
+                    Text(copy.partnerPickHint, color = palette.muted, fontSize = 13.sp, lineHeight = 18.sp)
                 } else {
-                    HorizontalDivider(color = LunariumColors.Border)
+                    HorizontalDivider(color = palette.divider)
                     CompatibilityResultBlock(primaryEvaluation, primaryBirthYmd, partnerEval, compatibilityResult, pureAstronomy, strings, copy)
                 }
             }
@@ -213,6 +222,7 @@ private fun CompatibilityResultBlock(
     strings: LunariumStrings,
     copy: MyMoonK10Copy,
 ) {
+    val palette = LocalMyMoonTextPalette.current
     val primaryLabel = primaryBirthYmd.ifBlank { formatShortDate(primaryEvaluation.noonMillis, strings.lang) }
     val partnerLabel = formatShortDate(partnerEvaluation.noonMillis, strings.lang)
 
@@ -223,11 +233,11 @@ private fun CompatibilityResultBlock(
 
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         Text("${result.scorePercent}%", color = LunariumColors.AccentGold, fontSize = 36.sp, fontWeight = FontWeight.Bold, style = TextStyle(fontFeatureSettings = "tnum"))
-        Text(copy.compatScoreLabel, color = LunariumColors.Muted, fontSize = 12.sp)
+        Text(copy.compatScoreLabel, color = palette.muted, fontSize = 12.sp)
         Spacer(Modifier.height(2.dp))
         Text(
             text = String.format(localeFor(strings.lang), copy.compatAngleTemplate, result.phaseAngleDeg),
-            color = LunariumColors.AccentSilver,
+            color = palette.secondary,
             fontSize = 12.sp,
             style = TextStyle(fontFeatureSettings = "tnum"),
         )
@@ -245,34 +255,37 @@ private fun CompatibilityResultBlock(
     }
 
     Column(
-        modifier = Modifier.fillMaxWidth().background(LunariumColors.SurfaceGlass, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().background(palette.cardSurface, RoundedCornerShape(14.dp))
+            .border(0.7.dp, palette.outerCardBorder, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(archetypeTitle, color = LunariumColors.AccentGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Text(archetypeSummary, color = LunariumColors.Text.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 18.sp)
+        Text(archetypeSummary, color = palette.primary.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 18.sp)
     }
 }
 
 @Composable
 private fun PartnerMoonColumn(moon: MoonInfo, dateLabel: String, strings: LunariumStrings, modifier: Modifier = Modifier) {
+    val palette = LocalMyMoonTextPalette.current
     val phaseName = strings.phases[moon.nameIndex.coerceIn(0, strings.phases.lastIndex)]
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
         MoonDiskCanvas(moon.phase, moon.illum, 92.dp, phaseName, interactive = false, animateIdle = false)
         Spacer(Modifier.height(6.dp))
-        Text(phaseName, color = LunariumColors.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-        Text(dateLabel, color = LunariumColors.Muted, fontSize = 11.sp, textAlign = TextAlign.Center)
+        Text(phaseName, color = palette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text(dateLabel, color = palette.muted, fontSize = 11.sp, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun CompatibilityMetricBar(label: String, percent: Int) {
+    val palette = LocalMyMoonTextPalette.current
     val safePct = percent.coerceIn(0, 100)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = LunariumColors.Muted, fontSize = 12.sp)
-            Text("$safePct%", color = LunariumColors.Text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(label, color = palette.muted, fontSize = 12.sp)
+            Text("$safePct%", color = palette.primary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(fontFeatureSettings = "tnum"))
         }
-        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(LunariumColors.Border)) {
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(palette.divider)) {
             Box(Modifier.fillMaxWidth(safePct / 100f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(LunariumColors.AccentGold))
         }
     }

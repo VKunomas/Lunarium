@@ -11,6 +11,8 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.floor
@@ -104,12 +106,32 @@ object LunariumHaptics {
     private const val PREFS_NAME = "lunarium_prefs"
     private const val KEY_HAPTICS_ENABLED = "haptics_enabled"
 
+    private val _enabledState = mutableStateOf(true)
+    val enabledState: State<Boolean> get() = _enabledState
     @Volatile
     var enabled: Boolean = true
+        set(value) { field = value; _enabledState.value = value }
+    @Volatile
+    private var appContext: Context? = null
     private var lastWelcomePulseElapsedMs = -1L
+    private var lastTabSwitchElapsedMs = -1L
     private var cachedTouchAttrs: Any? = null
+    private var cachedAmbientAttrs: Any? = null
+
+    private fun rememberAppContext(context: Context) {
+        if (appContext == null) appContext = context.applicationContext ?: context
+    }
+
+    internal fun canVibrate(context: Context): Boolean {
+        rememberAppContext(context)
+        return enabled && LunariumHeartbeatHaptics.isSystemHapticEnabled(context)
+    }
+
+    fun isSystemHapticEnabled(): Boolean =
+        appContext?.let(LunariumHeartbeatHaptics::isSystemHapticEnabled) ?: true
 
     fun load(context: Context): Boolean {
+        rememberAppContext(context)
         val value = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_HAPTICS_ENABLED, true)
         enabled = value
@@ -117,6 +139,7 @@ object LunariumHaptics {
     }
 
     fun setEnabled(context: Context, value: Boolean) {
+        rememberAppContext(context)
         enabled = value
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -128,8 +151,8 @@ object LunariumHaptics {
         runCatching { resolveVibrator(context)?.cancel() }
     }
 
-    private fun performTick(view: View, code: Int, fallbackMs: Long, fallbackAmp: Int) {
-        if (!enabled) return
+    internal fun performTick(view: View, code: Int, fallbackMs: Long, fallbackAmp: Int) {
+        if (!canVibrate(view.context)) return
         val ok = view.isAttachedToWindow && view.hasWindowFocus() && runCatching {
             view.performHapticFeedback(code, HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING)
         }.getOrDefault(false)
@@ -192,16 +215,42 @@ object LunariumHaptics {
         performTick(view, HapticFeedbackConstants.CLOCK_TICK, fallbackMs = 10L, fallbackAmp = 76)
     }
 
+    internal enum class TabHapticMode { ADJACENT, JUMP_INTERMEDIATE, JUMP_LANDING }
+    internal data class TabHapticSpec(val mode: TabHapticMode, val crispPair: Boolean, val pairDelayMs: Int, val primaryScale: Float, val secondaryScale: Float, val fallbackMs: Long, val fallbackAmp: Int)
+    internal fun tabHapticSpec(steps: Int, stepIndex: Int): TabHapticSpec = when {
+        steps <= 1 -> TabHapticSpec(TabHapticMode.ADJACENT, true, 14, 0.90f, 1.0f, 22L, 215)
+        stepIndex.coerceIn(0, steps - 1) == steps - 1 -> TabHapticSpec(TabHapticMode.JUMP_LANDING, false, 0, 1.0f, 0.85f, 22L, 225)
+        else -> TabHapticSpec(TabHapticMode.JUMP_INTERMEDIATE, false, 0, 0.90f, 0.78f, 18L, 195)
+    }
+
     fun tickTabSwitch(view: View) {
         if (!enabled) return
-        if (!vibrateOneShot(view.context, 12L, 118)) {
-            val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
-            performTick(view, code, fallbackMs = 12L, fallbackAmp = 118)
-        }
+        lastTabSwitchElapsedMs = SystemClock.elapsedRealtime()
+        val spec = tabHapticSpec(1, 0)
+        if (!vibrateTabDetent(view.context, spec)) performTick(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK, spec.fallbackMs, spec.fallbackAmp)
+    }
+
+    fun tickTabJumpStep(view: View, stepIndex: Int, totalSteps: Int) {
+        if (!enabled) return
+        val steps = totalSteps.coerceAtLeast(1); val idx = stepIndex.coerceIn(0, steps - 1)
+        if (steps == 1 && idx == 0 && SystemClock.elapsedRealtime() - lastTabSwitchElapsedMs < 40L) return
+        val spec = tabHapticSpec(steps, idx)
+        if (vibrateTabDetent(view.context, spec)) return
+        val isLanding = spec.mode != TabHapticMode.JUMP_INTERMEDIATE
+        val code = if (Build.VERSION.SDK_INT >= 34) { if (isLanding) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.SEGMENT_FREQUENT_TICK } else if (isLanding) HapticFeedbackConstants.CONTEXT_CLICK else HapticFeedbackConstants.CLOCK_TICK
+        performTick(view, code, spec.fallbackMs, spec.fallbackAmp)
     }
 
     fun tickLensDetent(view: View) {
         if (enabled && !vibrateOneShot(view.context, 10L, 115)) tickSoftTap(view)
+    }
+
+    fun tickResonanceDetent(view: View) {
+        if (!enabled) return
+        if (!vibrateWaveform(view.context, longArrayOf(0L, 9L, 28L, 14L), intArrayOf(0, 82, 0, 118))) {
+            val code = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
+            performTick(view, code, fallbackMs = 14L, fallbackAmp = 104)
+        }
     }
 
     fun pulsePerigeeBreath(view: View) {
@@ -209,57 +258,25 @@ object LunariumHaptics {
     }
 
     suspend fun playWelcomePulse(view: View, reducedMotion: Boolean) {
-        if (!enabled) return
         repeat(5) {
             if (view.hasWindowFocus()) return@repeat
             delay(50L)
         }
-        if (!enabled) return
         val now = SystemClock.elapsedRealtime()
         if (lastWelcomePulseElapsedMs >= 0L && now - lastWelcomePulseElapsedMs < 2500L) return
         lastWelcomePulseElapsedMs = now
-        val confirmCode = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
-        if (reducedMotion) {
-            if (!vibrateOneShot(view.context, 34L, 120)) performTick(view, confirmCode, fallbackMs = 34L, fallbackAmp = 120)
-            return
-        }
-        val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) resolveVibrator(view.context) else null
-        val waveformSent = if (vib != null && vib.hasAmplitudeControl()) {
-            vibrateWaveform(view.context, longArrayOf(0L, 42L, 165L, 58L), intArrayOf(0, 175, 0, 235))
-        } else {
-            false
-        }
-        if (!waveformSent) {
-            val gestureCode = if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.GESTURE_START else HapticFeedbackConstants.CONTEXT_CLICK
-            val sentFirst = vibrateOneShot(view.context, 42L, 175)
-            if (!sentFirst) performTick(view, gestureCode, fallbackMs = 42L, fallbackAmp = 175)
-            delay(190L)
-            if (!enabled) return
-            val sentSecond = vibrateOneShot(view.context, 58L, 235)
-            if (!sentSecond) performTick(view, confirmCode, fallbackMs = 58L, fallbackAmp = 235)
-        }
+        WelcomeHeartbeatBridge.notifyLaunchHeartbeat()
+        if (!canVibrate(view.context)) return
+        LunariumHeartbeatHaptics.playHeartbeat(view, HeartbeatStrength.LAUNCH, reducedMotion)
     }
 
-    suspend fun playBirthdayReveal(view: View, reducedMotion: Boolean) {
-        if (!enabled) return
-        if (reducedMotion) {
-            if (!vibrateOneShot(view.context, 32L, 100)) tickSoftTap(view)
-            return
-        }
-        val sent = vibrateWaveform(
-            view.context,
-            longArrayOf(0L, 24L, 95L, 34L, 110L, 52L),
-            intArrayOf(0, 95, 0, 145, 0, 210),
-        )
-        if (!sent) {
-            tickSoftTap(view)
-            delay(95L)
-            if (!enabled) return
-            tickSoftTap(view)
-            delay(110L)
-            if (enabled) accentMilestone(view)
-        }
+    suspend fun playSubtleHeartbeat(view: View, reducedMotion: Boolean) {
+        if (!canVibrate(view.context)) return
+        LunariumHeartbeatHaptics.playHeartbeat(view, HeartbeatStrength.SUBTLE, reducedMotion)
     }
+
+    suspend fun playBirthdayReveal(view: View, reducedMotion: Boolean) =
+        playSubtleHeartbeat(view, reducedMotion)
 
     suspend fun playBrightMeteorPulse(view: View, canContinue: () -> Boolean = { true }) {
         if (!enabled || !canContinue()) return
@@ -283,20 +300,19 @@ object LunariumHaptics {
         val amplitudes = intArrayOf(0, firstAmp, 0, secondAmp)
         val beepCode = if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
         for (beat in 0 until 48) {
-            if (!enabled || !canContinue()) return
-            val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) resolveVibrator(view.context) else null
-            val sent = if (vib != null && vib.hasAmplitudeControl()) {
-                vibrateWaveform(view.context, timings, amplitudes)
+            if (!canVibrate(view.context) || !canContinue()) return
+            val sent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrateWaveform(view.context, timings, amplitudes, ambient = true)
             } else {
-                false
+                vibrateLegacy(view.context, timings)
             }
             if (!sent) {
-                if (!vibrateOneShot(view.context, firstMs, firstAmp)) {
+                if (!vibrateOneShot(view.context, firstMs, firstAmp, ambient = true) && !vibrateLegacy(view.context, longArrayOf(0L, firstMs))) {
                     performTick(view, beepCode, fallbackMs = firstMs, fallbackAmp = firstAmp)
                 }
                 delay(135L)
-                if (!enabled || !canContinue()) return
-                if (!vibrateOneShot(view.context, secondMs, secondAmp)) {
+                if (!canVibrate(view.context) || !canContinue()) return
+                if (!vibrateOneShot(view.context, secondMs, secondAmp, ambient = true) && !vibrateLegacy(view.context, longArrayOf(0L, secondMs))) {
                     performTick(view, beepCode, fallbackMs = secondMs, fallbackAmp = secondAmp)
                 }
             }
@@ -304,44 +320,63 @@ object LunariumHaptics {
         }
     }
 
-    private fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int): Boolean =
-        vibrateEffect(context) { vib ->
+    internal fun vibrateOneShot(context: Context, durationMs: Long, amplitude: Int, ambient: Boolean = false): Boolean =
+        vibrateEffect(context, ambient) { vib ->
             val amp = if (vib.hasAmplitudeControl()) amplitude else VibrationEffect.DEFAULT_AMPLITUDE
             VibrationEffect.createOneShot(durationMs, amp)
         }
 
-    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray): Boolean =
-        vibrateEffect(context) { vib ->
-            if (vib.hasAmplitudeControl()) {
-                VibrationEffect.createWaveform(timings, amplitudes, -1)
-            } else {
-                VibrationEffect.createWaveform(timings, -1)
-            }
+    private fun vibrateWaveform(context: Context, timings: LongArray, amplitudes: IntArray, ambient: Boolean = false): Boolean =
+        vibrateEffect(context, ambient) { vib ->
+            if (vib.hasAmplitudeControl()) VibrationEffect.createWaveform(timings, amplitudes, -1)
+            else VibrationEffect.createWaveform(timings, -1)
         }
 
     @Suppress("DEPRECATION")
-    private fun vibrateEffect(context: Context, buildEffect: (Vibrator) -> VibrationEffect): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+    private fun vibrateLegacy(context: Context, timings: LongArray): Boolean =
+        canVibrate(context) && resolveVibrator(context)?.let { vib -> runCatching { vib.vibrate(timings, -1); true }.getOrDefault(false) } == true
+
+    private fun vibrateTabDetent(context: Context, spec: TabHapticSpec): Boolean {
+        if (!canVibrate(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
         val vib = resolveVibrator(context) ?: return false
         return runCatching {
-            val effect = buildEffect(vib)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                vib.vibrate(effect, touchVibrationAttributes())
-            } else {
-                vib.vibrate(effect)
-            }
-            true
+            val comp = VibrationEffect.startComposition()
+            val built = when {
+                spec.crispPair && vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK, VibrationEffect.Composition.PRIMITIVE_CLICK) ->
+                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, spec.primaryScale).addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, spec.secondaryScale, spec.pairDelayMs).compose()
+                spec.crispPair && vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_CLICK) ->
+                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, spec.secondaryScale).compose()
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK) ->
+                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, spec.primaryScale).compose()
+                vib.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_TICK) ->
+                    comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, spec.secondaryScale).compose()
+                else -> null
+            } ?: return@runCatching false
+            vibrateTouch(vib, built)
         }.getOrDefault(false)
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun touchVibrationAttributes(): VibrationAttributes =
-        (cachedTouchAttrs as? VibrationAttributes) ?: VibrationAttributes.Builder()
-            .setUsage(VibrationAttributes.USAGE_TOUCH)
-            .build()
-            .also { cachedTouchAttrs = it }
+    @RequiresApi(Build.VERSION_CODES.O) @Suppress("DEPRECATION")
+    internal fun vibrateTouch(vib: Vibrator, effect: VibrationEffect, ambient: Boolean = false): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            vib.vibrate(effect, if (ambient) ambientVibrationAttributes() else touchVibrationAttributes())
+        } else vib.vibrate(effect)
+        return true
+    }
 
-    private fun resolveVibrator(context: Context): Vibrator? =
+    private fun vibrateEffect(context: Context, ambient: Boolean = false, buildEffect: (Vibrator) -> VibrationEffect): Boolean =
+        canVibrate(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            resolveVibrator(context)?.let { vib -> runCatching { vibrateTouch(vib, buildEffect(vib), ambient) }.getOrDefault(false) } == true
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun touchVibrationAttributes(): VibrationAttributes = (cachedTouchAttrs as? VibrationAttributes)
+        ?: VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_TOUCH).build().also { cachedTouchAttrs = it }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun ambientVibrationAttributes(): VibrationAttributes = (cachedAmbientAttrs as? VibrationAttributes)
+        ?: VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK).build().also { cachedAmbientAttrs = it }
+
+    internal fun resolveVibrator(context: Context): Vibrator? =
         resolveVibratorFrom(context)
             ?: context.applicationContext?.takeIf { it !== context }?.let(::resolveVibratorFrom)
 

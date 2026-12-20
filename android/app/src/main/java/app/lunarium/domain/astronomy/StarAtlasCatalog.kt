@@ -29,7 +29,7 @@ data class GalacticPlanePoint(
 )
 
 /**
- * Curated J2000 catalog of 106 real bright stars, 14 iconic constellations, and the Milky Way plane (b = 0°).
+ * Curated J2000 catalog of 146 real bright stars, 14 iconic constellations, and the Milky Way plane (b = 0°).
  */
 object StarAtlasCatalog {
     val STARS: List<SkyStarDef> = listOf(
@@ -154,68 +154,10 @@ object StarAtlasCatalog {
         SkyStarDef("and_alpheratz", "Alpheratz", "Альферац", 0.1398, 29.091, 2.06, null, StarSpectralTint.COOL),
         SkyStarDef("rigil_kent", "Alpha Cen", "α Центавра", 14.6601, -60.834, -0.01, null, StarSpectralTint.WARM),
         SkyStarDef("achernar", "Achernar", "Ахернар", 1.6286, -57.237, 0.46, null, StarSpectralTint.COOL),
-    )
+    ) + StarAtlasConstellations.EXTRA_STARS
 
-    val CONSTELLATIONS: List<SkyConstellationDef> = listOf(
-        SkyConstellationDef("uma", "Ursa Major", "Большая Медведица", listOf(
-            "uma_dubhe" to "uma_merak", "uma_merak" to "uma_phecda", "uma_phecda" to "uma_megrez",
-            "uma_megrez" to "uma_dubhe", "uma_megrez" to "uma_alioth", "uma_alioth" to "uma_mizar",
-            "uma_mizar" to "uma_alkaid", "uma_dubhe" to "uma_muscida",
-        )),
-        SkyConstellationDef("umi", "Ursa Minor", "Малая Медведица", listOf(
-            "umi_polaris" to "umi_yildun", "umi_yildun" to "umi_eps", "umi_eps" to "umi_zeta",
-            "umi_zeta" to "umi_kochab", "umi_kochab" to "umi_pherkad", "umi_pherkad" to "umi_eta", "umi_eta" to "umi_zeta",
-        )),
-        SkyConstellationDef("cas", "Cassiopeia", "Кассиопея", listOf(
-            "cas_caph" to "cas_schedar", "cas_schedar" to "cas_gamma", "cas_gamma" to "cas_ruchbah", "cas_ruchbah" to "cas_segin",
-        )),
-        SkyConstellationDef("ori", "Orion", "Орион", listOf(
-            "ori_meissa" to "ori_betelgeuse", "ori_meissa" to "ori_bellatrix",
-            "ori_betelgeuse" to "ori_bellatrix", "ori_bellatrix" to "ori_mintaka", "ori_mintaka" to "ori_alnilam",
-            "ori_alnilam" to "ori_alnitak", "ori_alnitak" to "ori_betelgeuse", "ori_mintaka" to "ori_rigel",
-            "ori_rigel" to "ori_saiph", "ori_saiph" to "ori_alnitak",
-        )),
-        SkyConstellationDef("cyg", "Cygnus", "Лебедь", listOf(
-            "cyg_deneb" to "cyg_sadr", "cyg_sadr" to "cyg_albireo", "cyg_fawaris" to "cyg_sadr", "cyg_sadr" to "cyg_gienah",
-        )),
-        SkyConstellationDef("lyr", "Lyra", "Лира", listOf(
-            "lyr_vega" to "lyr_eps", "lyr_vega" to "lyr_zeta", "lyr_eps" to "lyr_zeta",
-            "lyr_zeta" to "lyr_sheliak", "lyr_sheliak" to "lyr_sulafat", "lyr_sulafat" to "lyr_zeta",
-        )),
-        SkyConstellationDef("aql", "Aquila", "Орёл", listOf(
-            "aql_tarazed" to "aql_altair", "aql_altair" to "aql_alshain", "aql_tarazed" to "aql_okab", "aql_alshain" to "aql_theta",
-        )),
-        SkyConstellationDef("tau", "Taurus", "Телец", listOf(
-            "tau_elnath" to "tau_ain", "tau_ain" to "tau_hyadum2", "tau_hyadum2" to "tau_hyadum1",
-            "tau_hyadum1" to "tau_aldebaran", "tau_aldebaran" to "tau_zeta", "tau_ain" to "tau_alcyone",
-        )),
-        SkyConstellationDef("gem", "Gemini", "Близнецы", listOf(
-            "gem_castor" to "gem_pollux", "gem_castor" to "gem_mebsuta", "gem_mebsuta" to "gem_tejat",
-            "gem_tejat" to "gem_propus", "gem_pollux" to "gem_wasat", "gem_wasat" to "gem_mekbuda", "gem_mekbuda" to "gem_alhena",
-        )),
-        SkyConstellationDef("leo", "Leo", "Лев", listOf(
-            "leo_regulus" to "leo_algieba", "leo_algieba" to "leo_adhafera", "leo_adhafera" to "leo_rasalas",
-            "leo_rasalas" to "leo_algenubi", "leo_algieba" to "leo_zosma", "leo_zosma" to "leo_denebola",
-            "leo_denebola" to "leo_chertan", "leo_chertan" to "leo_regulus", "leo_zosma" to "leo_chertan",
-        )),
-        SkyConstellationDef("aur", "Auriga", "Возничий", listOf(
-            "aur_capella" to "aur_menkalinan", "aur_menkalinan" to "aur_mahasim", "aur_mahasim" to "tau_elnath",
-            "tau_elnath" to "aur_hassaleh", "aur_hassaleh" to "aur_haedus", "aur_haedus" to "aur_almaaz", "aur_almaaz" to "aur_capella",
-        )),
-        SkyConstellationDef("peg", "Pegasus", "Пегас", listOf(
-            "peg_markab" to "peg_scheat", "peg_scheat" to "and_alpheratz", "and_alpheratz" to "peg_algenib",
-            "peg_algenib" to "peg_markab", "peg_scheat" to "peg_matar", "peg_markab" to "peg_homam", "peg_homam" to "peg_biham", "peg_biham" to "peg_enif",
-        )),
-        SkyConstellationDef("per", "Perseus", "Персей", listOf(
-            "per_eta" to "per_gamma", "per_gamma" to "per_mirfak", "per_mirfak" to "per_delta",
-            "per_delta" to "per_eps", "per_eps" to "per_atik", "per_mirfak" to "per_algol", "per_algol" to "per_rho",
-        )),
-        SkyConstellationDef("sco", "Scorpius", "Скорпион", listOf(
-            "sco_graffias" to "sco_dschubba", "sco_dschubba" to "sco_antares", "sco_antares" to "sco_tau",
-            "sco_tau" to "sco_larawag", "sco_larawag" to "sco_wei", "sco_wei" to "sco_zeta",
-            "sco_zeta" to "sco_sargas", "sco_sargas" to "sco_girtab", "sco_girtab" to "sco_shaula",
-        )),
-    )
+    val CONSTELLATIONS: List<SkyConstellationDef>
+        get() = StarAtlasConstellations.CONSTELLATIONS
 
     val MILKY_WAY_GALACTIC_PLANE: List<GalacticPlanePoint> = listOf(
         GalacticPlanePoint(0.0, 17.7603, -28.936, 1.00f),

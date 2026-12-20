@@ -16,8 +16,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -29,6 +33,8 @@ import app.lunarium.domain.astronomy.CalendarDayCell
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.domain.astronomy.PerceptionMode
+import app.lunarium.domain.astronomy.PersonalResonanceMath
 import app.lunarium.ui.components.CalendarDaySkyMarker
 import app.lunarium.ui.components.CalendarEventLegend
 import app.lunarium.ui.components.CalendarHeroAstronomySummary
@@ -60,6 +66,8 @@ fun CalendarScreen(
     onOpenSkyAtlas: ((Long) -> Unit)? = null,
     onOpenTelescope: ((Long) -> Unit)? = null,
     onOpenMoonDance: ((Long) -> Unit)? = null,
+    birthYmd: String? = null,
+    perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -77,6 +85,10 @@ fun CalendarScreen(
 
     val grid = remember(viewYear, viewMonth) { LunarCalendarMath.buildMonthGrid(viewYear, viewMonth) }
     val skyMarkers = remember(viewYear, viewMonth, strings.lang) { buildMonthSkyMarkers(viewYear, viewMonth, strings.lang) }
+    val showResonance = perceptionMode.showPersonalResonance && !birthYmd.isNullOrBlank()
+    val waveDays = remember(viewYear, viewMonth, birthYmd, showResonance) {
+        if (showResonance) PersonalResonanceMath.calendarWaveStrengths(birthYmd, viewYear, viewMonth) else emptyMap()
+    }
 
     LaunchedEffect(viewYear, viewMonth, reducedMotion) {
         popDay = null; popProgress.snapTo(0f)
@@ -105,7 +117,7 @@ fun CalendarScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], strings, onPreviewOnMoon)
+            CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], perceptionMode, strings, onPreviewOnMoon)
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     LunariumGoldIconCircleButton(LunariumIcons.ChevronLeft, strings.prevMonthCd, { shiftMonth(-1) })
@@ -133,6 +145,8 @@ fun CalendarScreen(
                                     isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
                                     marker = skyMarkers[cell.dayOfMonth],
                                     popProgress = if (popDay == cell.dayOfMonth) popProgress.value else 0f,
+                                    waveStrength = waveDays[cell.dayOfMonth] ?: 0f,
+                                    perceptionMode = perceptionMode,
                                     onClick = {
                                         if (cell.quarter == MoonQuarter.FULL || cell.quarter == MoonQuarter.NEW) LunariumHaptics.accentMilestone(view)
                                         else LunariumHaptics.tickSoftTap(view)
@@ -155,6 +169,7 @@ fun CalendarScreen(
 private fun CalendarDayHero(
     cell: CalendarDayCell,
     marker: CalendarDaySkyMarker?,
+    perceptionMode: PerceptionMode,
     strings: LunariumStrings,
     onPreviewOnMoon: (Long) -> Unit,
 ) {
@@ -165,6 +180,7 @@ private fun CalendarDayHero(
                     MoonDiskCanvas(
                         phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 104.dp,
                         accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
+                        perceptionMode = perceptionMode,
                     )
                 }
                 CalendarHeroAstronomySummary(cell, marker, strings, Modifier.weight(1f))
@@ -180,6 +196,8 @@ private fun DayCellCard(
     isSelected: Boolean,
     marker: CalendarDaySkyMarker?,
     popProgress: Float,
+    waveStrength: Float,
+    perceptionMode: PerceptionMode,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -192,18 +210,51 @@ private fun DayCellCard(
         else -> Modifier
     }
     val numColor = if (cell.isToday || isSelected) LunariumColors.Text else LunariumColors.Muted
+    val isScience = perceptionMode == PerceptionMode.SCIENCE
+    val isMystic = perceptionMode == PerceptionMode.MYSTIC
     Box(
         modifier = modifier.height(46.dp).clip(RoundedCornerShape(9.dp)).background(baseBg).then(selectedFill).then(cellBorder).clickable(role = Role.Button, onClick = onClick).padding(2.dp),
     ) {
         Text(cell.dayOfMonth.toString(), color = numColor, fontSize = 10.sp, fontWeight = if (cell.isToday || isSelected || cell.quarter != null) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp))
         cell.quarter?.let { QuarterDot(it, sizeDp = 8.5f, modifier = Modifier.align(Alignment.TopEnd).padding(1.5.dp)) }
-        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 3.5.dp), contentAlignment = Alignment.Center) {
             if (cell.quarter == MoonQuarter.FULL) {
                 Canvas(Modifier.size(28.dp)) {
                     drawCircle(brush = Brush.radialGradient(listOf(Color(0x52F5E6B8), Color.Transparent)), radius = size.minDimension / 2f)
                 }
             }
+            if (isMystic && waveStrength >= 0.72f) {
+                Canvas(Modifier.size(30.dp)) {
+                    drawCircle(
+                        brush = Brush.radialGradient(listOf(Color(0xFFD9953B).copy(alpha = 0.30f), Color(0xFFF6D580).copy(alpha = 0.14f), Color.Transparent)),
+                        radius = size.minDimension / 2f,
+                    )
+                }
+            }
             MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress)
+        }
+        Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.5.dp)) {
+            if (isScience) {
+                if (cell.quarter != null) {
+                    val w = 12.dp.toPx().coerceAtMost(size.width * 0.6f)
+                    val h = 1.4.dp.toPx()
+                    drawRoundRect(Color(0xFFB8D4F8).copy(alpha = 0.56f), Offset((size.width - w) * 0.5f, size.height - h), Size(w, h), CornerRadius(h * 0.5f))
+                }
+            } else if (waveStrength > 0.04f) {
+                val barW = size.width * (0.28f + 0.72f * waveStrength).coerceIn(0f, 1f)
+                val barH = (if (isMystic) 3.dp else 2.5.dp).toPx()
+                val startX = (size.width - barW) * 0.5f
+                val alpha = ((if (isMystic) 0.28f else 0.22f) + (if (isMystic) 0.70f else 0.74f) * waveStrength).coerceIn(0f, 0.98f)
+                val coreColor = lerp(if (isMystic) Color(0xFFD9953B) else Color(0xFFD4A34A), if (isMystic) Color(0xFFF6D580) else Color(0xFFF3D47E), waveStrength)
+                val brush = Brush.horizontalGradient(
+                    0f to coreColor.copy(alpha = alpha * 0.40f),
+                    0.5f to coreColor.copy(alpha = alpha),
+                    1f to coreColor.copy(alpha = alpha * 0.40f),
+                    startX = startX,
+                    endX = startX + barW,
+                )
+                drawRoundRect(brush = brush, topLeft = Offset(startX, size.height - barH), size = Size(barW, barH), cornerRadius = CornerRadius(barH * 0.5f))
+            }
         }
     }
 }

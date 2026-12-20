@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -27,9 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.formatCountdown
 import app.lunarium.ui.i18n.formatDateTime
 import app.lunarium.ui.i18n.polishCopyFor
@@ -54,15 +55,16 @@ fun FullMoonShowcaseDialog(
     }
     val (moonTitle, moonDesc) = polish.monthlyFullMoons[monthIdx]
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true),
-    ) {
+    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.80f) { requestDismiss ->
         Surface(
             color = LunariumColors.SurfaceElevated,
             shape = RoundedCornerShape(22.dp),
             border = BorderStroke(1.dp, LunariumColors.ScrubGold.copy(alpha = 0.35f)),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp)
+                .systemBarsPadding()
+                .padding(horizontal = 22.dp),
         ) {
             Box(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -76,7 +78,7 @@ fun FullMoonShowcaseDialog(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.2.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 42.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 76.dp, vertical = 8.dp),
                     )
                 Spacer(Modifier.height(10.dp))
                 MoonDiskCanvas(
@@ -134,7 +136,7 @@ fun FullMoonShowcaseDialog(
                     ) {
                         OutlinedButton(
                             onClick = {
-                                onDismiss()
+                                requestDismiss()
                                 onOpenReminders()
                             },
                             shape = CircleShape,
@@ -149,9 +151,10 @@ fun FullMoonShowcaseDialog(
                         }
                     }
                 }
-                LunariumCloseCircleButton(
-                    contentDescription = polish.closeBtn,
-                    onClick = onDismiss,
+                LunariumModalActionPair(
+                    topic = ModalHelpTopic.FULL_MOON_SHOWCASE,
+                    lang = strings.lang,
+                    onClose = requestDismiss,
                     modifier = Modifier.align(Alignment.TopEnd).padding(14.dp),
                 )
             }

@@ -26,8 +26,14 @@ import app.lunarium.ui.components.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.passport.LunarPassportSheet
+import app.lunarium.ui.sky.excludeFromSkyTaps
 import app.lunarium.ui.sky.isSystemReducedMotion
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.myMoonPaletteFor
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -35,7 +41,24 @@ import java.util.Date
 import java.util.Locale
 
 private const val KEY_BIRTH_YMD = "birth_ymd"
-private const val MS_PER_DAY_LONG = 86_400_000L
+private val sharedTodayMillisState = mutableLongStateOf(System.currentTimeMillis())
+
+private fun refreshSharedTodayMillisIfDayChanged() {
+    val now = System.currentTimeMillis()
+    if (PersonalTarotMath.localDayIndex(now) != PersonalTarotMath.localDayIndex(sharedTodayMillisState.longValue)) sharedTodayMillisState.longValue = now
+}
+
+@Composable
+private fun rememberSharedLocalTodayMillis(): Long {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(Unit) { refreshSharedTodayMillisIfDayChanged() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) refreshSharedTodayMillisIfDayChanged() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return sharedTodayMillisState.longValue
+}
 
 enum class MyMoonSheetKind { PASSPORT, COMPATIBILITY, JOURNAL, LOVED_ONE_FORECAST, BREATHING, BIORHYTHM_DETAIL, TAROT_DETAIL }
 
@@ -60,6 +83,7 @@ fun MyMoonScreen(
     onJournalEntriesChanged: (Int) -> Unit = {},
     onBirthYmdSaved: (String) -> Unit = {},
     onOpenSheet: (MyMoonSheetKind, BirthDateEvaluation?, String) -> Unit = { _, _, _ -> },
+    perceptionMode: PerceptionMode = if (pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -132,74 +156,99 @@ fun MyMoonScreen(
         }.show()
     }
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    CompositionLocalProvider(
+        LocalMyMoonTextPalette provides myMoonPaletteFor(perceptionMode),
+    ) {
+        val textPalette = LocalMyMoonTextPalette.current
+        Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val currentEval = evaluation
         if (currentEval == null) {
             if (profileName.isNotBlank()) Text("${astroCopy.personalForPrefix} ${profileName.trim()}", color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            MyMoonBirthdayInputCard(inputField, showError, isRu, strings, { inputField = it; showError = false }, { submitInput(inputField.text) }, ::openPicker)
-            MyMoonEmptyPreview(pureAstronomy = pureAstronomy, copy = k10Copy)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_input")) {
+                MyMoonBirthdayInputCard(inputField, showError, isRu, strings, { inputField = it; showError = false }, { submitInput(inputField.text) }, ::openPicker, pureAstronomy = pureAstronomy)
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_empty_preview")) {
+                MyMoonEmptyPreview(pureAstronomy = pureAstronomy, copy = k10Copy)
+            }
+            Row(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_empty_actions"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MyMoonEmptyActionButton(k10Copy.journalButton, badgeCount = journalCount, modifier = Modifier.weight(1f)) { LunariumHaptics.tickSoftTap(view); onOpenSheet(MyMoonSheetKind.JOURNAL, null, "") }
                 MyMoonEmptyActionButton(k10bCopy.lovedOneButton, modifier = Modifier.weight(1f)) { LunariumHaptics.tickSoftTap(view); onOpenSheet(MyMoonSheetKind.LOVED_ONE_FORECAST, null, "") }
             }
         } else {
             val savedYmd = currentEval.ymdStorage
-            val todayMillis = remember { System.currentTimeMillis() }
-            val todayDayKey = todayMillis / MS_PER_DAY_LONG
+            val todayMillis = rememberSharedLocalTodayMillis()
+            val todayDayKey = PersonalTarotMath.localDayIndex(todayMillis)
             val todayYmd = remember(todayDayKey) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis)) }
             val synthesis = remember(currentEval.noonMillis, todayDayKey) { PersonalTarotMath.computeDailySynthesis(currentEval.noonMillis, todayMillis) }
             var activeCalibration by remember(todayYmd, calibrationHistory) { mutableStateOf(calibrationStore.loadToday(todayYmd)) }
             val openHeroSheet: (MyMoonSheetKind) -> Unit = { kind -> LunariumHaptics.tickSoftTap(view); onOpenSheet(kind, currentEval, savedYmd) }
             val suggestedMode = remember(activeLens, synthesis) { MyMoonLensVerdictMath.suggestBreathingMode(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), activeLens, synthesis) }
 
-            MyMoonHeroSection(currentEval, synthesis, profileName, strings.lang, gender, strings, k10bCopy, guidanceVoice = guidanceVoice, pureAstronomy = pureAstronomy, copy = k10Copy)
-            MyMoonVerdictCard(
-                currentEval, synthesis, profileName, todayMillis, pureAstronomy, strings, k10Copy, k10bCopy,
-                lang = strings.lang, initialLens = defaultVerdictLens, gender = gender, guidanceVoice = guidanceVoice,
-                activeCalibration = activeCalibration, onOpenCalibration = { showCalibrationSheet = true },
-                onResetCalibration = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
-                onActiveLensChange = onActiveLensChange, onVerdictSummaryReady = onVerdictQuoteReady,
-            )
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_hero")) {
+                MyMoonHeroSection(currentEval, synthesis, profileName, strings.lang, gender, strings, k10bCopy, guidanceVoice = guidanceVoice, pureAstronomy = pureAstronomy, copy = k10Copy)
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_verdict")) {
+                MyMoonVerdictCard(
+                    currentEval, synthesis, profileName, todayMillis, pureAstronomy, strings, k10Copy, k10bCopy,
+                    lang = strings.lang, initialLens = defaultVerdictLens, gender = gender, guidanceVoice = guidanceVoice,
+                    activeCalibration = activeCalibration, onOpenCalibration = { showCalibrationSheet = true },
+                    onResetCalibration = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
+                    onActiveLensChange = onActiveLensChange, onVerdictSummaryReady = onVerdictQuoteReady,
+                )
+            }
 
             val tarotBlock: @Composable () -> Unit = {
                 if (!pureAstronomy) {
-                    MyMoonTarotRevealCard(
-                        synthesis, k10Copy, k10bCopy, reducedMotion, holdPrompt = k10cCopy.tarotHoldToReveal,
-                        mysticDetail = MyMoonK10cVerdictCopy.tarotMysticDetail(strings.lang, gender, synthesis.arcanaIndex),
-                        hapticsEnabled = hapticsEnabled, seenSanctuaryCue = seenTarotSanctuaryCue,
-                        onOpenDetail = {
-                            if (!seenTarotSanctuaryCue) {
-                                seenTarotSanctuaryCue = true
-                                AmbientCuePrefs.markSeen(prefs, AmbientCueId.TAROT_SANCTUARY)
-                            }
-                            openHeroSheet(MyMoonSheetKind.TAROT_DETAIL)
-                        },
-                        lang = strings.lang,
-                    )
+                    Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_tarot")) {
+                        MyMoonTarotRevealCard(
+                            synthesis, k10Copy, k10bCopy, reducedMotion, holdPrompt = k10cCopy.tarotHoldToReveal,
+                            mysticDetail = MyMoonK10cVerdictCopy.tarotMysticDetail(strings.lang, gender, synthesis.arcanaIndex),
+                            hapticsEnabled = hapticsEnabled, seenSanctuaryCue = seenTarotSanctuaryCue,
+                            onOpenDetail = {
+                                if (!seenTarotSanctuaryCue) {
+                                    seenTarotSanctuaryCue = true
+                                    AmbientCuePrefs.markSeen(prefs, AmbientCueId.TAROT_SANCTUARY)
+                                }
+                                openHeroSheet(MyMoonSheetKind.TAROT_DETAIL)
+                            },
+                            pureAstronomy = pureAstronomy,
+                            lang = strings.lang,
+                        )
+                    }
                 }
             }
             val bioBlock: @Composable () -> Unit = {
-                MyMoonBiorhythmsSectionCard(synthesis, k10Copy, k10bCopy, lang = strings.lang) { openHeroSheet(MyMoonSheetKind.BIORHYTHM_DETAIL) }
+                Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_bio")) {
+                    MyMoonBiorhythmsSectionCard(synthesis, k10Copy, k10bCopy, lang = strings.lang, pureAstronomy = pureAstronomy) { openHeroSheet(MyMoonSheetKind.BIORHYTHM_DETAIL) }
+                }
             }
             val breathingBlock: @Composable () -> Unit = {
-                MyMoonBreathingCard(suggestedMode, strings.lang, { mode -> LunariumHaptics.tickSoftTap(view); onOpenBreathing(mode) }, guidanceVoice = guidanceVoice, gender = gender)
+                Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_breathing")) {
+                    MyMoonBreathingCard(suggestedMode, strings.lang, { mode -> LunariumHaptics.tickSoftTap(view); onOpenBreathing(mode) }, guidanceVoice = guidanceVoice, gender = gender, pureAstronomy = pureAstronomy)
+                }
             }
             if (gender == ProfileGender.MALE) { bioBlock(); breathingBlock(); tarotBlock() } else { tarotBlock(); bioBlock(); breathingBlock() }
 
-            MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration)
-            MyMoonLunarPatternCard(journalEntries, strings.lang, gender, strings, calibrationHistory = calibrationHistory)
-            MyMoonToolsFooterCard(
-                journalCount, strings.lang, k10cCopy,
-                { openHeroSheet(MyMoonSheetKind.PASSPORT) },
-                { openHeroSheet(MyMoonSheetKind.LOVED_ONE_FORECAST) },
-                { openHeroSheet(MyMoonSheetKind.COMPATIBILITY) },
-                { openHeroSheet(MyMoonSheetKind.JOURNAL) },
-                pureAstronomy = pureAstronomy,
-                onOpenTarotSanctuary = if (!pureAstronomy) { { LunariumHaptics.tickSoftTap(view); showFooterSanctuary = true } } else null,
-            )
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_echo")) {
+                MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy)
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_pattern")) {
+                MyMoonLunarPatternCard(journalEntries, strings.lang, gender, strings, calibrationHistory = calibrationHistory, pureAstronomy = pureAstronomy)
+            }
+            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_footer")) {
+                MyMoonToolsFooterCard(
+                    journalCount, strings.lang, k10cCopy,
+                    { openHeroSheet(MyMoonSheetKind.PASSPORT) },
+                    { openHeroSheet(MyMoonSheetKind.LOVED_ONE_FORECAST) },
+                    { openHeroSheet(MyMoonSheetKind.COMPATIBILITY) },
+                    { openHeroSheet(MyMoonSheetKind.JOURNAL) },
+                    pureAstronomy = pureAstronomy,
+                    onOpenTarotSanctuary = if (!pureAstronomy) { { LunariumHaptics.tickSoftTap(view); showFooterSanctuary = true } } else null,
+                )
+            }
             Text(
                 text = MyMoonK10gCopy.settingsFooterHint(strings.lang),
-                color = LunariumColors.Muted.copy(alpha = 0.78f), fontSize = 11.5.sp, textAlign = TextAlign.Center,
+                color = textPalette.muted.copy(alpha = 0.78f), fontSize = 11.5.sp, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onOpenSettings() }.padding(top = 4.dp, bottom = 8.dp),
             )
 
@@ -236,6 +285,7 @@ fun MyMoonScreen(
             }
         }
     }
+    }
 }
 
 @Composable
@@ -248,25 +298,36 @@ fun MyMoonModalHost(
     activeCalibration: LunarCalibrationSnapshot? = null, guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     onEntriesChanged: (Int) -> Unit, onDismiss: () -> Unit,
 ) {
-    if (activeSheet == null) return
+    val activeFullScreenSheet = activeSheet?.takeIf {
+        it == MyMoonSheetKind.PASSPORT || it == MyMoonSheetKind.COMPATIBILITY ||
+            it == MyMoonSheetKind.JOURNAL || it == MyMoonSheetKind.LOVED_ONE_FORECAST
+    }
     val context = LocalContext.current
     val copy = remember(lang) { myMoonK10CopyFor(lang) }
     val k10bCopy = remember(lang) { myMoonK10bCopyFor(lang) }
-    val modalSynthesis = remember(evaluation?.noonMillis) { evaluation?.let { PersonalTarotMath.computeDailySynthesis(it.noonMillis, System.currentTimeMillis()) } }
-    val todayCalibration = remember(activeCalibration, activeSheet) {
-        activeCalibration ?: if (activeSheet == MyMoonSheetKind.TAROT_DETAIL) {
-            LunarCalibrationStore(context).loadToday(SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
-        } else null
+    val todayMillis = rememberSharedLocalTodayMillis()
+    val todayDayKey = PersonalTarotMath.localDayIndex(todayMillis)
+    LunariumDimmerOverlay(targetState = activeFullScreenSheet) { sheet ->
+        when (sheet) {
+            MyMoonSheetKind.PASSPORT -> evaluation?.let { LunarPassportSheet(it, birthYmd, profileName, strings, copy, onDismiss) }
+            MyMoonSheetKind.COMPATIBILITY -> evaluation?.let { LunarCompatibilitySheet(it, birthYmd, pureAstronomy, strings, copy, onDismiss) }
+            MyMoonSheetKind.JOURNAL -> LunarJournalSheet(strings, copy, onEntriesChanged, onDismiss, lang, activeLens, gender, verdictQuote)
+            MyMoonSheetKind.LOVED_ONE_FORECAST -> MyMoonLovedOneForecastSheet(pureAstronomy, strings, copy, k10bCopy, onDismiss, lang, activeLens, reducedMotion)
+            else -> Unit
+        }
+    }
+    if (activeSheet == null || activeFullScreenSheet != null) return
+    val modalSynthesis = remember(evaluation?.noonMillis, todayDayKey) { evaluation?.let { PersonalTarotMath.computeDailySynthesis(it.noonMillis, todayMillis) } }
+    val todayYmd = remember(todayDayKey) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis)) }
+    val todayCalibration = remember(activeCalibration, activeSheet, todayYmd) {
+        activeCalibration ?: if (activeSheet == MyMoonSheetKind.TAROT_DETAIL) LunarCalibrationStore(context).loadToday(todayYmd) else null
     }
     when (activeSheet) {
-        MyMoonSheetKind.PASSPORT -> evaluation?.let { LunarPassportSheet(it, birthYmd, profileName, strings, copy, onDismiss) }
-        MyMoonSheetKind.COMPATIBILITY -> evaluation?.let { LunarCompatibilitySheet(it, birthYmd, pureAstronomy, strings, copy, onDismiss) }
-        MyMoonSheetKind.JOURNAL -> LunarJournalSheet(strings, copy, onEntriesChanged, onDismiss, lang, activeLens, gender, verdictQuote)
-        MyMoonSheetKind.LOVED_ONE_FORECAST -> MyMoonLovedOneForecastSheet(pureAstronomy, strings, copy, k10bCopy, onDismiss, lang, activeLens, reducedMotion)
         MyMoonSheetKind.BREATHING -> LunarBreathingSheet(breathingMode, lang, gender, hapticsEnabled, reducedMotion, onEntriesChanged, onDismiss)
         MyMoonSheetKind.BIORHYTHM_DETAIL -> modalSynthesis?.let { MyMoonBiorhythmDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender) }
         MyMoonSheetKind.TAROT_DETAIL -> if (!pureAstronomy) modalSynthesis?.let {
             MyMoonTarotDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender, todayCalibration, guidanceVoice, hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion)
         }
+        else -> Unit
     }
 }

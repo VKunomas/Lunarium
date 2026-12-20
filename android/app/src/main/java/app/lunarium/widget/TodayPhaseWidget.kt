@@ -25,15 +25,24 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.IntradayLunarWindow
+import app.lunarium.domain.astronomy.MoonCalculator
+import app.lunarium.domain.astronomy.MoonEphemerisTables
+import app.lunarium.domain.astronomy.MyMoonBiorhythmMath
+import app.lunarium.domain.astronomy.PerceptionMode
+import app.lunarium.domain.astronomy.PersonalResonanceMath
+import app.lunarium.domain.astronomy.PersonalTarotMath
 import app.lunarium.domain.astronomy.TodayWidgetModel
 import app.lunarium.domain.astronomy.WidgetForecastMath
+import app.lunarium.ui.i18n.myMoonK10CopyFor
 import java.util.Calendar
+import kotlin.math.abs
 
 class TodayPhaseWidget : GlanceAppWidget() {
     override val stateDefinition = PreferencesGlanceStateDefinition
     override val sizeMode = SizeMode.Responsive(
-        setOf(DpSize(56.dp, 56.dp), DpSize(140.dp, 56.dp), DpSize(240.dp, 56.dp)),
+        setOf(DpSize(56.dp, 56.dp), DpSize(130.dp, 56.dp), DpSize(195.dp, 56.dp), DpSize(250.dp, 56.dp)),
     )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -42,13 +51,62 @@ class TodayPhaseWidget : GlanceAppWidget() {
         val window = IntradayLunarWindow.forHour(localHour)
         val model = WidgetForecastMath.buildTodayModel(nowMillis)
         val copy = WidgetStrings.load(context)
-        val moonBitmap = WidgetMoonRenderer.renderHeroBitmap(
-            context = context,
-            phase = model.moonInfo.phase,
-            illum = model.moonInfo.illum,
-        )
+        val profile = UserProfilePrefs.load(context)
+        val isScience = profile.perceptionMode == PerceptionMode.SCIENCE
+        val isMystic = profile.perceptionMode == PerceptionMode.MYSTIC
+        val snapshot = if (!isScience) PersonalResonanceMath.computeSnapshot(profile.birthYmd, nowMillis) else null
+        val personalHeadline: String?
+        val personalLine: String?
+        if (snapshot != null) {
+            val bio = MyMoonBiorhythmMath.compute(snapshot.birthNoonMillis, nowMillis, curveDays = 0)
+            val channel = PersonalBioChannel.dominantOf(bio.physical, bio.emotional, bio.intellectual)
+            val criticalChannel = listOf(
+                PersonalBioChannel.BODY to abs(bio.physical),
+                PersonalBioChannel.EMOTION to abs(bio.emotional),
+                PersonalBioChannel.MIND to abs(bio.intellectual),
+            ).filter { it.second <= 0.14f }.minByOrNull { it.second }?.first
+            val daysToReturn = snapshot.daysUntilNextReturn.coerceIn(0, 29)
+            val dailyArcana = if (isMystic) {
+                val synthesis = PersonalTarotMath.computeDailySynthesis(snapshot.birthNoonMillis, nowMillis)
+                myMoonK10CopyFor(copy.lang).majorArcana.getOrNull(synthesis.arcanaIndex)?.name
+            } else {
+                null
+            }
+            val tomorrowPhase = MoonCalculator.info(nowMillis + MoonEphemerisTables.MS_PER_DAY.toLong()).phase
+            val tomorrowAlign = PersonalResonanceMath.alignmentFraction(
+                PersonalResonanceMath.phaseDeltaDeg(snapshot.birthPhase, tomorrowPhase),
+            )
+            val isRising = tomorrowAlign >= snapshot.alignmentFraction
+            val birthKey = WidgetStrings.birthDateKey(profile.birthYmd)
+            val epochDay = WidgetStrings.localEpochDay(nowMillis)
+            val signal = WidgetPersonalSignal(
+                isPeak = snapshot.isPeakWindow, isRising = isRising, alignmentPct = snapshot.alignmentPercent,
+                channel = channel, birthDateKey = birthKey, localEpochDay = epochDay, isMystic = isMystic,
+                daysToLunarReturn = daysToReturn, criticalChannel = criticalChannel, dailyArcana = dailyArcana,
+                birthPhase = snapshot.birthPhase, todayPhase = model.moonInfo.phase,
+                todayPhaseIndex = model.moonInfo.nameIndex, bioPhysical = bio.physical,
+                bioEmotional = bio.emotional, bioIntellectual = bio.intellectual,
+            )
+            val (hl, line) = WidgetPersonalCopy.pick(copy.lang, signal)
+            personalHeadline = hl
+            personalLine = line
+        } else {
+            personalHeadline = null
+            personalLine = null
+        }
+        val moonBitmap = WidgetMoonRenderer.renderHeroBitmap(context, model.moonInfo.phase, model.moonInfo.illum)
+        val gaugeBitmap = snapshot?.let {
+            WidgetMoonRenderer.renderPersonalEnergyGauge(it.alignmentFraction, it.isPeakWindow, isMystic)
+        }
+        val underlineBitmap = snapshot?.let {
+            val strength = (0.18f + it.alignmentFraction * 0.54f + it.resonanceStrength * 0.28f).coerceIn(0.18f, 1f)
+            WidgetMoonRenderer.renderResonanceUnderlineBar(strength, isMystic)
+        }
         provideContent {
-            TodayPhaseContent(model = model, copy = copy, window = window, moonBitmap = moonBitmap)
+            TodayPhaseContent(
+                model, copy, window, moonBitmap, gaugeBitmap, underlineBitmap,
+                isScience, isMystic, snapshot?.isPeakWindow == true, personalHeadline, personalLine,
+            )
         }
     }
 }
@@ -63,6 +121,13 @@ private fun TodayPhaseContent(
     copy: WidgetCopy,
     window: IntradayLunarWindow,
     moonBitmap: Bitmap,
+    gaugeBitmap: Bitmap?,
+    underlineBitmap: Bitmap?,
+    isScience: Boolean,
+    isMystic: Boolean,
+    isPeak: Boolean,
+    personalHeadline: String?,
+    personalLine: String?,
 ) {
     val prefs = currentState<Preferences>()
     val opacityLevel = prefs[WidgetOpacityState.OPACITY_LEVEL_KEY] ?: WidgetOpacityState.DEFAULT_LEVEL
@@ -81,67 +146,105 @@ private fun TodayPhaseContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(44.dp))
-                    Text(
-                        text = "${model.illumPercent}%",
-                        style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
-                        maxLines = 1,
-                    )
+                    when {
+                        !isScience && underlineBitmap != null -> {
+                            Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(52.dp))
+                            Spacer(GlanceModifier.height(3.dp))
+                            Image(
+                                provider = ImageProvider(underlineBitmap),
+                                contentDescription = null,
+                                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 8.dp).height(4.5.dp),
+                                contentScale = ContentScale.FillBounds,
+                            )
+                        }
+                        isScience -> {
+                            Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(46.dp))
+                            Text(
+                                text = "${model.illumPercent}%",
+                                style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                                maxLines = 1,
+                            )
+                        }
+                        else -> {
+                            Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(54.dp))
+                        }
+                    }
                 }
             }
-            width < 230.dp -> {
+            width < 190.dp -> {
                 Row(
                     modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(48.dp))
+                    Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(50.dp))
                     Spacer(GlanceModifier.width(8.dp))
                     Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = copy.compactPhaseName(model.moonInfo.nameIndex),
-                            style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.Bold),
+                            text = personalHeadline ?: copy.compactPhaseName(model.moonInfo.nameIndex),
+                            style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.padding(end = 14.dp),
                             maxLines = 1,
                         )
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(
-                            text = if (width >= 175.dp) {
-                                "${copy.ageShort} ${copy.formatAge(model.ageDays)} · ${copy.diurnalLine(window)}"
-                            } else {
-                                "${copy.ageShort} ${copy.formatAge(model.ageDays)}"
-                            },
-                            style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
-                            maxLines = 1,
-                        )
+                        if (!isScience) {
+                            CompanionGaugeBlock(
+                                gaugeBitmap = gaugeBitmap,
+                                stateLine = personalLine ?: copy.personalStateLine(model.moonInfo.nameIndex, isPeak, isMystic),
+                                gaugeHeightDp = 5,
+                                fontSizeSp = 10f,
+                            )
+                        } else {
+                            Spacer(GlanceModifier.height(2.dp))
+                            Text(
+                                text = if (width >= 175.dp) {
+                                    "${copy.ageShort} ${copy.formatAge(model.ageDays)} · ${copy.diurnalLine(window)}"
+                                } else {
+                                    "${copy.ageShort} ${copy.formatAge(model.ageDays)}"
+                                },
+                                style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
             else -> {
-                val nextQuarterName = copy.quarterName(model.nextQuarter.quarter)
-                val nextQuarterDate = copy.formatShort(model.nextQuarter.epochMillis)
+                val moonSize = if (width >= 245.dp) 58.dp else 56.dp
                 Row(
-                    modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(56.dp))
+                    Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(moonSize))
                     Spacer(GlanceModifier.width(10.dp))
                     Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = fullPhase,
-                            style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                            text = personalHeadline ?: fullPhase,
+                            style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                            modifier = GlanceModifier.padding(end = 16.dp),
                             maxLines = 1,
                         )
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(
-                            text = "${copy.illumShort} ${model.illumPercent}% · ${copy.diurnalLine(window)}",
-                            style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
-                            maxLines = 1,
-                        )
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(
-                            text = "${copy.nextQuarterLabel} ${copy.quarterSymbol(model.nextQuarter.quarter)} $nextQuarterName ($nextQuarterDate)",
-                            style = TextStyle(color = WidgetTheme.Gold, fontSize = 10.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
-                        )
+                        if (!isScience) {
+                            CompanionGaugeBlock(
+                                gaugeBitmap = gaugeBitmap,
+                                stateLine = personalLine ?: copy.personalStateLine(model.moonInfo.nameIndex, isPeak, isMystic),
+                                gaugeHeightDp = 6,
+                                fontSizeSp = 11f,
+                            )
+                        } else {
+                            val nextQuarterName = copy.quarterName(model.nextQuarter.quarter)
+                            val nextQuarterDate = copy.formatShort(model.nextQuarter.epochMillis)
+                            Spacer(GlanceModifier.height(2.dp))
+                            Text(
+                                text = "${model.illumPercent}% · ${copy.diurnalLine(window)}",
+                                style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 11.sp),
+                                maxLines = 1,
+                            )
+                            Spacer(GlanceModifier.height(2.dp))
+                            Text(
+                                text = "${copy.quarterSymbol(model.nextQuarter.quarter)} $nextQuarterName · $nextQuarterDate",
+                                style = TextStyle(color = WidgetTheme.Gold, fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -151,4 +254,28 @@ private fun TodayPhaseContent(
             OpacityToggleButton(WidgetOpacityState.KIND_TODAY)
         }
     }
+}
+
+@Composable
+private fun CompanionGaugeBlock(
+    gaugeBitmap: Bitmap?,
+    stateLine: String,
+    gaugeHeightDp: Int,
+    fontSizeSp: Float,
+) {
+    if (gaugeBitmap != null) {
+        Spacer(GlanceModifier.height(2.dp))
+        Image(
+            provider = ImageProvider(gaugeBitmap),
+            contentDescription = null,
+            modifier = GlanceModifier.fillMaxWidth().height(gaugeHeightDp.dp),
+            contentScale = ContentScale.FillBounds,
+        )
+    }
+    Spacer(GlanceModifier.height(2.dp))
+    Text(
+        text = stateLine,
+        style = TextStyle(color = WidgetTheme.CompanionText, fontSize = fontSizeSp.sp),
+        maxLines = 2,
+    )
 }

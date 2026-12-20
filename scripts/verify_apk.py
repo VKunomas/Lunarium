@@ -11,21 +11,21 @@ import zipfile
 REQUIRED_NATIVE_EXACT = ("AndroidManifest.xml", "resources.arsc")
 FORBIDDEN_PREFIXES = ("_plan/", "_agents/", ".git/", ".cache/", ".toolchain/", "scripts/", "assets/www/")
 ALLOWED_PERMISSIONS = {
-    "android.permission.INTERNET",
     # Runtime opt-in only (API 33+) when user enables offline lunar reminders in Settings.
     "android.permission.POST_NOTIFICATIONS",
     # Non-sensitive system permissions for offline boot alarm reschedule & Glance/WorkManager runtime.
     "android.permission.WAKE_LOCK",
+    # Passively merged by AndroidX WorkManager (via Glance widgets) without network transmission.
     "android.permission.ACCESS_NETWORK_STATE",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.VIBRATE",
-    # Direct-distribution APK self-update via FileProvider + SHA-256 verification (D-08; Play flavor strips in K-11).
-    "android.permission.REQUEST_INSTALL_PACKAGES",
     # Internal signature-level permission merged by androidx.core; grants no user/device access.
     "app.lunarium.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "app.lunarium.test.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
 }
 FORBIDDEN_PERMISSIONS = (
+    "INTERNET", "REQUEST_INSTALL_PACKAGES",
     "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "CAMERA", "RECORD_AUDIO",
     "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
     "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
@@ -136,13 +136,17 @@ def self_test() -> int:
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.RECEIVE_BOOT_COMPLETED",
             "android.permission.FOREGROUND_SERVICE",
-            "android.permission.REQUEST_INSTALL_PACKAGES",
         }.issubset(ALLOWED_PERMISSIONS)
+        assert "android.permission.INTERNET" not in ALLOWED_PERMISSIONS
+        assert "android.permission.REQUEST_INSTALL_PACKAGES" not in ALLOWED_PERMISSIONS
 
-        install_apk = d / "self_update.apk"
-        _write_synthetic(install_apk, manifest="android.permission.REQUEST_INSTALL_PACKAGES".encode("utf-16le"))
-        install_errs = verify_apk(install_apk, use_tools=False)
-        assert not install_errs, f"Expected REQUEST_INSTALL_PACKAGES APK to pass, got: {install_errs}"
+        bad_internet = d / "internet.apk"
+        _write_synthetic(bad_internet, manifest="android.permission.INTERNET".encode("utf-16le"))
+        assert verify_apk(bad_internet, use_tools=False), "Expected INTERNET permission APK to fail"
+
+        bad_install = d / "self_update.apk"
+        _write_synthetic(bad_install, manifest="android.permission.REQUEST_INSTALL_PACKAGES".encode("utf-16le"))
+        assert verify_apk(bad_install, use_tools=False), "Expected REQUEST_INSTALL_PACKAGES permission APK to fail"
 
         bad_dex = d / "missing_dex.apk"
         _write_synthetic(bad_dex, omit="classes.dex")

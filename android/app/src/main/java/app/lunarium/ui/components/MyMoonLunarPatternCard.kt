@@ -1,13 +1,11 @@
 package app.lunarium.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,7 +24,9 @@ import app.lunarium.ui.i18n.MyMoonK10cVerdictCopy
 import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.i18n.myMoonK10CopyFor
 import app.lunarium.ui.i18n.myMoonK10cCopyFor
+import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonLeatherCard
 
 /**
  * Calm Luxury Personal Lunar Pattern card enriched by local journal entries and calibration snapshots.
@@ -39,6 +39,7 @@ fun MyMoonLunarPatternCard(
     strings: LunariumStrings,
     modifier: Modifier = Modifier,
     calibrationHistory: List<LunarCalibrationSnapshot> = emptyList(),
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
     val k10cCopy = remember(lang) { myMoonK10cCopyFor(lang) }
     val k10Copy = remember(lang) { myMoonK10CopyFor(lang) }
@@ -53,16 +54,16 @@ fun MyMoonLunarPatternCard(
         LunarPatternMath.analyze(journalObs + calibrationObs)
     }
 
-    Surface(
-        color = LunariumColors.SurfaceGlass,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(0.9.dp, LunariumColors.Border),
+    val textPalette = DarkLeatherTextPalette
+
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = k10cCopy.patternTitle,
-                color = LunariumColors.Text,
+                color = textPalette.sectionHeaderGold,
                 fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
@@ -77,39 +78,39 @@ fun MyMoonLunarPatternCard(
                             modifier = Modifier
                                 .size(11.dp)
                                 .clip(CircleShape)
-                                .background(if (filled) LunariumColors.AccentGold else LunariumColors.SurfaceElevated)
-                                .border(1.dp, if (filled) LunariumColors.AccentGold else LunariumColors.Border, CircleShape),
+                                .background(if (filled) LunariumColors.AccentGold else textPalette.insetSurface)
+                                .border(1.dp, if (filled) LunariumColors.AccentGold else textPalette.innerBorder, CircleShape),
                         )
                     }
                 }
                 val progressText = remember(k10cCopy.patternProgressTemplate, pattern.totalEntries, pattern.requiredEntries, locale) {
                     String.format(locale, k10cCopy.patternProgressTemplate, pattern.totalEntries, pattern.requiredEntries)
                 }
-                Text(progressText, color = LunariumColors.Text.copy(alpha = 0.90f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                Text(k10cCopy.patternNoDataHint, color = LunariumColors.Muted, fontSize = 12.sp, lineHeight = 17.sp)
+                Text(progressText, color = textPalette.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text(k10cCopy.patternNoDataHint, color = textPalette.muted, fontSize = 12.sp, lineHeight = 17.sp)
             } else {
                 val energyIdx = pattern.highEnergyPhaseIndex
                 if (energyIdx != null && strings.phases.isNotEmpty()) {
                     val phaseName = strings.phases[energyIdx.coerceIn(0, strings.phases.lastIndex)]
-                    Text(MyMoonK10cVerdictCopy.patternEnergySummary(lang, gender, phaseName, pattern.highEnergySharePercent), color = LunariumColors.Text.copy(alpha = 0.92f), fontSize = 13.sp, lineHeight = 18.5.sp)
+                    Text(MyMoonK10cVerdictCopy.patternEnergySummary(lang, gender, phaseName, pattern.highEnergySharePercent), color = textPalette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
                 }
 
                 val calmIdx = pattern.calmPhaseIndex
                 if (calmIdx != null && strings.phases.isNotEmpty()) {
                     val phaseName = strings.phases[calmIdx.coerceIn(0, strings.phases.lastIndex)]
-                    Text(MyMoonK10cVerdictCopy.patternCalmSummary(lang, gender, phaseName, pattern.calmSharePercent), color = LunariumColors.AccentSilver, fontSize = 13.sp, lineHeight = 18.5.sp)
+                    Text(MyMoonK10cVerdictCopy.patternCalmSummary(lang, gender, phaseName, pattern.calmSharePercent), color = textPalette.secondary, fontSize = 13.sp, lineHeight = 18.5.sp)
                 }
 
                 if (energyIdx == null && calmIdx == null) {
-                    Text(k10cCopy.patternNoDataHint, color = LunariumColors.Muted, fontSize = 12.5.sp)
+                    Text(k10cCopy.patternNoDataHint, color = textPalette.muted, fontSize = 12.5.sp)
                 }
 
-                HorizontalDivider(color = LunariumColors.Border)
+                HorizontalDivider(color = textPalette.divider)
 
                 val topPhaseIdx = pattern.topPhaseIndex
                 if (topPhaseIdx != null && strings.phases.isNotEmpty()) {
                     val topPhaseName = strings.phases[topPhaseIdx.coerceIn(0, strings.phases.lastIndex)]
-                    Text(String.format(locale, k10cCopy.patternTopPhaseTemplate, topPhaseName), color = LunariumColors.Muted, fontSize = 12.sp)
+                    Text(String.format(locale, k10cCopy.patternTopPhaseTemplate, topPhaseName), color = textPalette.muted, fontSize = 12.sp)
                 }
 
                 val dominantMood = pattern.dominantMood

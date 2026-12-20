@@ -1,5 +1,6 @@
 package app.lunarium.domain.astronomy
 
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
@@ -40,6 +41,7 @@ object PersonalTarotMath {
     const val MAJOR_ARCANA_COUNT = 22
     const val HOROSCOPE_THEME_COUNT = 8
 
+    private const val MS_PER_DAY_LONG = 86_400_000L
     private val ARCANA_SALT = 0x517cc1b727220a95L
     private val HOROSCOPE_SALT = 0x9e3779b97f4a7c15uL.toLong()
     private val GOLDEN_GAMMA = 0x9e3779b97f4a7c15uL.toLong()
@@ -54,8 +56,8 @@ object PersonalTarotMath {
         val todayInfo = MoonCalculator.info(todayNoonMillis)
         val biorhythm = MyMoonBiorhythmMath.compute(birthNoonMillis, todayNoonMillis)
 
-        val birthDayIndex = dayIndex(birthNoonMillis)
-        val todayDayIndex = dayIndex(todayNoonMillis)
+        val birthDayIndex = localDayIndex(birthNoonMillis)
+        val todayDayIndex = localDayIndex(todayNoonMillis)
 
         val arcanaSeed = mixPair(birthDayIndex, todayDayIndex, ARCANA_SALT)
         val horoscopeSeed = mixPair(birthDayIndex, todayDayIndex, HOROSCOPE_SALT)
@@ -116,8 +118,19 @@ object PersonalTarotMath {
         else -> DailyVerdictTone.GENTLE_REFLECTION
     }
 
-    private fun dayIndex(epochMillis: Long): Long =
-        floor(epochMillis.toDouble() / MyMoonBiorhythmMath.MS_PER_DAY).toLong()
+    /**
+     * Converts an epoch timestamp into a local-timezone calendar day index so daily
+     * arcana and horoscope transitions happen cleanly at the user's local midnight.
+     */
+    fun localDayIndex(
+        epochMillis: Long,
+        timeZone: TimeZone = TimeZone.getDefault(),
+    ): Long {
+        val localMillis = epochMillis + timeZone.getOffset(epochMillis).toLong()
+        val quotient = localMillis / MS_PER_DAY_LONG
+        val remainder = localMillis % MS_PER_DAY_LONG
+        return if (remainder < 0L) quotient - 1L else quotient
+    }
 
     private fun mixPair(a: Long, b: Long, salt: Long): Long {
         var z = (a * GOLDEN_GAMMA) xor b xor salt

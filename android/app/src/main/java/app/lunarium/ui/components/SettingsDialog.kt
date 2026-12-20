@@ -3,9 +3,13 @@ package app.lunarium.ui.components
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,8 +27,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.GuidanceVoice
@@ -32,26 +34,25 @@ import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.LunarReminderConfig
 import app.lunarium.domain.astronomy.LunarReminderMath
 import app.lunarium.domain.astronomy.OfflineCity
+import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.ProfileGender
 import app.lunarium.domain.astronomy.VerdictFocusLens
 import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
-import app.lunarium.ui.UpdateUiState
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
+import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.update.UpdateActions
-import app.lunarium.update.UpdateDownloadState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, HAPTICS, UPDATES, ABOUT }
+private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, HAPTICS, ABOUT }
 
 @Composable
 fun SettingsDialog(
     strings: LunariumStrings,
     lang: AppLanguage,
-    updateState: UpdateUiState,
-    downloadState: UpdateDownloadState,
-    updateActions: UpdateActions,
     hapticsEnabled: Boolean,
     userProfile: UserProfileState,
     selectedCity: OfflineCity?,
@@ -67,17 +68,46 @@ fun SettingsDialog(
     onGenderChange: (ProfileGender) -> Unit = {},
     onToggleBlueSpaceBackdrop: (Boolean) -> Unit = {},
     onGuidanceVoiceChange: (GuidanceVoice) -> Unit = {},
+    perceptionMode: PerceptionMode = if (userProfile.pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
+    onPerceptionModeChange: (PerceptionMode) -> Unit = { onTogglePureAstronomy(it.isPureAstronomy) },
+    onReplayWelcome: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val reducedMotion = remember(context) { isSystemReducedMotion(context) }
+    var overlayVisible by remember { mutableStateOf(true) }
+    var isDismissing by remember { mutableStateOf(false) }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val requestDismiss: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true; overlayVisible = false
+            scope.launch {
+                delay((if (reducedMotion) MODAL_REDUCED_EXIT_MS else MODAL_EXIT_MS) + 16L)
+                currentOnDismiss()
+            }
+        }
+    }
+    BackHandler(onBack = requestDismiss)
     val isRu = lang == AppLanguage.RU
-    val astroCopy = remember(lang) { astroCopyFor(lang) }
     val notifCopy = remember(lang) { notificationCopyFor(lang) }
     val myMoonCopy = remember(lang) { myMoonK10CopyFor(lang) }
-    val updateCopy = remember(lang) { updateCopyFor(lang) }
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
 
+    val scrollState = rememberScrollState()
     var expandedSection by remember { mutableStateOf<SettingsSectionId?>(null) }
+    LaunchedEffect(expandedSection) {
+        if (expandedSection == SettingsSectionId.ABOUT) {
+            withTimeoutOrNull(320L) {
+                snapshotFlow { scrollState.maxValue }.collect { max ->
+                    if (max > scrollState.value) scrollState.scrollTo(max)
+                }
+            }
+            if (scrollState.value < scrollState.maxValue) {
+                scrollState.animateScrollTo(scrollState.maxValue, animationSpec = tween(140))
+            }
+        }
+    }
     var fullEnabled by remember { mutableStateOf(initialCfg.fullMoonEnabled) }
     var newEnabled by remember { mutableStateOf(initialCfg.newMoonEnabled) }
     var eclipseEnabled by remember { mutableStateOf(initialCfg.eclipseEnabled) }
@@ -120,12 +150,7 @@ fun SettingsDialog(
         dailySecondEnabled = secondEnabled
         dailySecondHour = secondHour.coerceIn(0, 23)
         LunarReminderPrefs.savePersonalConfig(
-            context = context,
-            lunarReturnEnabled = lunarReturnEnabled,
-            dailyPersonalEnabled = dailyPersonalEnabled,
-            dailyPersonalHour = dailyPersonalHour,
-            dailySecondImpulseEnabled = dailySecondEnabled,
-            dailySecondImpulseHour = dailySecondHour,
+            context, lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, dailySecondHour,
         )
         LunarAlarmScheduler.reschedule(context)
     }
@@ -160,19 +185,12 @@ fun SettingsDialog(
     }
     val masterEnabled = fullEnabled || newEnabled || eclipseEnabled
     val currentConfig = LunarReminderConfig(
-        fullMoonEnabled = fullEnabled,
-        newMoonEnabled = newEnabled,
-        eclipseEnabled = eclipseEnabled,
-        leadHours = leadHours,
-        lastFiredEventKey = initialCfg.lastFiredEventKey,
-        lunarReturnEnabled = lunarReturnEnabled,
-        dailyPersonalEnabled = dailyPersonalEnabled,
-        dailyPersonalHour = dailyPersonalHour,
-        dailySecondImpulseEnabled = dailyPersonalEnabled && dailySecondEnabled,
-        dailySecondImpulseHour = dailySecondHour,
-        birthNoonMillis = birthNoonMillis,
-        pureAstronomy = userProfile.pureAstronomy,
-        utcOffsetMillis = initialCfg.utcOffsetMillis,
+        fullMoonEnabled = fullEnabled, newMoonEnabled = newEnabled, eclipseEnabled = eclipseEnabled,
+        leadHours = leadHours, lastFiredEventKey = initialCfg.lastFiredEventKey,
+        lunarReturnEnabled = lunarReturnEnabled, dailyPersonalEnabled = dailyPersonalEnabled,
+        dailyPersonalHour = dailyPersonalHour, dailySecondImpulseEnabled = dailyPersonalEnabled && dailySecondEnabled,
+        dailySecondImpulseHour = dailySecondHour, birthNoonMillis = birthNoonMillis,
+        pureAstronomy = userProfile.pureAstronomy, utcOffsetMillis = initialCfg.utcOffsetMillis,
     )
     val nextReminder = remember(currentConfig) {
         LunarReminderMath.nextReminder(System.currentTimeMillis(), currentConfig)
@@ -181,25 +199,29 @@ fun SettingsDialog(
         "${notifCopy.nextPrefix} ${notifCopy.categoryLabel(nextReminder.category)} · ${formatDateTime(nextReminder.triggerAtMillis, lang)} (${notifCopy.formatLead(nextReminder.leadHours, lang)})"
     } else notifCopy.remindersOff
 
-    val personalSummary = "${selectedCity?.displayName(isRu) ?: astroCopy.notSetLabel} · ${lang.code.uppercase()}"
+    val missingPersonal = missingPersonalProfileFields(userProfile.name, userProfile.birthYmd, selectedCity, userProfile.gender)
+    val personalBadge = buildPersonalCompletionBadge(4 - missingPersonal.size, 4, lang)
+    val isPersonalIncomplete = missingPersonal.isNotEmpty()
+    val personalSummary = buildPersonalSectionSummary(userProfile.name, userProfile.birthYmd, selectedCity, userProfile.gender, lang)
     val notifSummary = if (nextReminder != null) {
         "${notifCopy.categoryLabel(nextReminder.category)} · ${notifCopy.formatLead(nextReminder.leadHours, lang)}"
     } else notifCopy.remindersOff
-    val hapticsBase = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
-    val hapticsSummary = if (userProfile.pureAstronomy) "$hapticsBase · ${myMoonCopy.pureAstronomyTitle}" else hapticsBase
-    val updatesSummary = "v${updateState.version}" + if (updateState.available) " · ${strings.updateAvailable}" else ""
-    val aboutSummary = "${strings.brand} · v${updateState.version}"
+    val hapticsSummary = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
+    val appVersion = app.lunarium.BuildConfig.VERSION_NAME
+    val aboutSummary = "${strings.brand} · v$appVersion"
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = true, usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            color = LunariumColors.SurfaceElevated,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, LunariumColors.Border),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+    LunariumDimmerOverlay(targetState = if (overlayVisible) Unit else null) {
+        Box(
+            modifier = Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = requestDismiss),
+            contentAlignment = Alignment.Center,
         ) {
+            Surface(
+                color = LunariumColors.SurfaceElevated,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, LunariumColors.Border),
+                modifier = Modifier.fillMaxWidth().safeDrawingPadding().imePadding().padding(horizontal = 12.dp, vertical = 14.dp)
+                    .clickable(remember { MutableInteractionSource() }, null, onClick = {}),
+            ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
@@ -207,18 +229,20 @@ fun SettingsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(strings.settingsTitle, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                    LunariumCloseCircleButton(strings.close, onDismiss)
+                    LunariumModalActionPair(topic = ModalHelpTopic.SETTINGS, lang = strings.lang, onClose = requestDismiss)
                 }
                 Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                    modifier = Modifier.weight(1f, fill = false).verticalScroll(scrollState).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-
+                    SettingsPerceptionModeCard(perceptionMode, lang, onPerceptionModeChange, onReplayWelcome)
                 SettingsAccordionCard(
                     title = if (isRu) "Персональное" else "Personal",
                     summary = personalSummary,
                     expanded = expandedSection == SettingsSectionId.PERSONAL,
                     onToggle = { toggleSection(SettingsSectionId.PERSONAL) },
+                    accentDot = isPersonalIncomplete && personalBadge == null,
+                    badgeText = personalBadge,
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(strings.langLabel, color = LunariumColors.Text, fontSize = 14.sp)
@@ -339,33 +363,20 @@ fun SettingsDialog(
                         userProfile.blueSpaceBackdrop,
                         onCheckedChange = onToggleBlueSpaceBackdrop,
                     )
-                    SettingsSwitchRow(myMoonCopy.pureAstronomyTitle, myMoonCopy.pureAstronomySubtitle, userProfile.pureAstronomy) { checked ->
-                        onTogglePureAstronomy(checked)
-                    }
                 }
 
-                if (app.lunarium.BuildConfig.SELF_UPDATE_ENABLED) {
-                    SettingsAccordionCard(
-                        title = if (isRu) "Обновления" else "Updates",
-                        summary = updatesSummary,
-                        expanded = expandedSection == SettingsSectionId.UPDATES,
-                        onToggle = { toggleSection(SettingsSectionId.UPDATES) },
-                        accentDot = updateState.available,
-                    ) {
-                        UpdateSection(strings = strings, updateCopy = updateCopy, updateState = updateState, downloadState = downloadState, actions = updateActions)
-                    }
+                SettingsAccordionCard(
+                    title = if (isRu) "О приложении" else "About",
+                    summary = aboutSummary,
+                    expanded = expandedSection == SettingsSectionId.ABOUT,
+                    onToggle = { toggleSection(SettingsSectionId.ABOUT) },
+                    autoBringIntoView = false,
+                ) {
+                    AboutAppSection(strings = strings, version = appVersion, isRu = isRu)
                 }
-
-                    SettingsAccordionCard(
-                        title = if (isRu) "О приложении" else "About",
-                        summary = aboutSummary,
-                        expanded = expandedSection == SettingsSectionId.ABOUT,
-                        onToggle = { toggleSection(SettingsSectionId.ABOUT) },
-                    ) {
-                        AboutAppSection(strings = strings, version = updateState.version, isRu = isRu)
-                    }
                 }
             }
         }
+    }
     }
 }

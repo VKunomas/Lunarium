@@ -6,6 +6,7 @@ import app.lunarium.domain.astronomy.BreathingVibrationLevel
 import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
+import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.ProfileGender
 import app.lunarium.domain.astronomy.TarotReadingStyle
 import app.lunarium.domain.astronomy.VerdictFocusLens
@@ -22,6 +23,8 @@ data class UserProfileState(
     val breathingVibration: BreathingVibrationLevel = BreathingVibrationLevel.SOFT,
     val tarotReadingStyle: TarotReadingStyle = TarotReadingStyle.ARCHETYPAL,
     val tarotTurnedAspect: Boolean = false,
+    val perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
+    val welcomeCompleted: Boolean = false,
 )
 
 /**
@@ -42,17 +45,30 @@ object UserProfilePrefs {
     private const val KEY_BREATHING_VIBRATION = "breathing_vibration"
     private const val KEY_TAROT_READING_STYLE = "tarot_reading_style"
     private const val KEY_TAROT_TURNED_ASPECT = "tarot_turned_aspect"
+    private const val KEY_PERCEPTION_MODE = "perception_mode"
+    private const val KEY_WELCOME_COMPLETED = "welcome_completed"
+    private const val KEY_TELESCOPE_STABILIZER_HINT_SEEN = "telescope_stabilizer_hint_seen"
+    private const val KEY_TELESCOPE_STAB_ENTRY_COUNT_V1 = "telescope_stabilizer_entry_count_v1"
+    private const val KEY_TELESCOPE_STAB_DEEP_ZOOM_COUNT_V2 = "telescope_deep_zoom_count_v2"
+    private const val KEY_TELESCOPE_STAB_TAPPED_V2 = "telescope_stabilizer_tapped_v2"
+    private const val KEY_TELESCOPE_STAB_TAPPED_V1 = "telescope_stabilizer_tapped_v1"
+    private const val KEY_OBSERVATORY_LAUNCH_COUNT_V1 = "observatory_icon_launch_count_v1"
+    private const val KEY_OBSERVATORY_ICON_TAPPED_V1 = "observatory_icon_tapped_v1"
 
     @Volatile
     private var cachedCities: List<OfflineCity>? = null
 
     fun load(context: Context): UserProfileState {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val mode = PerceptionMode.fromKey(
+            raw = prefs.getString(KEY_PERCEPTION_MODE, null),
+            legacyPureAstronomy = prefs.getBoolean(KEY_PURE_ASTRONOMY, false),
+        )
         return UserProfileState(
             name = prefs.getString(KEY_PROFILE_NAME, "").orEmpty(),
             birthYmd = prefs.getString(KEY_BIRTH_YMD, null)?.takeIf { it.isNotBlank() },
             cityId = prefs.getString(KEY_SELECTED_CITY_ID, null)?.takeIf { it.isNotBlank() },
-            pureAstronomy = prefs.getBoolean(KEY_PURE_ASTRONOMY, false),
+            pureAstronomy = mode.isPureAstronomy,
             defaultVerdictLens = VerdictFocusLens.fromKey(prefs.getString(KEY_DEFAULT_VERDICT_LENS, null)),
             gender = ProfileGender.fromKey(prefs.getString(KEY_PROFILE_GENDER, null)),
             blueSpaceBackdrop = prefs.getBoolean(KEY_BLUE_SPACE_BACKDROP, false),
@@ -60,6 +76,8 @@ object UserProfilePrefs {
             breathingVibration = BreathingVibrationLevel.fromKey(prefs.getString(KEY_BREATHING_VIBRATION, null)),
             tarotReadingStyle = TarotReadingStyle.fromKey(prefs.getString(KEY_TAROT_READING_STYLE, null)),
             tarotTurnedAspect = prefs.getBoolean(KEY_TAROT_TURNED_ASPECT, false),
+            perceptionMode = mode,
+            welcomeCompleted = prefs.getBoolean(KEY_WELCOME_COMPLETED, false),
         )
     }
 
@@ -86,10 +104,22 @@ object UserProfilePrefs {
         return load(context)
     }
 
-    fun savePureAstronomy(context: Context, enabled: Boolean): UserProfileState {
+    fun savePerceptionMode(context: Context, mode: PerceptionMode): UserProfileState {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(KEY_PURE_ASTRONOMY, enabled)
+            .putString(KEY_PERCEPTION_MODE, mode.key)
+            .putBoolean(KEY_PURE_ASTRONOMY, mode.isPureAstronomy)
+            .apply()
+        return load(context)
+    }
+
+    fun savePureAstronomy(context: Context, enabled: Boolean): UserProfileState =
+        savePerceptionMode(context, if (enabled) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM)
+
+    fun saveWelcomeCompleted(context: Context, completed: Boolean): UserProfileState {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_WELCOME_COMPLETED, completed)
             .apply()
         return load(context)
     }
@@ -177,6 +207,55 @@ object UserProfilePrefs {
             .putBoolean(KEY_TAROT_TURNED_ASPECT, enabled)
             .apply()
         return load(context)
+    }
+
+    fun isTelescopeStabilizerHintSeen(context: Context): Boolean =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_TELESCOPE_STABILIZER_HINT_SEEN, false)
+
+    fun markTelescopeStabilizerHintSeen(context: Context) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_TELESCOPE_STABILIZER_HINT_SEEN, true)
+            .apply()
+    }
+
+    fun recordTelescopeStabilizerEntry(context: Context): Pair<Int, Boolean> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val nextCount = prefs.getInt(KEY_TELESCOPE_STAB_ENTRY_COUNT_V1, 0) + 1
+        val hasTapped = prefs.getBoolean(KEY_TELESCOPE_STAB_TAPPED_V1, false)
+        prefs.edit().putInt(KEY_TELESCOPE_STAB_ENTRY_COUNT_V1, nextCount).apply()
+        return nextCount to hasTapped
+    }
+
+    fun recordTelescopeDeepZoomEntry(context: Context): Pair<Int, Boolean> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val nextCount = prefs.getInt(KEY_TELESCOPE_STAB_DEEP_ZOOM_COUNT_V2, 0) + 1
+        val hasTapped = prefs.getBoolean(KEY_TELESCOPE_STAB_TAPPED_V2, false)
+        prefs.edit().putInt(KEY_TELESCOPE_STAB_DEEP_ZOOM_COUNT_V2, nextCount).apply()
+        return nextCount to hasTapped
+    }
+
+    fun markTelescopeStabilizerTapped(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_TELESCOPE_STAB_TAPPED_V2, false)) {
+            prefs.edit().putBoolean(KEY_TELESCOPE_STAB_TAPPED_V2, true).apply()
+        }
+    }
+
+    fun recordObservatoryIconLaunch(context: Context): Pair<Int, Boolean> {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val nextCount = prefs.getInt(KEY_OBSERVATORY_LAUNCH_COUNT_V1, 0) + 1
+        val hasTapped = prefs.getBoolean(KEY_OBSERVATORY_ICON_TAPPED_V1, false)
+        prefs.edit().putInt(KEY_OBSERVATORY_LAUNCH_COUNT_V1, nextCount).apply()
+        return nextCount to hasTapped
+    }
+
+    fun markObservatoryIconTapped(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_OBSERVATORY_ICON_TAPPED_V1, false)) {
+            prefs.edit().putBoolean(KEY_OBSERVATORY_ICON_TAPPED_V1, true).apply()
+        }
     }
 
     fun loadCities(context: Context): List<OfflineCity> {

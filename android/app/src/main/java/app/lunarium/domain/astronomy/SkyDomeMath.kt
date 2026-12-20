@@ -41,6 +41,14 @@ object SkyDomeMath {
     const val MIN_ATLAS_ALT_DEG = 18.0
     const val MAX_ATLAS_ALT_DEG = 60.0
     const val DEFAULT_ATLAS_ALT_DEG = 38.0
+    const val COMPASS_START_FOV_DEG = 40.0
+    const val COMPASS_MIN_FOV_DEG = 22.0
+    const val COMPASS_MAX_FOV_DEG = 78.0
+    const val MAX_RENDER_ALT_DEG = 82.0
+    const val MIN_COMPASS_SENSOR_ALT_DEG = -10.0
+    const val MAX_COMPASS_SENSOR_ALT_DEG = 80.0
+    const val DEFAULT_COMPASS_ASPECT_RATIO = 2.2
+    private const val COMPASS_HORIZON_Y_FRAC = 0.87
     private const val J2000_JDE = 2451545.0
     private const val DAYS_PER_CENTURY = 36525.0
 
@@ -53,12 +61,33 @@ object SkyDomeMath {
     )
 
     fun clampAtlasFov(fovDeg: Double): Double = fovDeg.coerceIn(MIN_ATLAS_FOV_DEG, MAX_ATLAS_FOV_DEG)
+    fun clampCompassFov(fovDeg: Double): Double = fovDeg.coerceIn(COMPASS_MIN_FOV_DEG, COMPASS_MAX_FOV_DEG)
     fun clampAtlasAlt(altDeg: Double): Double = altDeg.coerceIn(MIN_ATLAS_ALT_DEG, MAX_ATLAS_ALT_DEG)
+    fun clampRenderAlt(altDeg: Double): Double = altDeg.coerceIn(0.0, MAX_RENDER_ALT_DEG)
+    fun clampCompassSensorAlt(altDeg: Double): Double = altDeg.coerceIn(MIN_COMPASS_SENSOR_ALT_DEG, MAX_COMPASS_SENSOR_ALT_DEG)
+    fun shortestAngleDeltaDeg(fromDeg: Double, toDeg: Double): Double = ((toDeg - fromDeg + 540.0) % 360.0) - 180.0
 
     fun horizonAnchoredAltDeg(fovDeg: Double): Double {
         val anchorSy = tan((DEFAULT_ATLAS_ALT_DEG * 0.5) * D2R) / tan((DEFAULT_ATLAS_FOV_DEG * 0.25) * D2R)
         val halfAltRad = atan(anchorSy * tan((clampAtlasFov(fovDeg) * 0.25) * D2R))
         return clampAtlasAlt((2.0 * halfAltRad) / D2R)
+    }
+
+    fun compassHorizonAnchorSy(aspectRatio: Double = DEFAULT_COMPASS_ASPECT_RATIO): Double {
+        val safeRatio = if (aspectRatio.isFinite() && aspectRatio > 0.0) aspectRatio else DEFAULT_COMPASS_ASPECT_RATIO
+        return ((COMPASS_HORIZON_Y_FRAC - 0.5) * 2.0 * safeRatio).coerceIn(0.85, 1.78)
+    }
+
+    fun compassHorizonAltDeg(fovDeg: Double, aspectRatio: Double = DEFAULT_COMPASS_ASPECT_RATIO): Double {
+        val halfAltRad = atan(compassHorizonAnchorSy(aspectRatio) * tan((clampCompassFov(fovDeg) * 0.25) * D2R))
+        return clampRenderAlt((2.0 * halfAltRad) / D2R)
+    }
+
+    fun compassTargetAltDeg(sensorAltDeg: Double, fovDeg: Double, aspectRatio: Double = DEFAULT_COMPASS_ASPECT_RATIO): Double {
+        val base = compassHorizonAltDeg(fovDeg, aspectRatio)
+        val pitch = clampCompassSensorAlt(sensorAltDeg)
+        return if (pitch <= 0.0) clampRenderAlt(base + pitch * 0.35)
+        else clampRenderAlt(base + pitch * ((MAX_RENDER_ALT_DEG - base) / MAX_COMPASS_SENSOR_ALT_DEG))
     }
 
     fun formatMoonAltitudeLabel(altDeg: Double, isRu: Boolean): String {
@@ -187,7 +216,7 @@ object SkyDomeMath {
         epochMillis: Long, latDeg: Double = DEFAULT_SKY_LAT_DEG, lonDeg: Double = DEFAULT_SKY_LON_DEG,
         viewAzDeg: Double = 180.0, viewAltDeg: Double = DEFAULT_ATLAS_ALT_DEG, fovDeg: Double = DEFAULT_ATLAS_FOV_DEG, isDefaultLocation: Boolean = true,
     ): SkyAtlasFrame {
-        val clampedFov = clampAtlasFov(fovDeg); val clampedAlt = clampAtlasAlt(viewAltDeg)
+        val clampedFov = fovDeg.coerceIn(COMPASS_MIN_FOV_DEG, MAX_ATLAS_FOV_DEG); val clampedAlt = clampRenderAlt(viewAltDeg)
         val cam = buildCameraBasis(viewAzDeg, clampedAlt, clampedFov); val lstDeg = localSiderealDeg(epochMillis, lonDeg)
         val allById = HashMap<String, Pair<SkyAtlasStar, Double>>(STAR_CATALOG.size)
         val visibleStars = ArrayList<SkyAtlasStar>(STAR_CATALOG.size)
@@ -240,7 +269,7 @@ object SkyDomeMath {
     fun projectHorizontalToAtlas(
         altDeg: Double, azDeg: Double, viewAzDeg: Double, viewAltDeg: Double, fovDeg: Double,
     ): Pair<Double, Double>? {
-        val cam = buildCameraBasis(viewAzDeg, clampAtlasAlt(viewAltDeg), clampAtlasFov(fovDeg))
+        val cam = buildCameraBasis(viewAzDeg, clampRenderAlt(viewAltDeg), fovDeg.coerceIn(COMPASS_MIN_FOV_DEG, MAX_ATLAS_FOV_DEG))
         val p = projectToCamera(altDeg, azDeg, cam)
         return if (p.forwardDot > 0.02 && abs(p.sx) <= 1.95 && abs(p.sy) <= 2.95) p.sx to p.sy else null
     }
@@ -249,7 +278,7 @@ object SkyDomeMath {
         viewAzDeg: Double, viewAltDeg: Double, fovDeg: Double,
         maxAbsSx: Double = 1.95, maxAbsSy: Double = 2.95, minForwardDot: Double = 0.02,
     ): (Double, Double) -> Pair<Double, Double>? {
-        val cam = buildCameraBasis(viewAzDeg, clampAtlasAlt(viewAltDeg), clampAtlasFov(fovDeg))
+        val cam = buildCameraBasis(viewAzDeg, clampRenderAlt(viewAltDeg), fovDeg.coerceIn(COMPASS_MIN_FOV_DEG, MAX_ATLAS_FOV_DEG))
         return { altDeg, azDeg ->
             val p = projectToCamera(altDeg, azDeg, cam)
             if (p.forwardDot > minForwardDot && abs(p.sx) <= maxAbsSx && abs(p.sy) <= maxAbsSy) p.sx to p.sy else null

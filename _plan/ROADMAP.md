@@ -1,29 +1,38 @@
-# Native Android Roadmap — Lunarium (Лунариум) v2.0 Kotlin Edition
+# Дорожная карта Android — Lunarium (Лунариум) v2.0 Kotlin Edition
 
-## Vision & Target Outcome
-Evolve the v1.0 offline lunar web prototype into **Lunarium (Лунариум)** (`app.lunarium`) — a fast, compact, **native Android Kotlin + Jetpack Compose** application (APK `<= 8 MB` with R8 shrinking) built around **4 single-screen sections** floating over a single continuous animated star-sky backdrop with soft crossfade/parallax transitions. Every core feature works **100% offline**; network access (`INTERNET`) is strictly opt-in behind a dedicated update-check toggle (Variant B).
+## Видение и целевой результат
+Развить офлайн-прототип лунного приложения v1.0 в **Lunarium (Лунариум)** (`app.lunarium`) — быстрое, компактное **нативное Android-приложение на Kotlin + Jetpack Compose**, построенное вокруг **4 одноэкранных вкладок** над единым непрерывным анимированным звёздным небом и раздела **«Планетарий»**. Приложение работает **100% офлайн**: в релизе `1.0.8` разрешения `INTERNET` и `REQUEST_INSTALL_PACKAGES` полностью исключены (код опциональной проверки обновлений из ранней фазы 2 удалён ради строгой приватности).
 
-## Architecture Principles
-1. **Strict APK Weight Diet (`<= 8 MB`):** Enable R8 code + resource shrinking on release builds, avoid heavy third-party SDKs, render Moon styles procedurally on one base texture, use vector icons, and enforce the automated size ceiling in `scripts/verify_apk.py`.
-2. **Layered Modularity (`<= 300` green / `301–400` yellow / `> 400` red):** Separate pure Kotlin astronomy engine (`domain/astronomy`, zero Android imports, JVM-unit-tested for parity with v1.0), Canvas graphics (`ui/sky`, `ui/moon`), local persistence (`data/`), widgets/notifications (`system/`), and compact single-screen UI modules (`ui/screens/`).
-3. **4 Single-Screen Sections + Non-Conflicting Gestures:**
-   - **Moon** (live star sky, interactive Moon disk with disk-bound horizontal phase scrub + glow ring + `‹`/`›` date caption, supermoons/distance, optional Daily Hint).
-   - **Calendar** (monthly grid with styled mini-Moons, eclipse/meteor/conjunction markers, rise/set times, quick journal link).
-   - **My Moon** (single-screen hub: Birthday Moon, privacy-first Lunar Passport without birthdate on exported card by default, Two-Birthdays Compatibility, personal offline journal opened in clean sheets).
-   - **Moon World** (single-screen showcase: Daily Tarot card, encyclopedia & myths opened in clean reading sheets).
-   - **Settings** (Dark / OLED pure-black / Red night-vision themes, Moon styles + custom photo, offline city picker, Southern Hemisphere flip, offline notification hub, opt-in update check toggle, "Pure Astronomy" switch hiding Tarot/folklore).
-4. **Offline-First & Clean Repo (Variant 1):** Preserve v1.0 web app in Git branch `archive/v1-web`; keep `main` a clean Kotlin Android project once Stage 1 reaches parity.
+## Архитектурные принципы
+1. **Контролируемый вес APK (`<= 8.0 MiB` до `1.0.8`; `~12 MiB` в `K-10j`):** сборка релизов с R8 и сжатием ресурсов, минимум внешних SDK, процедурная графика и векторные иконки; жёсткая автопроверка веса и отсутствия сетевых разрешений в `scripts/verify_apk.py`. В волне `K-10j` (Таро 2×) лимит планируется осознанно пересмотреть до `~12 MiB` для одной колоды без дублирования ассетов.
+2. **Слойная модульность (`<= 300` зелёная / `301–400` жёлтая / `> 400` красная):** чистая математика астрономии без Android-зависимостей (`domain/astronomy`, JVM-тесты паритета), Canvas-графика (`ui/sky`, `ui/moon`), локальное хранилище (`data/`), виджеты и уведомления (`system/`), компактные одноэкранные модули UI (`ui/screens/`).
+3. **4 одноэкранные вкладки + «Планетарий» + Настройки:**
+   - **«Луна»** — живое звёздное небо, интерактивный диск Луны с горизонтальной перемоткой по фазам, 3D-Земля/комета/Спутник-1, дистанция и суперлуния.
+   - **«Календарь»** — месячная сетка с мини-Лунами, метками затмений, метеорных потоков и соединений, временем восхода/захода и быстрым переходом к дневнику.
+   - **«Атлас / Мир Луны»** — колода из 375 историй (наука/мифы/тайны), викторина «Правда или миф?», путеводитель «Секреты Лунариума» и витрина Таро.
+   - **«Моя Луна»** — Луна рождения, приватный экспорт Лунного паспорта, совместимость двух дат, биоритмы, Святилище Таро (22 Старших Аркана), дыхание и офлайн-дневник.
+   - **«Планетарий»** — три зала с плавным приглушением света: **Звёздный купол** (включая офлайн 3D-компас без геолокации), **Телескоп** (карта NASA LRO альбедо + рельеф) и **Танец Луны** (орбитальный таймлапс и либрация).
+   - **Настройки и 3 режима восприятия** — «Наука / Ритм / Мистика» (вместо прежнего одиночного переключателя «Только астрономия»), выбор офлайн-города, полушарие, уведомления, виджеты и будущие темы оформления.
+4. **Офлайн-первенство и чистый репозиторий:** веб-приложение v1.0 сохранено в ветке `archive/v1-web`; ветка `main` содержит чистый нативный Kotlin/Android-проект.
 
-## Strategic Phases
+## Стратегические фазы
 
-### Phase 1 — Foundation 2.0: Native Kotlin + Compose Core (`K-01`–`K-03`)
-- Archive v1.0 web baseline (`v1.0-web` tag/branch), scaffold Kotlin + Compose + R8 Android project, port astronomy math with JVM unit tests matching v1.0 outputs, implement shared Canvas star sky + Moon disk with disk-bound scrubbing (`‹`/`›` + hint), 4 single-screen tab shell with soft fade/parallax, monthly calendar, birthday Moon, and `<= 8 MB` CI APK verification.
+### Фаза 1 — Фундамент 2.0: ядро Kotlin + Compose (`K-01`–`K-03`, завершено)
+- Архив веб-версии v1.0, каркас Kotlin + Compose + R8, перенос астрономии с JVM-тестами паритета, общий Canvas неба и диска Луны с перемоткой, оболочка на 4 вкладки, нативный календарь, Луна рождения и CI-проверка APK.
 
-### Phase 2 — Homescreen Widgets & Offline Notification Hub (`K-04`–`K-05`)
-- Build Glance homescreen widgets (Today's Phase, Week Ahead, Full Moon Countdown) and Settings notification hub: offline `AlarmManager` reminders (Full Moon, New Moon, eclipse hook) plus explicit opt-in update check (Variant B, zero silent calls).
+### Фаза 2 — Виджеты и офлайн-уведомления (`K-04`–`K-05b`, завершено)
+- Виджеты Glance для рабочего стола (фаза сегодня, неделя вперёд, отсчёт до полнолуния) и офлайн-напоминания `AlarmManager` (полнолуние/новолуние). Опциональный сетевой апдейтер, созданный в рамках `K-05`/`K-05b`, позднее удалён в `1.0.8` ради 100% офлайн-архитектуры.
 
-### Phase 3 — Astronomy+, Visuals & Night Stargazing (`K-06`–`K-08`)
-- Offline supermoons/micromoons/Blue Moons/Full Moon names/Earth–Moon distance, lunar/solar eclipses, meteor showers, bright planetary conjunctions (Venus, Jupiter, Mars, Saturn) with sky-finding hint, offline city picker (Moonrise/Moonset, Golden/Blue Hour), Southern Hemisphere 180° flip, interactive seas/craters overlay + "Visible Today in Binoculars" (terminator craters with long shadows), "Moon Dance" 5s monthly time-lapse with optical libration, 4 procedural Moon styles + custom photo upload (applied everywhere including widgets), OLED black & red night-vision themes, and quarter-phase haptic pulse.
+### Фаза 3 — Астрономия+, «Моя Луна», Таро и живой мир (`K-06`–`K-10j`, `K-08a`)
+- Выполнено (`1.0.1`–`1.0.7`): суперлуния, затмения, потоки, соединения, офлайн-города, карта кратеров, Телескоп NASA LRO, Танец Луны, 3D-Земля/кометы/Спутник-1, «Моя Луна» (паспорт, совместимость, биоритмы, дневник, дыхание), Святилище Таро (23 золотых WebP-арта), колода из 375 историй, переименование в «Планетарий», панорама Млечного Пути и 3 режима восприятия (`K-10h`, пункты 1–4).
+- Завершение цикла `1.0.8` (`versionCode 9`): **`K-10h.1`** (`1.0.8-test.r` — гармония вкладок, 100% офлайн-очистка, 3D-компас Планетария, тихая вибрация Спутника-1, единая навигация модалок и приветствие) + **`K-10i`** (разбор накопленных косяков и деликатное атмосферное дрожание в Телескопе со стабилизацией) перед подписанным релизом `1.0.8`.
+- Следующие волны после `1.0.8`: **`K-10j`** (Таро 2× — 23 карты `~880×1320`, проявление эмали, лупа `2.5–3×`, пересмотр лимита APK до `~12 MiB`), затем **`K-08a`** (Живые награды, «Зов семени» и Тамагочи «Лунный Цветок»).
 
-### Phase 4 — "Moon World", "My Moon" & Release Polish (`K-09`–`K-11`)
-- Lunar encyclopedia & myths, 29–30 lunar day Tarot cards, opt-in Daily Hint (Pure Astronomy switch), My Moon hub (rich Birthday Moon, privacy-first Lunar Passport wallpaper/card export, Two-Birthdays Compatibility, offline lunar journal), and store-ready Lunarium branding/icon/description polish.
+### Фаза 4 — Темы, «Мир Луны» и публикация (`K-08b`, `K-08c`, `K-09`, `K-11`)
+- **`K-08b`** — визуальные темы и процедурные стили (Гравюра, Орбитальный Sci-Fi, Сказочная ночь, Красная ночь / OLED), своё фото Луны (приложение и виджеты), режим Южного полушария, выбор палитры космоса, стили переходов между вкладками и 4-й виджет (Восход/заход Луны + Золотой/Синий час).
+- **`K-08c`** — Планетарий: режим «Актуальное небо» (день / рассвет / закат / сумерки по высоте Солнца).
+- **`K-09`** — оставшийся объём «Мира Луны» и календарей: исторические/культурные лунные календари мира (100% офлайн), ежедневное офлайн-уведомление «Факт / миф дня» (300+) и гравюрный акцент карточек мифов.
+- **`K-11`** — финальная полировка бренда, иконки и описания Lunarium для публикации.
+
+### Далёкий бэклог (`v2.1+`)
+- Прогноз геомагнитных бурь и неблагоприятных дней (отложен до возможного opt-in сетевого слоя после v2.0).

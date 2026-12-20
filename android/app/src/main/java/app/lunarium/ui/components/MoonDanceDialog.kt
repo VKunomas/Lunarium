@@ -2,8 +2,6 @@ package app.lunarium.ui.components
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.*
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -98,7 +96,6 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
     val bitmaps = renderedFrames.orEmpty()
     var isPlaying by remember(reducedMotion) { mutableStateOf(!reducedMotion) }
     var isHalfSpeed by remember { mutableStateOf(false) }
-    var showHelp by remember { mutableStateOf(false) }
     var loopProgress by remember(anchorEpochMillis) { mutableFloatStateOf(0f) }
     val loopDurationMs = if (isHalfSpeed) HALF_SPEED_DURATION_MS else LOOP_DURATION_MS
 
@@ -173,24 +170,11 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
         }
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(copy.danceTitle, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(copy.danceSubtitle, color = LunariumColors.AccentSilver, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LunariumGoldTextCircleButton(
-                        label = "?",
-                        contentDescription = if (copy.isRu) "Справка" else "Help",
-                        onClick = { showHelp = !showHelp },
-                        fontSizeSp = 15f,
-                        borderColor = if (showHelp) LunariumColors.AccentGold else LunariumNavTokens.GoldBorder,
-                        fillColor = if (showHelp) LunariumColors.AccentGold.copy(alpha = 0.16f) else LunariumNavTokens.DarkCircleFill,
-                    )
-                    LunariumGoldCloseButton(
-                        onClick = onDismiss,
-                        contentDescription = if (copy.isRu) "Закрыть" else "Close",
-                    )
-                }
+                LunariumModalActionPair(topic = ModalHelpTopic.MOON_DANCE, lang = lang, onClose = onDismiss)
             }
 
             BoxWithConstraints(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -236,15 +220,6 @@ fun MoonDanceDialog(anchorEpochMillis: Long, lang: AppLanguage, onDismiss: () ->
                         },
                         modifier = Modifier.fillMaxWidth().height(orreryHeight),
                     )
-                }
-
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = showHelp, enter = fadeIn(tween(180)) + expandVertically(tween(200)), exit = fadeOut(tween(160)) + shrinkVertically(tween(180)),
-                    modifier = Modifier.align(Alignment.TopCenter).padding(horizontal = 18.dp, vertical = 8.dp),
-                ) {
-                    Surface(color = Color(0xE0101219), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)), modifier = Modifier.fillMaxWidth().clickable { showHelp = false }) {
-                        Text(copy.danceExplainer, color = LunariumColors.Text, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(12.dp))
-                    }
                 }
             }
 

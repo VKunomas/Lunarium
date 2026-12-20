@@ -10,9 +10,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -23,7 +26,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +47,9 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.theme.LunariumColors
+import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsAccordionCard(
     title: String,
@@ -48,9 +57,21 @@ fun SettingsAccordionCard(
     expanded: Boolean,
     onToggle: () -> Unit,
     accentDot: Boolean = false,
+    badgeText: String? = null,
+    autoBringIntoView: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val view = LocalView.current
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    var prevExpanded by remember { mutableStateOf(expanded) }
+    LaunchedEffect(expanded) {
+        val justExpanded = expanded && !prevExpanded
+        prevExpanded = expanded
+        if (justExpanded && autoBringIntoView) {
+            delay(230L)
+            bringIntoViewRequester.bringIntoView()
+        }
+    }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 90f else 0f,
         animationSpec = tween(220),
@@ -64,7 +85,7 @@ fun SettingsAccordionCard(
             width = 1.dp,
             color = if (expanded) LunariumColors.AccentGold.copy(alpha = 0.45f) else LunariumColors.Border,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoViewRequester),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
@@ -95,8 +116,32 @@ fun SettingsAccordionCard(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (accentDot) {
+                        if (!badgeText.isNullOrBlank()) {
+                            Surface(
+                                color = LunariumColors.AccentGold.copy(alpha = 0.14f),
+                                shape = CircleShape,
+                                border = BorderStroke(0.8.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
+                                modifier = Modifier.height(LUNARIUM_BADGE_HEIGHT),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                ) {
+                                    Text(
+                                        text = badgeText,
+                                        color = LunariumColors.AccentGold,
+                                        fontSize = 10.5.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        } else if (accentDot) {
                             Box(
                                 modifier = Modifier
                                     .size(6.dp)

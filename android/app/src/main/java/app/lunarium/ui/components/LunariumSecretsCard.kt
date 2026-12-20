@@ -1,22 +1,9 @@
 package app.lunarium.ui.components
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,11 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -40,13 +22,13 @@ import androidx.compose.ui.unit.sp
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
+import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
-import kotlin.math.roundToInt
 
 private val SILVER_COPY = LunariumColors.AccentSilver.copy(alpha = 0.76f)
 private val PANEL_GLASS = Color(0xA6090E1B)
-private val SCRIM_GLASS = Color(0x4803050C)
+private val SCRIM_COLOR = Color(0xFF03050C)
 
 @Composable
 fun LunariumSecretsTriggerCard(
@@ -78,24 +60,14 @@ fun LunariumSecretsTriggerCard(
                 Spacer(Modifier.height(2.dp))
                 Text(subtitle, color = LunariumColors.Muted, fontSize = 12.sp)
             }
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(start = 12.dp).size(LunariumNavTokens.CircleDiameter).clip(CircleShape)
-                    .background(LunariumNavTokens.DarkCircleFill).border(1.dp, LunariumNavTokens.GoldBorder, CircleShape),
-            ) {
-                Canvas(Modifier.size(22.dp)) {
-                    val chevron = Path().apply {
-                        moveTo(size.width * 0.25f, size.height * 0.625f)
-                        lineTo(size.width * 0.50f, size.height * 0.375f)
-                        lineTo(size.width * 0.75f, size.height * 0.625f)
-                    }
-                    drawPath(
-                        chevron,
-                        color = LunariumNavTokens.GoldTint,
-                        style = Stroke(width = size.width * (2f / 24f), cap = StrokeCap.Round, join = StrokeJoin.Round),
-                    )
-                }
-            }
+            LunariumExpandCircleButton(
+                contentDescription = title,
+                onClick = {
+                    LunariumHaptics.tickSoftTap(view)
+                    onOpen()
+                },
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
     }
 }
@@ -117,15 +89,13 @@ fun LunariumSecretsUpwardOverlay(
     val tips = remember(isRu) {
         if (isRu) listOf(
             "Листайте шкалу «‹ Листайте время ›» внизу главного экрана или проведите по самой Луне влево/вправо — она плавно пройдёт сквозь дни и фазы.",
-            "Коснитесь пролетающей кометы — её хвост вспыхнет золотистым шлейфом и подарит небу редкое небесное сияние.",
-            "Поймайте Спутник-1 прямо в полёте: лёгкое касание отзовётся его радиосигналом «бип-бип» и украсит контур золотым ободком.",
-            "Яркие метеоры оставляют лёгкий тактильный отклик, а три значка обсерватории вверху открывают Звёздное небо, Телескоп кратеров и Танец Луны.",
+            "Коснитесь случайных небесных гостей в ночном небе — в ответ Вас ждут тихие визуальные и тактильные сюрпризы.",
+            "Яркие метеоры оставляют лёгкий тактильный отклик, а три значка обсерватории вверху открывают Небесный купол, Телескоп кратеров и Танец Луны.",
             "Вынесите Луну на рабочий стол: удержите пустое место на экране телефона → Виджеты → Лунариум.",
         ) else listOf(
             "Drag the ‹ Glide through time › dial at the bottom of the Moon screen — or scrub across the Moon itself left or right — to glide smoothly through days and phases.",
-            "Tap a passing comet as it drifts by — its tail will flare up and awaken a rare celestial glow across the sky.",
-            "Catch Sputnik-1 in flight with a quick tap — it answers with its classic radio beep-beep and earns a golden rim.",
-            "Bright meteors leave a gentle tactile ripple, and the 3 observatory icons at the top open the Starry Sky Dome, crater Telescope, and Moon Dance.",
+            "Tap wandering celestial guests drifting across the night sky — quiet visual and tactile surprises await.",
+            "Bright meteors leave a gentle tactile ripple, and the 3 observatory icons at the top open the Sky Dome, crater Telescope, and Moon Dance.",
             "Put the Moon on your home screen: long-press an empty spot → Widgets → Lunarium.",
         )
     }
@@ -139,53 +109,39 @@ fun LunariumSecretsUpwardOverlay(
         )
     }
 
-    AnimatedVisibility(
+    LunariumModalCollapseHost(
         visible = visible,
-        modifier = modifier.fillMaxSize(),
-        enter = if (reducedMotion) fadeIn(snap()) else fadeIn(tween(400, easing = FastOutSlowInEasing)),
-        exit = if (reducedMotion) fadeOut(snap()) else fadeOut(tween(460, easing = FastOutSlowInEasing)),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(SCRIM_GLASS)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) {
-                    LunariumHaptics.tickSoftTap(view)
-                    onDismiss()
-                },
-            contentAlignment = Alignment.BottomCenter,
-        ) {
+        modifier = modifier,
+        scrimColor = SCRIM_COLOR,
+        scrimAlpha = 0.28f,
+        contentAlignment = Alignment.BottomCenter,
+        reducedMotion = reducedMotion,
+        showLuminousSilhouette = true,
+        onBackdropClick = {
+            LunariumHaptics.tickSoftTap(view)
+            onDismiss()
+        },
+        backdropContent = {
             SecretsSkyRevealFx(
                 visible = visible,
                 reducedMotion = reducedMotion,
                 modifier = Modifier.matchParentSize(),
             )
-            Surface(
-                color = PANEL_GLASS,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), LunariumColors.Border))),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-                    .animateEnterExit(
-                        enter = if (reducedMotion) EnterTransition.None else {
-                            slideInVertically(tween(480, easing = FastOutSlowInEasing)) { (it * 0.55f).roundToInt() } +
-                                scaleIn(tween(480, easing = FastOutSlowInEasing), initialScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 0.96f))
-                        },
-                        exit = if (reducedMotion) ExitTransition.None else {
-                            slideOutVertically(tween(460, easing = FastOutSlowInEasing)) { (it * 0.55f).roundToInt() } +
-                                scaleOut(tween(460, easing = FastOutSlowInEasing), targetScale = 0.94f, transformOrigin = TransformOrigin(0.5f, 0.96f))
-                        },
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ),
-            ) {
+        },
+    ) {
+        Surface(
+            color = PANEL_GLASS,
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), LunariumColors.Border))),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
+        ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -194,9 +150,10 @@ fun LunariumSecretsUpwardOverlay(
                                 Spacer(Modifier.height(2.dp))
                                 Text(if (isRu) "Пасхалки, жесты и виджеты" else "Easter eggs, gestures & widgets", color = LunariumColors.Muted, fontSize = 12.sp)
                             }
-                            GlassCloseCircleButton(
-                                onClick = onDismiss,
-                                contentDescription = strings.close,
+                            LunariumModalActionPair(
+                                topic = ModalHelpTopic.SECRETS_PANEL,
+                                lang = strings.lang,
+                                onClose = onDismiss,
                                 modifier = Modifier.padding(start = 12.dp),
                             )
                         }
@@ -226,15 +183,3 @@ fun LunariumSecretsUpwardOverlay(
             }
         }
     }
-}
-
-@Composable
-internal fun GlassCloseCircleButton(
-    onClick: () -> Unit,
-    contentDescription: String? = null,
-    modifier: Modifier = Modifier,
-) = LunariumGoldCloseButton(
-    onClick = onClick,
-    contentDescription = contentDescription ?: "",
-    modifier = modifier,
-)

@@ -84,14 +84,14 @@ internal fun DrawScope.drawBackgroundDust(
     emphasis: Float,
 ) {
     val azRad = viewAzDeg * PI / 180.0
-    val altRad = SkyDomeMath.clampAtlasAlt(viewAltDeg) * PI / 180.0
+    val altRad = SkyDomeMath.clampRenderAlt(viewAltDeg) * PI / 180.0
     val cosAlt = cos(altRad); val sinAlt = sin(altRad)
     val cosAz = cos(azRad); val sinAz = sin(azRad)
 
     val fx = (cosAlt * cosAz).toFloat(); val fy = (cosAlt * sinAz).toFloat(); val fz = sinAlt.toFloat()
     val rx = (-sinAz).toFloat(); val ry = cosAz.toFloat()
     val ux = (-sinAlt * cosAz).toFloat(); val uy = (-sinAlt * sinAz).toFloat(); val uz = cosAlt.toFloat()
-    val rHalf = (2.0 * tan((SkyDomeMath.clampAtlasFov(fovDeg) * 0.5) * PI / 180.0 * 0.5)).toFloat()
+    val rHalf = (2.0 * tan((fovDeg.coerceIn(SkyDomeMath.COMPASS_MIN_FOV_DEG, SkyDomeMath.MAX_ATLAS_FOV_DEG) * 0.5) * PI / 180.0 * 0.5)).toFloat()
 
     val cx = size.width * 0.5f; val cy = size.height * 0.5f
     val halfSpan = min(size.width, size.height) * 0.5f

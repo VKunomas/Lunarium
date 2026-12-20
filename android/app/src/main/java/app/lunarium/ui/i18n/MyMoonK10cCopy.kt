@@ -18,6 +18,7 @@ data class MyMoonK10cCopy(
     val heroCompatButton: String,
     val heroJournalButton: String,
     val defaultLensLabel: String,
+    val defaultLensHelperCaption: String,
     val genderLabel: String,
     val genderHelperCaption: String,
     val genderSettingsLabels: Map<ProfileGender, String>,
@@ -63,6 +64,7 @@ private val RU_K10C_COPY = MyMoonK10cCopy(
     heroCompatButton = "Совместимость",
     heroJournalButton = "Дневник",
     defaultLensLabel = "Фокус вердикта по умолчанию",
+    defaultLensHelperCaption = "Задаёт главный акцент вашей дневной сводки в «Моей Луне».",
     genderLabel = "Пол в профиле",
     genderHelperCaption = "Для более точных выводов, рекомендаций и живого обращения лучше указать пол (хранится только на устройстве)",
     genderSettingsLabels = mapOf(
@@ -152,6 +154,7 @@ private val EN_K10C_COPY = MyMoonK10cCopy(
     heroCompatButton = "Compatibility",
     heroJournalButton = "Journal",
     defaultLensLabel = "Default verdict focus",
+    defaultLensHelperCaption = "Sets the main lens of your daily summary on My Moon.",
     genderLabel = "Profile gender",
     genderHelperCaption = "Specify gender for more accurate insights, guidance, and phrasing (stored strictly on-device)",
     genderSettingsLabels = mapOf(

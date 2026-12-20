@@ -17,7 +17,6 @@ LEGACY_WEB_FILES = [
 
 EXPECTED_FILES = [
     "android/app/src/main/java/app/lunarium/MainActivity.kt",
-    "android/app/src/main/java/app/lunarium/UpdateChecker.java",
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonModels.kt",
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonEphemerisTables.kt",
     "android/app/src/main/java/app/lunarium/domain/astronomy/MoonCalculator.kt",
@@ -154,11 +153,6 @@ def check_rename_and_cleanup(errors: list[str]) -> None:
     if 'name="Theme.Lunarium"' not in styles_txt:
         errors.append("styles.xml missing Theme.Lunarium")
 
-    proguard_txt = (ANDROID / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
-    for req in ("app.lunarium.UpdateChecker", "app.lunarium.UpdateChecker$Callback"):
-        if req not in proguard_txt:
-            errors.append(f"proguard-rules.pro missing keep rule for {req}")
-
 
 def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
     counts: list[tuple[str, int]] = []
@@ -171,6 +165,11 @@ def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
         ("RuntimeShader", "RuntimeShader (API 33+) is forbidden on minSdk 24"),
         ("androidx.compose.material.icons", "material-icons dependency is not included"),
     )
+
+    runtime_shader_allowlist = (
+        "android/app/src/main/java/app/lunarium/ui/components/TelescopeAtmosphereFx.kt"
+    )
+    runtime_shader_guards = ("Build.VERSION_CODES.TIRAMISU", "@RequiresApi")
 
     for folder in (SRC_ROOT / "main" / "java", SRC_ROOT / "test" / "java"):
         for p in sorted(folder.rglob("*")):
@@ -192,6 +191,14 @@ def check_kotlin_and_java_files(errors: list[str]) -> list[tuple[str, int]]:
 
             for token, reason in forbidden_global:
                 if token in text:
+                    if token == "RuntimeShader" and rel == runtime_shader_allowlist:
+                        code_only = strip_comments_and_strings(text)
+                        missing = [g for g in runtime_shader_guards if g not in code_only]
+                        if missing:
+                            errors.append(
+                                f"RuntimeShader in {rel} missing required guard(s): {', '.join(missing)}"
+                            )
+                        continue
                     errors.append(f"Forbidden token {token!r} ({reason}) in {rel}")
 
             if "domain/astronomy/" in rel and re.search(r"^\s*import\s+android\.", text, re.MULTILINE):
@@ -238,11 +245,31 @@ def check_assets_and_moon_lighting_parity(errors: list[str]) -> None:
         assert 0.0 <= alpha <= 0.83 + 1e-12
 
 
+def check_offline_guards(errors: list[str]) -> None:
+    forbidden_tokens = (
+        "android.permission.INTERNET",
+        "android.permission.REQUEST_INSTALL_PACKAGES",
+        "HttpURLConnection",
+        "HttpsURLConnection",
+        "UpdateChecker",
+        "SELF_UPDATE_ENABLED",
+    )
+    for p in sorted(SRC_ROOT.rglob("*")):
+        if not p.is_file() or p.suffix not in {".kt", ".java", ".xml"}:
+            continue
+        text = p.read_text(encoding="utf-8")
+        rel = p.relative_to(ROOT).as_posix()
+        for tok in forbidden_tokens:
+            if tok in text:
+                errors.append(f"Forbidden network/self-update token {tok!r} in {rel}")
+
+
 def main() -> int:
     errors: list[str] = []
     check_rename_and_cleanup(errors)
     counts = check_kotlin_and_java_files(errors)
     check_assets_and_moon_lighting_parity(errors)
+    check_offline_guards(errors)
 
     if errors:
         for e in errors:

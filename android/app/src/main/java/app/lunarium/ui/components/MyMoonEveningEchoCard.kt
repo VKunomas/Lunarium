@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -30,7 +29,10 @@ import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.myMoonK10cCopyFor
+import app.lunarium.ui.theme.DarkLeatherTextPalette
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonLeatherCard
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -53,6 +55,7 @@ fun MyMoonEveningEchoCard(
     forceVisibleForPreview: Boolean = false,
     guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     activeCalibration: LunarCalibrationSnapshot? = null,
+    @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
     val hourNow = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val isEvening = remember(forceVisibleForPreview, hourNow) { forceVisibleForPreview || hourNow >= 19 }
@@ -78,17 +81,17 @@ fun MyMoonEveningEchoCard(
     var selectedMatch by remember { mutableStateOf<EveningEchoMatch?>(null) }
     var isSaved by remember { mutableStateOf(false) }
 
-    Surface(
-        color = LunariumColors.SurfaceGlass,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(0.9.dp, LunariumColors.Border),
+    val textPalette = DarkLeatherTextPalette
+
+    MyMoonLeatherCard(
+        cornerRadius = 16.dp,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = k10cCopy.eveningEchoTitle,
-                    color = LunariumColors.Text,
+                    color = textPalette.sectionHeaderGold,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
@@ -96,7 +99,7 @@ fun MyMoonEveningEchoCard(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 if (tonightPhase.isNotBlank()) {
-                    Text(tonightPhase, color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tonightPhase, color = textPalette.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
 
@@ -111,7 +114,7 @@ fun MyMoonEveningEchoCard(
                     Text("✓ ${k10cCopy.eveningEchoSavedToast}", color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             } else {
-                Text(promptText, color = LunariumColors.Text.copy(alpha = 0.90f), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp)
+                Text(promptText, color = textPalette.primary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, lineHeight = 19.sp)
 
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     EveningEchoMatch.entries.forEach { match ->
@@ -126,7 +129,7 @@ fun MyMoonEveningEchoCard(
 
                 val chosenMatch = selectedMatch
                 if (chosenMatch != null) {
-                    Text(k10cCopy.eveningEchoMoodPrompt, color = LunariumColors.Muted, fontSize = 12.5.sp)
+                    Text(k10cCopy.eveningEchoMoodPrompt, color = textPalette.muted, fontSize = 12.5.sp)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         JournalMood.entries.forEach { mood ->
                             val moodLabel = copy.moodLabels[mood.name] ?: mood.name
@@ -156,19 +159,29 @@ fun MyMoonEveningEchoCard(
 
 @Composable
 private fun EchoChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val textPalette = LocalMyMoonTextPalette.current
     Surface(
-        color = if (selected) Color(0x52161C30) else Color(0x42101524),
+        color = if (selected) textPalette.badgeBg else textPalette.insetSurface,
         shape = RoundedCornerShape(999.dp),
-        border = BorderStroke(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.65f) else LunariumColors.Border),
-        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick),
+        border = BorderStroke(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.65f) else textPalette.innerBorder),
+        modifier = Modifier
+            .height(LUNARIUM_CONTROL_HEIGHT)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Text(
-            text = label,
-            color = if (selected) LunariumColors.Text else LunariumColors.AccentSilver,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        ) {
+            Text(
+                text = label,
+                color = if (selected) textPalette.primary else textPalette.secondary,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }

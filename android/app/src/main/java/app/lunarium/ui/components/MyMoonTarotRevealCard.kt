@@ -2,29 +2,29 @@ package app.lunarium.ui.components
 
 import android.os.SystemClock
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,11 +36,57 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10bCopy
-import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.MyMoonDarkLeather
+import app.lunarium.ui.theme.MyMoonLeatherCard
 import kotlinx.coroutines.launch
 
 private const val HOLD_REVEAL_MS = 2000f
 private val CARD_FIXED_HEIGHT = 220.dp
+
+internal const val TAROT_TITLE_COLOR_HEX: Long = 0xFFFFF5D6L
+internal const val TAROT_PROMPT_COLOR_HEX: Long = 0xFFFFF3DAL
+internal const val TAROT_PROMPT_FLASH_COLOR_HEX: Long = 0xFFFFFDF2L
+internal const val TAROT_TITLE_SCRIM_ALPHA: Float = 0.62f
+internal const val TAROT_PROMPT_SCRIM_ALPHA: Float = 0.66f
+internal const val TAROT_TEXT_SHADOW_ALPHA: Float = 0.90f
+internal const val TAROT_TEXT_SHADOW_BLUR_PX: Float = 7f
+internal const val TAROT_TEXT_SHADOW_OFFSET_Y_PX: Float = 1.5f
+
+internal const val TAROT_PROMPT_SHAKE_DURATION_MS: Int = 320
+internal const val TAROT_PROMPT_REDUCED_FLASH_MS: Int = 180
+internal const val TAROT_PROMPT_SCALE_PEAK: Float = 1.06f
+internal val TAROT_PROMPT_SHAKE_KEYFRAMES_DP: FloatArray = floatArrayOf(0f, 5f, -4.5f, 3f, -1.5f, 0f)
+internal val TAROT_PROMPT_SHAKE_KEYFRAME_FRACS: FloatArray = floatArrayOf(0f, 0.16f, 0.36f, 0.58f, 0.80f, 1f)
+
+internal fun evaluateTarotPromptShakeOffsetDp(progress: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion || progress <= 0f || progress >= 1f) return 0f
+    for (i in 0 until TAROT_PROMPT_SHAKE_KEYFRAME_FRACS.lastIndex) {
+        val t0 = TAROT_PROMPT_SHAKE_KEYFRAME_FRACS[i]
+        val t1 = TAROT_PROMPT_SHAKE_KEYFRAME_FRACS[i + 1]
+        if (progress in t0..t1) {
+            val frac = (progress - t0) / (t1 - t0)
+            val v0 = TAROT_PROMPT_SHAKE_KEYFRAMES_DP[i]
+            val v1 = TAROT_PROMPT_SHAKE_KEYFRAMES_DP[i + 1]
+            return v0 + (v1 - v0) * frac
+        }
+    }
+    return 0f
+}
+
+internal fun evaluateTarotPromptScale(progress: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion || progress <= 0f || progress >= 1f) return 1f
+    return if (progress <= 0.25f) {
+        1f + (TAROT_PROMPT_SCALE_PEAK - 1f) * (progress / 0.25f)
+    } else {
+        val tail = (progress - 0.25f) / 0.75f
+        1f + (TAROT_PROMPT_SCALE_PEAK - 1f) * (1f - tail) * (1f - tail)
+    }
+}
+
+internal fun evaluateTarotPromptFlash(progress: Float): Float {
+    if (progress <= 0f || progress >= 1f) return 0f
+    return if (progress <= 0.20f) progress / 0.20f else ((1f - progress) / 0.80f).coerceIn(0f, 1f)
+}
 
 /**
  * Calm Luxury fixed-height Daily Arcana card: engraved lunar card back, 2000ms contour charge,
@@ -59,6 +105,7 @@ fun MyMoonTarotRevealCard(
     seenSanctuaryCue: Boolean = true,
     onRevealed: () -> Unit = {},
     onOpenDetail: () -> Unit = {},
+    pureAstronomy: Boolean = false,
     lang: AppLanguage = if (k10bCopy.tarotSectionTitle.any { it in '\u0400'..'\u04FF' }) AppLanguage.RU else AppLanguage.EN,
 ) {
     if (copy.majorArcana.isEmpty()) return
@@ -71,6 +118,7 @@ fun MyMoonTarotRevealCard(
     var revealed by remember(synthesis.arcanaIndex) { mutableStateOf(false) }
     val chargeProgress = remember(synthesis.arcanaIndex) { Animatable(0f) }
     val earlyPulse = remember(synthesis.arcanaIndex) { Animatable(0f) }
+    val promptShake = remember(synthesis.arcanaIndex) { Animatable(0f) }
     val curRevealed by rememberUpdatedState(revealed)
     val curReduced by rememberUpdatedState(reducedMotion)
     val curHaptics by rememberUpdatedState(hapticsEnabled)
@@ -115,6 +163,7 @@ fun MyMoonTarotRevealCard(
                 var f15 = false; var f40 = false; var f65 = false; var f85 = false
                 val holdJob = scope.launch {
                     earlyPulse.snapTo(0f)
+                    promptShake.snapTo(0f)
                     while (true) {
                         val p = ((SystemClock.uptimeMillis() - downMs).coerceAtLeast(0L) / HOLD_REVEAL_MS).coerceIn(0f, 1f)
                         chargeProgress.snapTo(if (curReduced) (if (p >= 1f) 1f else 0f) else p)
@@ -141,6 +190,11 @@ fun MyMoonTarotRevealCard(
                 if (!revealedByHold && !curRevealed) {
                     if (curHaptics) LunariumHaptics.tickSoftTap(view)
                     scope.launch { earlyPulse.snapTo(1f); earlyPulse.animateTo(0f, tween(if (curReduced) 0 else 240)) }
+                    scope.launch {
+                        promptShake.snapTo(0f)
+                        promptShake.animateTo(1f, tween(if (curReduced) TAROT_PROMPT_REDUCED_FLASH_MS else TAROT_PROMPT_SHAKE_DURATION_MS, easing = LinearEasing))
+                        promptShake.snapTo(0f)
+                    }
                     scope.launch { chargeProgress.animateTo(0f, tween(if (curReduced) 0 else 360, easing = FastOutSlowInEasing)) }
                 }
             }
@@ -152,60 +206,69 @@ fun MyMoonTarotRevealCard(
         }
     }
 
-    Surface(
-        color = if (showRevealedFace) Color(0xE0111019) else Color(0xD40C1122),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(
-            0.95.dp,
-            if (showRevealedFace) LunariumColors.AccentGold.copy(alpha = 0.44f)
-            else LunariumColors.AccentGold.copy(alpha = 0.34f + charge * 0.45f + pulse * 0.20f),
-        ),
+    val outerBorderColor = when {
+        pureAstronomy -> MyMoonDarkLeather.border
+        showRevealedFace -> Color(0xC2F2D28E)
+        charge > 0.004f || pulse > 0.004f ->
+            Color(0xFFFFE29A).copy(alpha = (0.72f + charge * 0.24f + pulse * 0.04f).coerceIn(0f, 1f))
+        else -> Color(0xC2F2D28E)
+    }
+
+    MyMoonLeatherCard(
+        cornerRadius = 18.dp,
+        borderColor = outerBorderColor,
         modifier = modifier.fillMaxWidth().height(CARD_FIXED_HEIGHT)
             .graphicsLayer { rotationY = displayRotation; cameraDistance = 12f * density }
             .clip(RoundedCornerShape(18.dp)).then(interactionMod),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            if (!showRevealedFace) {
-                FoldedTarotFace(
-                    title = ui.feedCardTitle,
-                    prompt = ui.feedHoldPrompt,
-                    numeral = arcana.numeral,
-                    breathAlpha = breathAlpha,
-                    chargeProgress = (charge + pulse * 0.18f).coerceIn(0f, 1f),
+        if (!showRevealedFace) {
+            FoldedTarotFace(
+                title = ui.feedCardTitle,
+                prompt = ui.feedHoldPrompt,
+                numeral = arcana.numeral,
+                breathAlpha = breathAlpha,
+                chargeProgress = (charge + pulse * 0.18f).coerceIn(0f, 1f),
+                earlyReleaseProgress = promptShake.value,
+                reducedMotion = reducedMotion,
+            )
+        } else {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x38F4D48A), Color.Transparent),
+                        center = Offset(64.dp.toPx(), size.height * 0.5f),
+                        radius = size.height * 0.92f,
+                    ),
                 )
-            } else {
-                Canvas(modifier = Modifier.matchParentSize()) {
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0x2AD4A64A), Color.Transparent),
-                            center = Offset(64.dp.toPx(), size.height * 0.5f),
-                            radius = size.height * 0.85f,
-                        ),
-                    )
-                }
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(7.dp)
-                        .border(0.7.dp, LunariumColors.AccentGold.copy(alpha = 0.24f), RoundedCornerShape(13.dp))
-                        .padding(horizontal = 11.dp, vertical = 9.dp),
-                ) {
-                    MyMoonTarotRevealedFace(
-                        arcanaIndex = synthesis.arcanaIndex,
-                        sectionTitle = ui.feedCardTitle,
-                        numeral = arcana.numeral,
-                        name = arcana.name,
-                        insight = arcana.insight,
-                        mysticDetail = mysticDetail?.takeIf { it.isNotBlank() },
-                        detailCd = k10bCopy.tarotSectionTitle,
-                        sanctuaryHint = sanctuaryHint,
-                        sanctuaryGlow = sanctuaryGlow,
-                        reducedMotion = reducedMotion,
-                        onOpenDetail = { if (curHaptics) LunariumHaptics.tickSoftTap(view); curOnOpenDetail() },
-                    )
-                }
+                drawTarotCornerTicks(
+                    inset = 10.dp.toPx(),
+                    tickLen = 11.dp.toPx(),
+                    color = Color(0xCCFFEAB0),
+                    strokeWidth = 1.2.dp.toPx(),
+                )
             }
-            if (!showRevealedFace && charge > 0.004f) {
-                TarotCardProgressBorder(chargeProgress = charge, modifier = Modifier.matchParentSize())
+            Box(
+                modifier = Modifier.fillMaxSize().padding(7.dp)
+                    .border(0.9.dp, Color(0x9EF2D28E), RoundedCornerShape(13.dp))
+                    .padding(horizontal = 11.dp, vertical = 9.dp),
+            ) {
+                MyMoonTarotRevealedFace(
+                    arcanaIndex = synthesis.arcanaIndex,
+                    sectionTitle = ui.feedCardTitle,
+                    numeral = arcana.numeral,
+                    name = arcana.name,
+                    insight = arcana.insight,
+                    mysticDetail = mysticDetail?.takeIf { it.isNotBlank() },
+                    detailCd = k10bCopy.tarotSectionTitle,
+                    sanctuaryHint = sanctuaryHint,
+                    sanctuaryGlow = sanctuaryGlow,
+                    reducedMotion = reducedMotion,
+                    onOpenDetail = { if (curHaptics) LunariumHaptics.tickSoftTap(view); curOnOpenDetail() },
+                )
             }
+        }
+        if (!showRevealedFace && charge > 0.004f) {
+            TarotCardProgressBorder(chargeProgress = charge, modifier = Modifier.matchParentSize())
         }
     }
 }
@@ -222,37 +285,82 @@ private fun rememberTarotBreathAlpha(reducedMotion: Boolean): Float {
     return animated
 }
 
-@Composable
-private fun FoldedTarotFace(title: String, prompt: String, numeral: String, breathAlpha: Float, chargeProgress: Float) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        LunarTarotCardBackCanvas(chargeProgress = chargeProgress, breathAlpha = breathAlpha, modifier = Modifier.fillMaxSize())
-        Text(
-            text = title.uppercase(),
-            color = LunariumColors.AccentGold.copy(alpha = 0.78f + chargeProgress * 0.20f),
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.4.sp,
-            maxLines = 1,
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 18.dp),
+private fun Modifier.tarotWarmTextScrim(peakAlpha: Float): Modifier = drawBehind {
+    val rx = size.width * 0.56f
+    val ry = size.height * 0.72f
+    if (rx <= 1f || ry <= 1f) return@drawBehind
+    scale(scaleX = 1f, scaleY = ry / rx, pivot = center) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF140C07).copy(alpha = peakAlpha), Color(0xFF1A0F08).copy(alpha = peakAlpha * 0.55f), Color.Transparent),
+                center = center,
+                radius = rx,
+            ),
+            radius = rx,
+            center = center,
         )
+    }
+}
+
+@Composable
+private fun FoldedTarotFace(
+    title: String, prompt: String, numeral: String, breathAlpha: Float, chargeProgress: Float,
+    earlyReleaseProgress: Float, reducedMotion: Boolean,
+) {
+    val titleColor = Color(TAROT_TITLE_COLOR_HEX).copy(alpha = (0.97f + chargeProgress * 0.03f).coerceIn(0f, 1f))
+    val numeralColor = Color(TAROT_TITLE_COLOR_HEX).copy(alpha = (0.86f + chargeProgress * 0.14f).coerceIn(0f, 1f))
+    val promptFlash = evaluateTarotPromptFlash(earlyReleaseProgress)
+    val promptScale = evaluateTarotPromptScale(earlyReleaseProgress, reducedMotion)
+    val promptShakeDp = evaluateTarotPromptShakeOffsetDp(earlyReleaseProgress, reducedMotion)
+    val promptColor = lerp(Color(TAROT_PROMPT_COLOR_HEX), Color(TAROT_PROMPT_FLASH_COLOR_HEX), promptFlash)
+        .copy(alpha = (0.94f + promptFlash * 0.06f).coerceIn(0f, 1f))
+    val textShadow = remember {
+        Shadow(
+            color = Color(0xFF0E0804).copy(alpha = TAROT_TEXT_SHADOW_ALPHA),
+            offset = Offset(0f, TAROT_TEXT_SHADOW_OFFSET_Y_PX),
+            blurRadius = TAROT_TEXT_SHADOW_BLUR_PX,
+        )
+    }
+    Box(modifier = Modifier.fillMaxSize()) {
+        LunarTarotCardBackCanvas(
+            chargeProgress = chargeProgress,
+            breathAlpha = breathAlpha,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                .tarotWarmTextScrim(TAROT_TITLE_SCRIM_ALPHA)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = title.uppercase(), color = titleColor, fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold, letterSpacing = 1.4.sp, maxLines = 1,
+                style = TextStyle(shadow = textShadow),
+            )
+        }
         Text(
-            text = numeral,
-            color = LunariumColors.AccentGold.copy(alpha = 0.42f + chargeProgress * 0.46f),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 2.sp,
-            maxLines = 1,
+            text = numeral, color = numeralColor, fontSize = 12.sp,
+            fontWeight = FontWeight.Medium, letterSpacing = 2.sp, maxLines = 1,
+            style = TextStyle(shadow = textShadow),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 20.dp),
         )
-        Text(
-            text = prompt,
-            color = LunariumColors.AccentSilver.copy(alpha = 0.86f),
-            fontSize = 11.5.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
-        )
+        Box(
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 12.dp)
+                .graphicsLayer {
+                    translationX = promptShakeDp * density
+                    scaleX = promptScale
+                    scaleY = promptScale
+                }
+                .tarotWarmTextScrim(TAROT_PROMPT_SCRIM_ALPHA)
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+        ) {
+            Text(
+                text = prompt, color = promptColor, fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(shadow = textShadow),
+            )
+        }
     }
 }
 

@@ -42,6 +42,7 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonK10bCopy
 import app.lunarium.ui.i18n.MyMoonK10cCopy
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 
 /**
@@ -67,13 +68,14 @@ fun MyMoonLovedOneFormCard(
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedTextColor = LunariumColors.Text.copy(alpha = 0.92f),
-        unfocusedTextColor = LunariumColors.Text.copy(alpha = 0.78f),
+        focusedTextColor = palette.primary.copy(alpha = 0.92f),
+        unfocusedTextColor = palette.primary.copy(alpha = 0.78f),
         focusedBorderColor = LunariumColors.AccentGold,
-        unfocusedBorderColor = LunariumColors.Border,
-        focusedContainerColor = LunariumColors.BgMid,
-        unfocusedContainerColor = LunariumColors.BgMid,
+        unfocusedBorderColor = palette.innerBorder,
+        focusedContainerColor = palette.insetSurface,
+        unfocusedContainerColor = palette.insetSurface,
         cursorColor = LunariumColors.AccentGold,
     )
 
@@ -81,7 +83,7 @@ fun MyMoonLovedOneFormCard(
         OutlinedTextField(
             value = recipientName,
             onValueChange = { onNameChange(it.take(40)) },
-            label = { Text(k10bCopy.lovedOneNameLabel, color = LunariumColors.Muted, fontSize = 12.sp) },
+            label = { Text(k10bCopy.lovedOneNameLabel, color = palette.muted, fontSize = 12.sp) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Next),
             colors = fieldColors, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth(),
@@ -97,11 +99,11 @@ fun MyMoonLovedOneFormCard(
                     }
                     onDateFieldChange(updated)
                 },
-                placeholder = { Text(strings.birthdayPlaceholder, color = LunariumColors.Muted, fontSize = 14.sp) },
+                placeholder = { Text(strings.birthdayPlaceholder, color = palette.muted, fontSize = 14.sp) },
                 singleLine = true, isError = showError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSubmitDate() }),
-                trailingIcon = { IconButton(onClick = onOpenPicker) { Icon(LunariumIcons.CalendarTab, strings.pickDateCd, tint = LunariumColors.Muted, modifier = Modifier.size(20.dp)) } },
+                trailingIcon = { IconButton(onClick = onOpenPicker) { Icon(LunariumIcons.CalendarTab, strings.pickDateCd, tint = palette.muted, modifier = Modifier.size(20.dp)) } },
                 colors = fieldColors, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f),
             )
             OutlinedButton(
@@ -114,21 +116,21 @@ fun MyMoonLovedOneFormCard(
         if (showError) Text(strings.birthdayInvalid, color = Color(0xFFFF8A8A), fontSize = 12.sp)
 
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(k10cCopy.friendLensLabel, color = LunariumColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+            Text(k10cCopy.friendLensLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 VerdictFocusLens.entries.forEach { lens ->
                     val selected = lens == activeLens
                     Box(
                         modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.18f) else LunariumColors.SurfaceGlass)
-                            .border(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else LunariumColors.Border, RoundedCornerShape(10.dp))
+                            .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.18f) else palette.insetSurface)
+                            .border(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else palette.innerBorder, RoundedCornerShape(10.dp))
                             .clickable(role = Role.Tab) { if (activeLens != lens) { LunariumHaptics.tickLensDetent(view); onSelectLens(lens) } }
                             .padding(horizontal = 4.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = k10cCopy.lensLabels[lens].orEmpty(),
-                            color = if (selected) LunariumColors.AccentGold else LunariumColors.Muted,
+                            color = if (selected) LunariumColors.AccentGold else palette.muted,
                             fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                         )
@@ -138,19 +140,19 @@ fun MyMoonLovedOneFormCard(
         }
 
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(k10cCopy.friendGenderLabel, color = LunariumColors.Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+            Text(k10cCopy.friendGenderLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 ProfileGender.entries.forEach { gender ->
                     val selected = gender == recipientGender
                     Box(
                         modifier = Modifier.widthIn(min = 38.dp).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.18f) else LunariumColors.SurfaceGlass)
-                            .border(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else LunariumColors.Border, RoundedCornerShape(10.dp))
+                            .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.18f) else palette.insetSurface)
+                            .border(0.9.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else palette.innerBorder, RoundedCornerShape(10.dp))
                             .clickable(role = Role.RadioButton) { if (recipientGender != gender) { LunariumHaptics.tickSoftTap(view); onSelectGender(gender) } }
                             .padding(horizontal = 11.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(k10cCopy.genderShortChips[gender].orEmpty(), color = if (selected) LunariumColors.AccentGold else LunariumColors.AccentSilver, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(k10cCopy.genderShortChips[gender].orEmpty(), color = if (selected) LunariumColors.AccentGold else palette.secondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -160,14 +162,16 @@ fun MyMoonLovedOneFormCard(
 
 @Composable
 internal fun LovedOneMoonShimmerPanel(label: String, reducedMotion: Boolean) {
+    val palette = LocalMyMoonTextPalette.current
     val shift = if (reducedMotion) 0.5f else rememberInfiniteTransition(label = "moonShimmer").animateFloat(
         initialValue = -0.35f, targetValue = 1.35f,
         animationSpec = infiniteRepeatable(tween(950, easing = LinearEasing), RepeatMode.Restart),
         label = "shimmerX",
     ).value
+    val barBase = palette.insetSurface
     Column(
-        modifier = Modifier.fillMaxWidth().background(Color(0x8810162B), RoundedCornerShape(16.dp))
-            .border(0.8.dp, LunariumColors.AccentGold.copy(alpha = 0.35f), RoundedCornerShape(16.dp)).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().background(palette.cardSurface, RoundedCornerShape(16.dp))
+            .border(0.8.dp, palette.outerHeroBorder, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(label, color = LunariumColors.AccentGold, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
@@ -175,7 +179,7 @@ internal fun LovedOneMoonShimmerPanel(label: String, reducedMotion: Boolean) {
             Box(
                 modifier = Modifier.fillMaxWidth(frac).height(11.dp).background(
                     Brush.linearGradient(
-                        listOf(Color(0x281B2542), LunariumColors.AccentGold.copy(alpha = 0.30f), Color(0x281B2542)),
+                        listOf(barBase, LunariumColors.AccentGold.copy(alpha = 0.30f), barBase),
                         Offset((shift - 0.35f) * 650f, 0f), Offset((shift + 0.35f) * 650f, 0f),
                     ),
                     RoundedCornerShape(6.dp),
@@ -187,6 +191,7 @@ internal fun LovedOneMoonShimmerPanel(label: String, reducedMotion: Boolean) {
 
 @Composable
 internal fun LovedOneBackdropStars(modifier: Modifier = Modifier) {
+    val palette = LocalMyMoonTextPalette.current
     Canvas(modifier = modifier) {
         var seed = 0x5A3E7B1C9D2F4A81L
         repeat(42) { idx ->
@@ -194,7 +199,7 @@ internal fun LovedOneBackdropStars(modifier: Modifier = Modifier) {
             val x = (((seed ushr 16) and 0xFFFF).toFloat() / 65535f) * size.width
             seed = seed * 6364136223846793005L + 1442695040888963407L
             val y = (((seed ushr 16) and 0xFFFF).toFloat() / 65535f) * size.height
-            val color = if (idx % 4 == 0) LunariumColors.AccentGold else LunariumColors.AccentSilver
+            val color = if (idx % 4 == 0) LunariumColors.AccentGold else palette.secondary
             drawCircle(color.copy(alpha = 0.18f + (idx % 5) * 0.06f), if (idx % 6 == 0) 1.8.dp.toPx() else 1.1.dp.toPx(), Offset(x, y))
         }
     }
@@ -202,12 +207,13 @@ internal fun LovedOneBackdropStars(modifier: Modifier = Modifier) {
 
 @Composable
 internal fun LovedOneBioMiniBadge(label: String, percent: Int, accent: Color, modifier: Modifier = Modifier) {
+    val palette = LocalMyMoonTextPalette.current
     Column(
-        modifier = modifier.background(LunariumColors.SurfaceGlass, RoundedCornerShape(10.dp))
+        modifier = modifier.background(palette.insetSurface, RoundedCornerShape(10.dp))
             .border(0.7.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(label, color = LunariumColors.Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("${percent.coerceIn(0, 100)}%", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
     }
 }

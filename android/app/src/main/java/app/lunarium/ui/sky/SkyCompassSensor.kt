@@ -38,11 +38,14 @@ import app.lunarium.ui.theme.LunariumColors
 import kotlin.math.*
 
 @Immutable
-data class SkyCompassHeading(val azDeg: Double, val altDeg: Double)
+data class SkyCompassHeading(val azDeg: Double, val altDeg: Double, val rawAltDeg: Double = altDeg)
 
-private const val VECTOR_FILTER_ALPHA = 0.14f
-private const val FALLBACK_INPUT_ALPHA = 0.28f
-private const val HEADING_CHANGE_EPS_DEG = 0.16
+private const val COMPASS_SAMPLING_PERIOD_US = 10_000
+private const val FALLBACK_INPUT_ALPHA = 0.35f
+private const val MIN_VECTOR_ALPHA = 0.24f
+private const val MAX_VECTOR_ALPHA = 0.72f
+private const val FAST_TURN_DELTA = 0.14f
+private const val HEADING_CHANGE_EPS_DEG = 0.02
 
 fun isSkyCompassAvailable(context: Context): Boolean {
     val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return false
@@ -128,9 +131,16 @@ fun rememberSkyCompassHeading(
                 if (!hasSmooth) {
                     smoothE = targetE; smoothN = targetN; smoothU = targetU; hasSmooth = true
                 } else {
-                    smoothE += VECTOR_FILTER_ALPHA * (targetE - smoothE)
-                    smoothN += VECTOR_FILTER_ALPHA * (targetN - smoothN)
-                    smoothU += VECTOR_FILTER_ALPHA * (targetU - smoothU)
+                    val deltaMag = sqrt(
+                        (targetE - smoothE) * (targetE - smoothE) +
+                            (targetN - smoothN) * (targetN - smoothN) +
+                            (targetU - smoothU) * (targetU - smoothU),
+                    )
+                    val speedFrac = (deltaMag / FAST_TURN_DELTA).coerceIn(0f, 1f)
+                    val alpha = MIN_VECTOR_ALPHA + (MAX_VECTOR_ALPHA - MIN_VECTOR_ALPHA) * speedFrac
+                    smoothE += alpha * (targetE - smoothE)
+                    smoothN += alpha * (targetN - smoothN)
+                    smoothU += alpha * (targetU - smoothU)
                 }
                 val norm = sqrt(smoothE * smoothE + smoothN * smoothN + smoothU * smoothU).coerceAtLeast(1e-5f)
                 val e = smoothE / norm; val n = smoothN / norm; val u = smoothU / norm
@@ -146,14 +156,16 @@ fun rememberSkyCompassHeading(
                 }
                 val azMagDeg = atan2(azE.toDouble(), azN.toDouble()) * 180.0 / PI
                 val azTrue = LunarDistanceAndEvents.normalizeDeg(azMagDeg + declinationDeg)
-                val altDeg = SkyDomeMath.clampAtlasAlt(asin(u.toDouble().coerceIn(-1.0, 1.0)) * 180.0 / PI)
+                val rawAltDeg = asin(u.toDouble().coerceIn(-1.0, 1.0)) * 180.0 / PI
+                val altDeg = SkyDomeMath.clampCompassSensorAlt(rawAltDeg)
 
                 val prev = heading
                 if (prev == null ||
-                    abs(((azTrue - prev.azDeg + 540.0) % 360.0) - 180.0) >= HEADING_CHANGE_EPS_DEG ||
-                    abs(altDeg - prev.altDeg) >= HEADING_CHANGE_EPS_DEG
+                    abs(SkyDomeMath.shortestAngleDeltaDeg(prev.azDeg, azTrue)) >= HEADING_CHANGE_EPS_DEG ||
+                    abs(altDeg - prev.altDeg) >= HEADING_CHANGE_EPS_DEG ||
+                    abs(rawAltDeg - prev.rawAltDeg) >= HEADING_CHANGE_EPS_DEG
                 ) {
-                    heading = SkyCompassHeading(azTrue, altDeg)
+                    heading = SkyCompassHeading(azTrue, altDeg, rawAltDeg)
                 }
             }
 
@@ -162,10 +174,10 @@ fun rememberSkyCompassHeading(
 
         val ok = runCatching {
             if (rotSensor != null) {
-                sm.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_GAME)
+                sm.registerListener(listener, rotSensor, COMPASS_SAMPLING_PERIOD_US)
             } else {
-                val aOk = sm.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_GAME)
-                val mOk = sm.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_GAME)
+                val aOk = sm.registerListener(listener, accelSensor, COMPASS_SAMPLING_PERIOD_US)
+                val mOk = sm.registerListener(listener, magSensor, COMPASS_SAMPLING_PERIOD_US)
                 aOk && mOk
             }
         }.getOrDefault(false)

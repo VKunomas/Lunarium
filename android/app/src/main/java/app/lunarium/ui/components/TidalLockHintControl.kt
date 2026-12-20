@@ -26,6 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.theme.LunariumColors
 
+internal val TIDAL_LOCK_CONTROL_DIAMETER = LunariumNavTokens.CircleDiameter
+internal val TIDAL_LOCK_GLYPH_SIZE = 19.dp
+internal val TIDAL_LOCK_BORDER_WIDTH = 1.dp
+
 @Composable
 internal fun TidalLockHintControl(
     isRu: Boolean,
@@ -42,7 +46,7 @@ internal fun TidalLockHintControl(
 
     val baseFill = if (active) Color(0xF0151C30) else Color(0xE80A0F1D)
     val fillColor = lerp(baseFill, LunariumColors.AccentGold.copy(alpha = 0.24f), glow * 0.55f)
-    val baseBorder = if (active) LunariumColors.AccentGold.copy(alpha = 0.90f) else LunariumColors.AccentGold.copy(alpha = 0.44f)
+    val baseBorder = if (active) LunariumNavTokens.GoldBorderStrong else LunariumNavTokens.GoldBorder
     val borderColor = lerp(baseBorder, Color(0xFFFFE69F), glow * 0.85f)
 
     Row(
@@ -57,15 +61,15 @@ internal fun TidalLockHintControl(
                 onClick = onClick,
             )
         }
-        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size(TIDAL_LOCK_CONTROL_DIAMETER), contentAlignment = Alignment.Center) {
             if (showOnboarding) {
-                AmbientGoldPulseRing(pulse = glow, targetDiameter = 48.dp)
+                AmbientGoldPulseRing(pulse = glow, targetDiameter = TIDAL_LOCK_CONTROL_DIAMETER)
             }
             Surface(
                 color = Color.Transparent,
                 shape = CircleShape,
                 shadowElevation = if (active || glow > 0.1f) 10.dp else 7.dp,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(TIDAL_LOCK_CONTROL_DIAMETER),
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -73,7 +77,7 @@ internal fun TidalLockHintControl(
                         .fillMaxSize()
                         .clip(CircleShape)
                         .background(fillColor)
-                        .border(1.25.dp, borderColor, CircleShape)
+                        .border(TIDAL_LOCK_BORDER_WIDTH, borderColor, CircleShape)
                         .clickable(role = Role.Button, onClick = onClick)
                         .semantics { this.contentDescription = contentDescription },
                 ) {
@@ -152,7 +156,7 @@ internal fun TidalLockActiveTetherCaption(
 private fun TidalLockOrbitGlyph(active: Boolean, glow: Float) {
     val baseTint = if (active) LunariumColors.AccentGold else LunariumColors.AccentSilver.copy(alpha = 0.92f)
     val tint = lerp(baseTint, Color(0xFFFFEBA8), glow * 0.72f)
-    Canvas(Modifier.size(26.dp)) {
+    Canvas(Modifier.size(TIDAL_LOCK_GLYPH_SIZE)) {
         val cx = size.width * 0.43f
         val cy = size.height * 0.52f
         val rx = size.width * 0.40f
@@ -161,18 +165,18 @@ private fun TidalLockOrbitGlyph(active: Boolean, glow: Float) {
             color = tint.copy(alpha = if (active) 0.68f else 0.44f + 0.24f * glow),
             topLeft = Offset(cx - rx, cy - ry),
             size = Size(rx * 2f, ry * 2f),
-            style = Stroke(1.15.dp.toPx()),
+            style = Stroke(1.0.dp.toPx()),
         )
         val earthC = Offset(cx - rx * 0.14f, cy)
         val moonC = Offset(cx + rx * 0.96f, cy - ry * 0.18f)
         val rayColor = if (active) LunariumColors.AccentGold else lerp(tint.copy(alpha = 0.76f), LunariumColors.AccentGold, glow)
-        drawLine(rayColor, moonC, earthC, 1.25.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(3.2f, 2.4f)))
-        drawCircle(tint.copy(alpha = 0.90f), 2.8.dp.toPx(), earthC)
+        drawLine(rayColor, moonC, earthC, 1.05.dp.toPx(), StrokeCap.Round, PathEffect.dashPathEffect(floatArrayOf(2.4f, 1.8f)))
+        drawCircle(tint.copy(alpha = 0.90f), 2.05.dp.toPx(), earthC)
         if (active || glow > 0.08f) {
             val haloAlpha = if (active) 0.32f else 0.28f * glow
-            drawCircle(LunariumColors.AccentGold.copy(alpha = haloAlpha), 4.4.dp.toPx(), moonC)
+            drawCircle(LunariumColors.AccentGold.copy(alpha = haloAlpha), 3.2.dp.toPx(), moonC)
         }
-        drawCircle(tint, 2.4.dp.toPx(), moonC)
-        drawCircle(LunariumColors.AccentGold, 1.25.dp.toPx(), Offset(moonC.x - 1.8.dp.toPx(), moonC.y))
+        drawCircle(tint, 1.75.dp.toPx(), moonC)
+        drawCircle(LunariumColors.AccentGold, 0.95.dp.toPx(), Offset(moonC.x - 1.3.dp.toPx(), moonC.y))
     }
 }

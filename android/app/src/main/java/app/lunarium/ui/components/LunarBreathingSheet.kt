@@ -24,13 +24,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.*
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.*
 import app.lunarium.data.*
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunarBreathingHaptics
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.moon.MoonTextureCache
+import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -121,18 +121,20 @@ fun LunarBreathingSheet(
             elapsedMs = 0L; showCheckIn = false; checkInSavedLabel = null; isRunning = true
         }
     }
+    val oledDim = protocol.ultraDimOled
+    val palette = LocalMyMoonTextPalette.current
     val handleDismiss: () -> Unit = { LunarBreathingHaptics.cancel(context); onDismiss() }
 
-    val oledDim = protocol.ultraDimOled
-    val textPrimary = if (oledDim) Color(0xFFB5AF9E) else LunariumColors.Text
-    val textMuted = if (oledDim) Color(0xFF7B7F8B) else LunariumColors.Muted
+    val textPrimary = if (oledDim) palette.primary.copy(alpha = 0.76f) else palette.primary
+    val textMuted = if (oledDim) palette.muted.copy(alpha = 0.78f) else palette.muted
     val goldAccent = if (oledDim) Color(0xFFB8A274) else LunariumColors.AccentGold
     val idleInvite = if (isRu) "Нажмите, чтобы начать" else "Tap Start to begin"
     val secSuffix = if (isRu) " с" else "s"
-    val textShadow = Shadow(Color(0xD904060E), Offset(0f, 1.5f), 8f)
+    val textShadow = Shadow(Color(0xD9050508), Offset(0f, 1.5f), 8f)
 
-    Dialog(onDismissRequest = handleDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(modifier = Modifier.fillMaxSize().background(if (oledDim) Color.Black else Color(0xFF04060E))) {
+    LunariumDimmerDialog(onDismiss = handleDismiss, scrimAlpha = if (oledDim) 1f else 0.94f) { requestDismiss ->
+        val dismissSheet = { isRunning = false; LunarBreathingHaptics.cancel(context); requestDismiss() }
+        Box(modifier = Modifier.fillMaxSize().background(if (oledDim) Color.Black else Color.Transparent)) {
             LunarBreathingCanvas(protocol, frame, isRunning, reducedMotion, Modifier.fillMaxSize(), selectedTheme, moonBitmap, moonInfo.phase, moonInfo.illum)
 
             Box(
@@ -166,7 +168,7 @@ fun LunarBreathingSheet(
                             Spacer(Modifier.height(2.dp))
                             Text(copy.breathingStudioSubtitle, color = textMuted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        LunariumCloseCircleButton(contentDescription = strings.close, onClick = handleDismiss)
+                        LunariumModalActionPair(topic = ModalHelpTopic.BREATHING, lang = lang, onClose = dismissSheet)
                     }
                     BreathingPillRow(BreathingModeId.entries, selectedMode, oledDim, compact = false, labelOf = { copy.breathingModes[it]?.title ?: it.name }) { nextMode ->
                         if (hapticsEnabled) LunariumHaptics.tickSoftTap(view)
@@ -213,16 +215,18 @@ fun LunarBreathingSheet(
 
 @Composable
 private fun VibrationLevelBar(label: String, selected: BreathingVibrationLevel, ultraDim: Boolean, labelOf: (BreathingVibrationLevel) -> String, onSelect: (BreathingVibrationLevel) -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     val gold = if (ultraDim) Color(0xFFB8A274) else LunariumColors.AccentGold
-    val muted = if (ultraDim) Color(0xFF7B7F8B) else LunariumColors.Muted
+    val muted = if (ultraDim) palette.muted.copy(alpha = 0.78f) else palette.muted
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, color = muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             BreathingVibrationLevel.entries.forEach { lvl ->
                 val active = lvl == selected
                 Surface(
-                    color = if (active) gold.copy(alpha = if (ultraDim) 0.12f else 0.18f) else Color(0x300F1422), shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(0.8.dp, if (active) gold.copy(alpha = 0.75f) else LunariumColors.Border.copy(alpha = if (ultraDim) 0.35f else 0.70f)),
+                    color = if (active) gold.copy(alpha = if (ultraDim) 0.12f else 0.18f) else palette.insetSurface.copy(alpha = if (ultraDim) 0.45f else 0.90f),
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(0.8.dp, if (active) gold.copy(alpha = 0.75f) else palette.innerBorder.copy(alpha = if (ultraDim) 0.45f else 1f)),
                     modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onSelect(lvl) },
                 ) { Text(labelOf(lvl), color = if (active) gold else muted, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) }
             }
@@ -242,18 +246,20 @@ private fun buildBreathingEntry(chipIdx: Int, modeTitle: String, label: String):
 
 @Composable
 private fun <T> BreathingPillRow(itemsList: List<T>, selectedItem: T, ultraDim: Boolean, compact: Boolean, labelOf: (T) -> String, onSelect: (T) -> Unit) {
+    val palette = LocalMyMoonTextPalette.current
     val gold = if (ultraDim) Color(0xFFB8A274) else LunariumColors.AccentGold
     LazyRow(horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp)) {
         items(itemsList) { item ->
             val selected = item == selectedItem
             Surface(
-                color = if (selected) gold.copy(alpha = if (ultraDim) 0.11f else 0.18f) else Color(0x300F1422), shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(if (compact) 0.85.dp else 1.dp, if (selected) gold else LunariumColors.Border.copy(alpha = if (ultraDim) 0.35f else 0.80f)),
+                color = if (selected) gold.copy(alpha = if (ultraDim) 0.11f else 0.18f) else palette.insetSurface.copy(alpha = if (ultraDim) 0.45f else 0.90f),
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(if (compact) 0.85.dp else 1.dp, if (selected) gold else palette.innerBorder.copy(alpha = if (ultraDim) 0.45f else 1f)),
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onSelect(item) },
             ) {
                 Text(
                     text = labelOf(item),
-                    color = if (selected) gold else if (ultraDim) Color(0xFF7B7F8B) else if (compact) LunariumColors.Muted else LunariumColors.AccentSilver,
+                    color = if (selected) gold else if (ultraDim) palette.muted.copy(alpha = 0.78f) else if (compact) palette.muted else palette.secondary,
                     fontSize = if (compact) 11.sp else 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1,
                     modifier = Modifier.padding(horizontal = if (compact) 10.dp else 12.dp, vertical = if (compact) 5.dp else 7.dp),
                 )
@@ -265,7 +271,8 @@ private fun <T> BreathingPillRow(itemsList: List<T>, selectedItem: T, ultraDim: 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BreathingPostCheckInCard(doneTitle: String, prompt: String, chips: List<String>, savedLabel: String?, goldAccent: Color, textPrimary: Color, textMuted: Color, onSelectChip: (Int, String) -> Unit) {
-    Surface(color = Color(0xAA0C1020), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.42f)), modifier = Modifier.fillMaxWidth()) {
+    val palette = LocalMyMoonTextPalette.current
+    Surface(color = palette.elevatedCardSurface, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.42f)), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(doneTitle, color = goldAccent, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
             if (savedLabel != null) Text("✓ $savedLabel", color = textPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)

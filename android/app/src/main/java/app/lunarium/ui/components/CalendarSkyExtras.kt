@@ -172,8 +172,11 @@ private fun CalendarPhaseStatCell(label: String, value: String, modifier: Modifi
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CalendarEventLegend(lang: AppLanguage) {
+fun CalendarEventLegend(
+    lang: AppLanguage,
+) {
     val isRu = lang == AppLanguage.RU
     val items = listOf(
         CalendarDaySkyMarker(hasBloodMoon = true) to if (isRu) "Затмение" else "Eclipse",
@@ -181,12 +184,18 @@ fun CalendarEventLegend(lang: AppLanguage) {
         CalendarDaySkyMarker(hasBlueMoon = true) to if (isRu) "Голубая" else "Blue",
         CalendarDaySkyMarker(hasEclipse = true) to if (isRu) "Событие" else "Event",
     )
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
         items.forEachIndexed { idx, (marker, label) ->
-            if (idx > 0) Text("·", color = LunariumColors.Muted, fontSize = 9.5.sp)
-            val tint = calendarDayTintColor(marker) ?: Color.Transparent
-            Box(Modifier.size(6.dp).clip(CircleShape).background(tint).border(0.75.dp, tint.copy(alpha = 0.72f), CircleShape))
-            Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (idx > 0) Text("·", color = LunariumColors.Muted, fontSize = 9.5.sp)
+                val tint = calendarDayTintColor(marker) ?: Color.Transparent
+                Box(Modifier.size(6.dp).clip(CircleShape).background(tint).border(0.75.dp, tint.copy(alpha = 0.72f), CircleShape))
+                Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false)
+            }
         }
     }
 }
