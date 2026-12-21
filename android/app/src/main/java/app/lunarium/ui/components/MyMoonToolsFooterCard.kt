@@ -26,7 +26,8 @@ import app.lunarium.ui.theme.MyMoonLeatherCard
 
 /**
  * Calm Luxury footer card housing the personal My Moon tools below the daily flow,
- * plus an optional calm matte Tarot Sanctuary entry pill when `!pureAstronomy`.
+ * plus a quiet matte Tarot Sanctuary entry pill whenever [onOpenTarotSanctuary] is provided
+ * (including in `SCIENCE` mode for opt-in access from the tools footer).
  */
 @Composable
 fun MyMoonToolsFooterCard(
@@ -63,7 +64,7 @@ fun MyMoonToolsFooterCard(
                     FooterToolPill(k10cCopy.heroCompatButton, modifier = Modifier.weight(1f), onClick = onOpenCompatibility)
                     FooterToolPill(k10cCopy.heroJournalButton, badgeCount = journalCount, modifier = Modifier.weight(1f), onClick = onOpenJournal)
                 }
-                if (!pureAstronomy && onOpenTarotSanctuary != null) {
+                if (onOpenTarotSanctuary != null) {
                     FooterToolPill(
                         label = tarotUi.footerToolTitle,
                         badgeLabel = tarotUi.footerToolBadge,

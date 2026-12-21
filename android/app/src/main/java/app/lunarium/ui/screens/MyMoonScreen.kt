@@ -180,6 +180,17 @@ fun MyMoonScreen(
             val todayDayKey = PersonalTarotMath.localDayIndex(todayMillis)
             val todayYmd = remember(todayDayKey) { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(todayMillis)) }
             val synthesis = remember(currentEval.noonMillis, todayDayKey) { PersonalTarotMath.computeDailySynthesis(currentEval.noonMillis, todayMillis) }
+            var revealedDailyYmd by remember { mutableStateOf(app.lunarium.data.UserProfilePrefs.loadTarotRevealedDailyYmd(context)) }
+            var tarotTurnedEnabled by remember { mutableStateOf(app.lunarium.data.UserProfilePrefs.loadTarotTurnedAspect(context)) }
+            DisposableEffect(prefs) {
+                val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == "tarot_turned_aspect") tarotTurnedEnabled = app.lunarium.data.UserProfilePrefs.loadTarotTurnedAspect(context)
+                    else if (key == "tarot_revealed_daily_ymd") revealedDailyYmd = app.lunarium.data.UserProfilePrefs.loadTarotRevealedDailyYmd(context)
+                }
+                prefs.registerOnSharedPreferenceChangeListener(listener); onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+            val lunarDay = remember(todayDayKey) { kotlin.math.floor(MoonCalculator.info(todayMillis).age).toInt().coerceIn(0, 29) + 1 }
+            val isDailyTurned = remember(synthesis.arcanaIndex, lunarDay, synthesis.resonanceScorePercent, tarotTurnedEnabled) { LunarTarotEngine.computeDailyTurnedFlag(synthesis.arcanaIndex, lunarDay, synthesis.resonanceScorePercent, tarotTurnedEnabled) }
             var activeCalibration by remember(todayYmd, calibrationHistory) { mutableStateOf(calibrationStore.loadToday(todayYmd)) }
             val openHeroSheet: (MyMoonSheetKind) -> Unit = { kind -> LunariumHaptics.tickSoftTap(view); onOpenSheet(kind, currentEval, savedYmd) }
             val suggestedMode = remember(activeLens, synthesis) { MyMoonLensVerdictMath.suggestBreathingMode(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), activeLens, synthesis) }
@@ -198,12 +209,15 @@ fun MyMoonScreen(
             }
 
             val tarotBlock: @Composable () -> Unit = {
-                if (!pureAstronomy) {
+                if (perceptionMode != PerceptionMode.SCIENCE) {
                     Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_tarot")) {
                         MyMoonTarotRevealCard(
                             synthesis, k10Copy, k10bCopy, reducedMotion, holdPrompt = k10cCopy.tarotHoldToReveal,
                             mysticDetail = MyMoonK10cVerdictCopy.tarotMysticDetail(strings.lang, gender, synthesis.arcanaIndex),
                             hapticsEnabled = hapticsEnabled, seenSanctuaryCue = seenTarotSanctuaryCue,
+                            initialRevealed = isDailyTarotRevealedForDay(revealedDailyYmd, todayYmd),
+                            isTurned = isDailyTurned,
+                            onRevealed = { app.lunarium.data.UserProfilePrefs.saveTarotRevealedDailyYmd(context, todayYmd); revealedDailyYmd = todayYmd },
                             onOpenDetail = {
                                 if (!seenTarotSanctuaryCue) {
                                     seenTarotSanctuaryCue = true
@@ -227,7 +241,7 @@ fun MyMoonScreen(
                     MyMoonBreathingCard(suggestedMode, strings.lang, { mode -> LunariumHaptics.tickSoftTap(view); onOpenBreathing(mode) }, guidanceVoice = guidanceVoice, gender = gender, pureAstronomy = pureAstronomy)
                 }
             }
-            if (gender == ProfileGender.MALE) { bioBlock(); breathingBlock(); tarotBlock() } else { tarotBlock(); bioBlock(); breathingBlock() }
+            tarotBlock(); bioBlock(); breathingBlock()
 
             Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_echo")) {
                 MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy)
@@ -243,7 +257,7 @@ fun MyMoonScreen(
                     { openHeroSheet(MyMoonSheetKind.COMPATIBILITY) },
                     { openHeroSheet(MyMoonSheetKind.JOURNAL) },
                     pureAstronomy = pureAstronomy,
-                    onOpenTarotSanctuary = if (!pureAstronomy) { { LunariumHaptics.tickSoftTap(view); showFooterSanctuary = true } } else null,
+                    onOpenTarotSanctuary = { LunariumHaptics.tickSoftTap(view); showFooterSanctuary = true },
                 )
             }
             Text(
@@ -271,9 +285,10 @@ fun MyMoonScreen(
                     initialTab = TarotSanctuaryTab.SPREADS,
                     initialSpread = TarotSpreadKind.MOMENT_PULSE,
                     hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                    perceptionMode = perceptionMode, birthYmd = savedYmd,
                 )
             }
-            if (showFooterSanctuary && !pureAstronomy) {
+            if (showFooterSanctuary) {
                 LunarTarotSanctuarySheet(
                     synthesis = synthesis, lang = strings.lang, strings = strings,
                     onDismiss = { showFooterSanctuary = false },
@@ -281,6 +296,7 @@ fun MyMoonScreen(
                     activeCalibration = activeCalibration,
                     initialTab = TarotSanctuaryTab.DAILY,
                     hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                    perceptionMode = perceptionMode, birthYmd = savedYmd,
                 )
             }
         }
@@ -296,6 +312,7 @@ fun MyMoonModalHost(
     verdictQuote: String? = null, breathingMode: BreathingModeId = BreathingModeId.LUNAR_SLEEP,
     hapticsEnabled: Boolean = true, reducedMotion: Boolean = false,
     activeCalibration: LunarCalibrationSnapshot? = null, guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
+    perceptionMode: PerceptionMode = if (pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
     onEntriesChanged: (Int) -> Unit, onDismiss: () -> Unit,
 ) {
     val activeFullScreenSheet = activeSheet?.takeIf {
@@ -326,7 +343,11 @@ fun MyMoonModalHost(
         MyMoonSheetKind.BREATHING -> LunarBreathingSheet(breathingMode, lang, gender, hapticsEnabled, reducedMotion, onEntriesChanged, onDismiss)
         MyMoonSheetKind.BIORHYTHM_DETAIL -> modalSynthesis?.let { MyMoonBiorhythmDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender) }
         MyMoonSheetKind.TAROT_DETAIL -> if (!pureAstronomy) modalSynthesis?.let {
-            MyMoonTarotDetailSheet(it, copy, k10bCopy, strings, onDismiss, lang, gender, todayCalibration, guidanceVoice, hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion)
+            MyMoonTarotDetailSheet(
+                it, copy, k10bCopy, strings, onDismiss, lang, gender, todayCalibration, guidanceVoice,
+                hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
+                perceptionMode = perceptionMode, birthYmd = birthYmd.takeIf { s -> s.isNotBlank() },
+            )
         }
         else -> Unit
     }

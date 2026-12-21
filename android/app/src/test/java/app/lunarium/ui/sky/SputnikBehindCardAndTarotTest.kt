@@ -1,5 +1,6 @@
 package app.lunarium.ui.sky
 
+import app.lunarium.domain.astronomy.LunarTarotEngine
 import app.lunarium.ui.components.TAROT_CARD_BACK_GOLD_HEX
 import app.lunarium.ui.components.TAROT_CARD_BACK_OUTER_BORDER_BASE_ALPHA
 import app.lunarium.ui.components.TAROT_PROMPT_COLOR_HEX
@@ -17,6 +18,7 @@ import app.lunarium.ui.components.TAROT_TITLE_SCRIM_ALPHA
 import app.lunarium.ui.components.evaluateTarotPromptFlash
 import app.lunarium.ui.components.evaluateTarotPromptScale
 import app.lunarium.ui.components.evaluateTarotPromptShakeOffsetDp
+import app.lunarium.ui.components.isDailyTarotRevealedForDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -127,5 +129,23 @@ class SputnikBehindCardAndTarotTest {
         val g = (TAROT_CARD_BACK_GOLD_HEX shr 8) and 0xFF
         val b = TAROT_CARD_BACK_GOLD_HEX and 0xFF
         assertTrue("Expected luminous warm gold RGB ($r,$g,$b)", r >= 245 && g >= 215 && b in 135..165)
+    }
+
+    @Test
+    fun dailyTarotRevealMatchesTodayAndTurnedFlagIsDeterministic() {
+        assertFalse(isDailyTarotRevealedForDay("", "2026-12-21"))
+        assertFalse(isDailyTarotRevealedForDay("", ""))
+        assertFalse(isDailyTarotRevealedForDay("2026-12-20", "2026-12-21"))
+        assertTrue(isDailyTarotRevealedForDay("2026-12-21", "2026-12-21"))
+
+        for (arcana in 0..21) {
+            assertFalse(
+                "disabled turned aspect must always be false for arcana=$arcana",
+                LunarTarotEngine.computeDailyTurnedFlag(arcana, lunarDay = 15, resonancePercent = 72, turnedAspectEnabled = false),
+            )
+            val first = LunarTarotEngine.computeDailyTurnedFlag(arcana, lunarDay = 15, resonancePercent = 72, turnedAspectEnabled = true)
+            val second = LunarTarotEngine.computeDailyTurnedFlag(arcana, lunarDay = 15, resonancePercent = 72, turnedAspectEnabled = true)
+            assertEquals("turned flag must be deterministic for arcana=$arcana", first, second)
+        }
     }
 }

@@ -32,7 +32,10 @@ object LunarTarotMirrorCodec {
             appendStr(sb, "readingStyle", e.readingStyle.key).append(',')
             appendStr(sb, "resonance", e.resonance.key).append(',')
             appendStr(sb, "note", e.note).append(',')
-            appendNullableStr(sb, "calibrationState", e.calibrationState?.key)
+            appendStr(sb, "question", e.question).append(',')
+            appendNullableStr(sb, "calibrationState", e.calibrationState?.key).append(',')
+            appendStrList(sb, "usedVariantIds", e.usedVariantIds).append(',')
+            appendNullableStr(sb, "voiceKey", e.voiceKey)
             sb.append('}')
         }
         return sb.append(']').toString()
@@ -41,17 +44,10 @@ object LunarTarotMirrorCodec {
     fun decode(raw: String): List<TarotMirrorEntry> =
         if (raw.isBlank()) emptyList() else runCatching { Reader(raw).readArray() }.getOrDefault(emptyList())
 
-    private fun appendStr(sb: StringBuilder, key: String, value: String): StringBuilder =
-        appendEscaped(sb, key).append(':').let { appendEscaped(sb, value) }
-
-    private fun appendNullableStr(sb: StringBuilder, key: String, value: String?): StringBuilder =
-        appendEscaped(sb, key).append(':').let { if (value == null) sb.append("null") else appendEscaped(sb, value) }
-
-    private fun appendNum(sb: StringBuilder, key: String, value: Long): StringBuilder =
-        appendEscaped(sb, key).append(':').append(value)
-
-    private fun appendBool(sb: StringBuilder, key: String, value: Boolean): StringBuilder =
-        appendEscaped(sb, key).append(':').append(value)
+    private fun appendStr(sb: StringBuilder, key: String, value: String): StringBuilder = appendEscaped(sb, key).append(':').let { appendEscaped(sb, value) }
+    private fun appendNullableStr(sb: StringBuilder, key: String, value: String?): StringBuilder = appendEscaped(sb, key).append(':').let { if (value == null) sb.append("null") else appendEscaped(sb, value) }
+    private fun appendNum(sb: StringBuilder, key: String, value: Long): StringBuilder = appendEscaped(sb, key).append(':').append(value)
+    private fun appendBool(sb: StringBuilder, key: String, value: Boolean): StringBuilder = appendEscaped(sb, key).append(':').append(value)
 
     private fun appendIntList(sb: StringBuilder, key: String, items: List<Int>): StringBuilder {
         appendEscaped(sb, key).append(':').append('[')
@@ -62,6 +58,12 @@ object LunarTarotMirrorCodec {
     private fun appendBoolList(sb: StringBuilder, key: String, items: List<Boolean>): StringBuilder {
         appendEscaped(sb, key).append(':').append('[')
         items.forEachIndexed { i, v -> if (i > 0) sb.append(','); sb.append(v) }
+        return sb.append(']')
+    }
+
+    private fun appendStrList(sb: StringBuilder, key: String, items: List<String>): StringBuilder {
+        appendEscaped(sb, key).append(':').append('[')
+        items.forEachIndexed { i, v -> if (i > 0) sb.append(','); appendEscaped(sb, v) }
         return sb.append(']')
     }
 
@@ -132,6 +134,10 @@ object LunarTarotMirrorCodec {
             val indices = (fields["cardIndices"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() } ?: emptyList()
             val flags = (fields["turnedFlags"] as? List<*>)?.mapNotNull { it as? Boolean } ?: emptyList()
             val stateKey = fields["calibrationState"] as? String
+            val usedVariantIds = (fields["usedVariantIds"] as? List<*>)
+                ?.mapNotNull { it as? String }
+                ?: emptyList()
+            val voiceKey = fields["voiceKey"] as? String
             return TarotMirrorEntry(
                 id = id, epochMillis = epochMillis, dayYmd = dayYmd,
                 isDaily = fields["isDaily"] as? Boolean ?: false,
@@ -145,6 +151,9 @@ object LunarTarotMirrorCodec {
                 resonance = TarotResonanceTag.fromKey(fields["resonance"] as? String),
                 note = fields["note"] as? String ?: "",
                 calibrationState = stateKey?.let { CalibrationStateTag.fromKey(it) },
+                question = (fields["question"] as? String ?: "").trim().take(LunarTarotMirrorStore.MAX_QUESTION_LENGTH),
+                usedVariantIds = usedVariantIds,
+                voiceKey = voiceKey,
             )
         }
 
@@ -254,6 +263,7 @@ class LunarTarotMirrorStore(private val context: Context) {
         private const val FILE_NAME = "lunar_tarot_mirror.json"
         const val MAX_ENTRIES = 180
         const val MAX_NOTE_LENGTH = 160
+        const val MAX_QUESTION_LENGTH = 120
 
         fun loadFromFile(file: File): List<TarotMirrorEntry> {
             if (!file.isFile) return emptyList()
@@ -262,7 +272,8 @@ class LunarTarotMirrorStore(private val context: Context) {
         }
 
         fun upsertToFile(file: File, entry: TarotMirrorEntry): List<TarotMirrorEntry> {
-            val next = (loadFromFile(file).filterNot { it.id == entry.id } + entry)
+            val clean = entry.copy(question = entry.question.trim().take(MAX_QUESTION_LENGTH))
+            val next = (loadFromFile(file).filterNot { it.id == clean.id } + clean)
                 .sortedByDescending { it.epochMillis }.take(MAX_ENTRIES)
             writeAtomic(file, next)
             return next

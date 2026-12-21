@@ -22,9 +22,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyInstallSalt
+import app.lunarium.data.LunarTarotAntiRepeatStore
 import app.lunarium.data.LunarTarotMirrorStore
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopyDay
+import app.lunarium.domain.copy.CopySeed
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
@@ -38,6 +42,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.floor
 
 /**
@@ -56,6 +61,8 @@ fun LunarTarotSanctuarySheet(
     initialSpread: TarotSpreadKind = TarotSpreadKind.MOMENT_PULSE,
     hapticsEnabled: Boolean = true,
     reducedMotion: Boolean = false,
+    perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
+    birthYmd: String? = null,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -67,9 +74,19 @@ fun LunarTarotSanctuarySheet(
     val lunarDay = remember(moonInfo) { floor(moonInfo.age).toInt().coerceIn(0, 29) + 1 }
     val phaseLabel = strings.phases[moonInfo.nameIndex.coerceIn(0, strings.phases.lastIndex)]
     val mirrorStore = remember(context) { LunarTarotMirrorStore(context) }
+    val antiRepeatStore = remember(context) { LunarTarotAntiRepeatStore(context) }
+    val localEpochDay = remember(nowMillis) { CopyDay.localEpochDay(nowMillis, TimeZone.getDefault()) }
+    val effectiveBirthYmd = remember(birthYmd, context) {
+        birthYmd?.takeIf { it.isNotBlank() } ?: UserProfilePrefs.load(context).birthYmd
+    }
+    val personSeed = remember(effectiveBirthYmd, context) {
+        CopySeed.personSeed(CopyDay.civilEpochDay(effectiveBirthYmd), CopyInstallSalt.get(context))
+    }
 
     var selectedTab by remember(initialTab) { mutableStateOf(initialTab) }
-    var readingStyle by remember { mutableStateOf(UserProfilePrefs.loadTarotReadingStyle(context)) }
+    var readingStyle by remember(perceptionMode) {
+        mutableStateOf(UserProfilePrefs.loadEffectiveTarotStyle(context, perceptionMode))
+    }
     var turnedEnabled by remember { mutableStateOf(UserProfilePrefs.loadTarotTurnedAspect(context)) }
     var calibration by remember(activeCalibration) { mutableStateOf(activeCalibration) }
     var inspectedArcanaIndex by remember { mutableStateOf<Int?>(null) }
@@ -96,7 +113,7 @@ fun LunarTarotSanctuarySheet(
                         MoonDiskCanvas(moonInfo.phase, moonInfo.illum, 38.dp, phaseLabel, interactive = false, animateIdle = false, renderSizePx = 192)
                         Column(Modifier.weight(1f)) {
                             Text(ui.sanctuaryTitle, color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("$phaseLabel · ${if (lang == AppLanguage.RU) "$lunarDay-й лунный день" else "Lunar day $lunarDay"}", color = palette.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("$phaseLabel · ${LunarTarotCopy.lunarDayLabel(lunarDay, lang)}", color = palette.muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     LunariumModalActionPair(topic = ModalHelpTopic.TAROT_SANCTUARY, lang = lang, onClose = requestDismiss)
@@ -139,20 +156,44 @@ fun LunarTarotSanctuarySheet(
                                 onToggleTurned = { en -> turnedEnabled = UserProfilePrefs.saveTarotTurnedAspect(context, en).tarotTurnedAspect },
                                 onClearInspected = { inspectedArcanaIndex = null },
                                 onDetachCalibration = { calibration = null },
-                                onSaveToMirror = { ref -> mirrorEntries = mirrorStore.upsert(LunarTarotEngine.buildDailyMirrorEntry(ref, nowMillis, dayYmd, moonInfo)); toastMsg = ui.savedToast },
-                                onSharePng = { ref -> LunarTarotCardExporter.shareDaily(context, ref, moonInfo, lang) },
-                                onSavePng = { ref -> if (LunarTarotCardExporter.saveDailyToGallery(context, ref, moonInfo, lang)) toastMsg = ui.exportedToast },
+                                onSaveToMirror = { ref, usedIds ->
+                                    mirrorEntries = mirrorStore.upsert(
+                                        LunarTarotEngine.buildDailyMirrorEntry(
+                                            ref, nowMillis, dayYmd, moonInfo,
+                                            usedVariantIds = usedIds,
+                                            voiceKey = ref.voice.key,
+                                        ),
+                                    )
+                                    toastMsg = ui.savedToast
+                                },
+                                onSharePng = { ref, underMoonText -> LunarTarotCardExporter.shareDaily(context, ref, moonInfo, lang, underMoonOverride = underMoonText) },
+                                onSavePng = { ref, underMoonText -> if (LunarTarotCardExporter.saveDailyToGallery(context, ref, moonInfo, lang, underMoonOverride = underMoonText)) toastMsg = ui.exportedToast },
+                                personSeed = personSeed, localEpochDay = localEpochDay, antiRepeatStore = antiRepeatStore,
                             )
                             TarotSanctuaryTab.SPREADS -> LunarTarotSpreadsTab(
-                                initialSpread, dayYmd, moonInfo, lang, ui, readingStyle, turnedEnabled, guidanceVoice, calibration, hapticsEnabled, reducedMotion,
+                                initialSpread, synthesis, dayYmd, moonInfo, lang, ui, readingStyle, turnedEnabled, guidanceVoice, gender, calibration, hapticsEnabled, reducedMotion,
+                                personSeed = personSeed, localEpochDay = localEpochDay, antiRepeatStore = antiRepeatStore,
                                 onDetachCalibration = { calibration = null },
-                                onSaveSpread = { reading -> mirrorEntries = mirrorStore.upsert(LunarTarotEngine.buildSpreadMirrorEntry(reading)); toastMsg = ui.savedToast },
-                                onShareSpread = { reading -> LunarTarotCardExporter.shareSpread(context, reading, moonInfo, lang) },
+                                onSaveSpread = { reading, usedIds ->
+                                    mirrorEntries = mirrorStore.upsert(
+                                        LunarTarotEngine.buildSpreadMirrorEntry(
+                                            reading,
+                                            usedVariantIds = usedIds,
+                                            voiceKey = reading.voice.key,
+                                        ),
+                                    )
+                                    toastMsg = ui.savedToast
+                                },
+                                onShareSpread = { reading, compactText -> LunarTarotCardExporter.shareSpread(context, reading, moonInfo, lang, synthesisOverride = compactText) },
+                                onSavePng = { reading, compactText -> if (LunarTarotCardExporter.saveSpreadToGallery(context, reading, moonInfo, lang, synthesisOverride = compactText)) toastMsg = ui.exportedToast },
                             )
                             TarotSanctuaryTab.MIRROR -> LunarTarotMirrorTab(
-                                mirrorEntries, moonInfo, lang, ui,
+                                mirrorEntries, moonInfo, lang, ui, guidanceVoice, gender, reducedMotion,
+                                personSeed = personSeed, localEpochDay = localEpochDay,
                                 onUpdateResonance = { id, res, note -> mirrorEntries = mirrorStore.updateResonance(id, res, note) },
                                 onOpenArcana = { idx -> inspectedArcanaIndex = idx; selectedTab = TarotSanctuaryTab.DAILY },
+                                onShareSpread = { reading, compactText -> LunarTarotCardExporter.shareSpread(context, reading, moonInfo, lang, synthesisOverride = compactText) },
+                                onSaveSpreadPng = { reading, compactText -> if (LunarTarotCardExporter.saveSpreadToGallery(context, reading, moonInfo, lang, synthesisOverride = compactText)) toastMsg = ui.exportedToast },
                             )
                             TarotSanctuaryTab.DECK -> LunarTarotDeckTab(lang, ui) { idx ->
                                 inspectedArcanaIndex = idx; selectedTab = TarotSanctuaryTab.DAILY

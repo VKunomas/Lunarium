@@ -17,6 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 
 /**
@@ -36,8 +38,15 @@ internal fun MyMoonTarotRevealedFace(
     sanctuaryGlow: Float,
     reducedMotion: Boolean,
     onOpenDetail: () -> Unit,
+    isTurned: Boolean = false,
+    lang: AppLanguage = AppLanguage.EN,
 ) {
     val textPalette = LocalMyMoonTextPalette.current
+    val secondaryCue = if (isTurned && mysticDetail != null) {
+        LunarTarotCopy.arcana(arcanaIndex, lang).turnedAspectHint
+    } else {
+        mysticDetail
+    }
     Row(
         modifier = Modifier.fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -50,6 +59,7 @@ internal fun MyMoonTarotRevealedFace(
                 .width(100.dp)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(10.dp)),
+            isTurned = isTurned,
             compact = true,
         )
         Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -66,7 +76,7 @@ internal fun MyMoonTarotRevealedFace(
                         .align(Alignment.Start)
                         .padding(end = 38.dp),
                 )
-                Spacer(Modifier.height(7.dp))
+                Spacer(Modifier.height(if (isTurned) 4.dp else 7.dp))
                 Text(
                     text = name,
                     color = textPalette.primary,
@@ -76,17 +86,32 @@ internal fun MyMoonTarotRevealedFace(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(5.dp))
+                if (isTurned) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = if (lang == AppLanguage.RU) "Обращённая грань" else "Turned aspect",
+                        color = Color(0xFFF2D28E).copy(alpha = 0.92f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .background(Color(0x663A2416), RoundedCornerShape(6.dp))
+                            .border(0.7.dp, Color(0x80F2D28E), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 1.5.dp),
+                    )
+                }
+                Spacer(Modifier.height(if (isTurned) 3.dp else 5.dp))
                 Text(
                     text = insight,
                     color = textPalette.secondary.copy(alpha = 0.96f),
-                    fontSize = if (mysticDetail != null) 12.sp else 13.sp,
+                    fontSize = if (secondaryCue != null) 12.sp else 13.sp,
                     fontStyle = FontStyle.Italic,
-                    lineHeight = if (mysticDetail != null) 16.sp else 17.5.sp,
-                    maxLines = if (mysticDetail != null) 2 else 4,
+                    lineHeight = if (secondaryCue != null) 16.sp else 17.5.sp,
+                    maxLines = if (secondaryCue != null) 2 else 4,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (mysticDetail != null) {
+                if (secondaryCue != null) {
                     Spacer(Modifier.weight(1f, fill = false))
                     Spacer(Modifier.height(6.dp))
                     Box(
@@ -97,7 +122,7 @@ internal fun MyMoonTarotRevealedFace(
                             .padding(horizontal = 9.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            text = mysticDetail,
+                            text = secondaryCue,
                             color = textPalette.primary.copy(alpha = 0.94f),
                             fontSize = 11.sp,
                             lineHeight = 14.5.sp,

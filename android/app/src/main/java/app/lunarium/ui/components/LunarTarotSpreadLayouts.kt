@@ -49,10 +49,12 @@ fun TactileTarotFan(
     reducedMotion: Boolean,
     onPickCard: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    deckOrder: List<Int> = (0 until TarotDeckCatalog.MAJOR_ARCANA_COUNT).toList(),
 ) {
     val haptic = LocalHapticFeedback.current
-    var focusedIdx by remember { mutableIntStateOf(-1) }
+    var focusedIdx by remember(deckOrder) { mutableIntStateOf(-1) }
     val curSelected by rememberUpdatedState(selectedIndices)
+    val curDeckOrder by rememberUpdatedState(deckOrder)
     val curHaptics by rememberUpdatedState(hapticsEnabled)
     val curOnPick by rememberUpdatedState(onPickCard)
 
@@ -61,8 +63,8 @@ fun TactileTarotFan(
             .toInt().coerceIn(0, TarotDeckCatalog.MAJOR_ARCANA_COUNT - 1)
 
     fun commitIndex(candidate: Int) {
-        val target = if (candidate !in curSelected) candidate
-        else (0 until TarotDeckCatalog.MAJOR_ARCANA_COUNT).firstOrNull { it !in curSelected } ?: return
+        val target = curDeckOrder.getOrElse(candidate) { candidate }
+        if (target in curSelected) return
         if (curHaptics) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         focusedIdx = -1
         curOnPick(target)
@@ -100,7 +102,7 @@ fun TactileTarotFan(
         val usableW = (maxWidth - cardW).coerceAtLeast(1.dp)
 
         for (i in 0 until count) {
-            val isPicked = i in selectedIndices
+            val isPicked = deckOrder.getOrElse(i) { i } in selectedIndices
             val isFocused = i == focusedIdx && !isPicked
             val norm = (i / (count - 1).toFloat()) * 2f - 1f
             val xOffset = usableW * (i / (count - 1).toFloat())
@@ -129,7 +131,7 @@ fun TactileTarotFan(
 }
 
 /**
- * Spatial spread board rendering all 5 Lunarium Tarot spread geometries with sequential flip animation.
+ * Spatial spread board rendering all 6 Lunarium Tarot spread geometries with sequential flip animation.
  */
 @Composable
 fun TarotSpreadBoard(
@@ -161,7 +163,7 @@ fun TarotSpreadBoard(
         )
     }
 
-    Box(modifier = modifier.fillMaxWidth().height(if (spreadKind == TarotSpreadKind.FORK_IN_PATH) 316.dp else 210.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxWidth().height(if (spreadKind == TarotSpreadKind.FORK_IN_PATH || spreadKind == TarotSpreadKind.SMALL_CROSS) 316.dp else 210.dp), contentAlignment = Alignment.Center) {
         SpreadBackdropGeometry(spreadKind = spreadKind, modifier = Modifier.matchParentSize())
 
         when (spreadKind) {
@@ -183,6 +185,12 @@ fun TarotSpreadBoard(
                 listOf(0 to (-8f to 22.dp), 1 to (0f to 0.dp), 2 to (8f to 22.dp)).forEach { (i, st) ->
                     slot(i, 92.dp, 140.dp, Modifier.padding(top = st.second).graphicsLayer { rotationZ = st.first })
                 }
+            }
+            TarotSpreadKind.SMALL_CROSS -> Box(modifier = Modifier.fillMaxSize()) {
+                slot(0, 80.dp, 120.dp, Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                slot(1, 80.dp, 120.dp, Modifier.align(Alignment.CenterStart).padding(start = 10.dp, top = 18.dp))
+                slot(2, 80.dp, 120.dp, Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 18.dp))
+                slot(3, 80.dp, 120.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
             }
         }
     }
@@ -209,6 +217,11 @@ private fun SpreadBackdropGeometry(spreadKind: TarotSpreadKind, modifier: Modifi
             TarotSpreadKind.LUNAR_THRESHOLD -> {
                 val arc = Path().apply { moveTo(w * 0.12f, h * 0.66f); quadraticTo(cx, h * 0.14f, w * 0.88f, h * 0.66f) }
                 drawPath(arc, lineCol, style = stroke)
+            }
+            TarotSpreadKind.SMALL_CROSS -> {
+                drawLine(lineCol, Offset(cx, h * 0.18f), Offset(cx, h * 0.82f), stroke.width)
+                drawLine(lineCol, Offset(w * 0.16f, cy), Offset(w * 0.84f, cy), stroke.width)
+                drawCircle(lineCol, radius = 9.dp.toPx(), center = Offset(cx, cy), style = stroke)
             }
         }
     }

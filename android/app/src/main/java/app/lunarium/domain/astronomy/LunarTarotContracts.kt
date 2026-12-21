@@ -22,11 +22,16 @@ enum class TarotElement(val key: String) {
 
 enum class TarotReadingStyle(val key: String) {
     ARCHETYPAL("archetypal"),
-    CLASSICAL("classical");
+    CLASSICAL("classical"),
+    MYSTIC("mystic");
 
     companion object {
-        fun fromKey(raw: String?): TarotReadingStyle =
-            entries.firstOrNull { it.key == raw } ?: ARCHETYPAL
+        fun fromKey(raw: String?): TarotReadingStyle = when (raw?.trim()?.lowercase()) {
+            "psychology", "archetypal" -> ARCHETYPAL
+            "symbolism", "classical" -> CLASSICAL
+            "mystic" -> MYSTIC
+            else -> ARCHETYPAL
+        }
     }
 }
 
@@ -54,7 +59,8 @@ enum class TarotSpreadKind(val key: String, val cardCount: Int) {
     FORK_IN_PATH("fork_in_path", 3),
     POINT_OF_CLARITY("point_of_clarity", 3),
     DIALOGUE_BOUNDARIES("dialogue_boundaries", 3),
-    LUNAR_THRESHOLD("lunar_threshold", 3);
+    LUNAR_THRESHOLD("lunar_threshold", 3),
+    SMALL_CROSS("small_cross", 4);
 
     companion object {
         fun fromKey(raw: String?): TarotSpreadKind =
@@ -130,6 +136,8 @@ data class TarotSpreadReading(
     val readingStyle: TarotReadingStyle,
     val calibrationState: CalibrationStateTag? = null,
     val calibrationAim: CalibrationAimTag? = null,
+    val question: String = "",
+    val mixedElements: Boolean = false,
 )
 
 data class TarotMirrorEntry(
@@ -148,6 +156,9 @@ data class TarotMirrorEntry(
     val resonance: TarotResonanceTag = TarotResonanceTag.NONE,
     val note: String = "",
     val calibrationState: CalibrationStateTag? = null,
+    val question: String = "",
+    val usedVariantIds: List<String> = emptyList(),
+    val voiceKey: String? = null,
 )
 
 data class TarotSynodicAnalytics(
@@ -201,13 +212,13 @@ object TarotDeckCatalog {
         major(7, TarotElement.WATER, TarotLunarWave.WAXING_BUILDING, "cancer"),
         major(8, TarotElement.FIRE, TarotLunarWave.FULL_ILLUMINATION, "leo"),
         major(9, TarotElement.EARTH, TarotLunarWave.WANING_RELEASE, "virgo"),
-        major(10, TarotElement.FIRE, TarotLunarWave.NEW_SEEDING, "jupiter"),
+        major(10, TarotElement.FIRE, TarotLunarWave.WAXING_BUILDING, "jupiter"),
         major(11, TarotElement.AIR, TarotLunarWave.FULL_ILLUMINATION, "libra"),
         major(12, TarotElement.WATER, TarotLunarWave.WANING_RELEASE, "neptune"),
         major(13, TarotElement.WATER, TarotLunarWave.WANING_RELEASE, "scorpio"),
         major(14, TarotElement.FIRE, TarotLunarWave.FULL_ILLUMINATION, "sagittarius"),
         major(15, TarotElement.EARTH, TarotLunarWave.WANING_RELEASE, "capricorn"),
-        major(16, TarotElement.FIRE, TarotLunarWave.NEW_SEEDING, "mars"),
+        major(16, TarotElement.FIRE, TarotLunarWave.FULL_ILLUMINATION, "mars"),
         major(17, TarotElement.AIR, TarotLunarWave.NEW_SEEDING, "aquarius"),
         major(18, TarotElement.WATER, TarotLunarWave.FULL_ILLUMINATION, "pisces"),
         major(19, TarotElement.FIRE, TarotLunarWave.FULL_ILLUMINATION, "sun"),
@@ -230,6 +241,7 @@ object TarotDeckCatalog {
         TarotSpreadKind.FORK_IN_PATH -> listOf("fork_path_a", "fork_path_b", "fork_criterion")
         TarotSpreadKind.POINT_OF_CLARITY -> listOf("clarity_essence", "clarity_shadow", "clarity_step")
         TarotSpreadKind.DIALOGUE_BOUNDARIES -> listOf("dialogue_self", "dialogue_other", "dialogue_bridge")
+        TarotSpreadKind.SMALL_CROSS -> listOf("cross_essence", "cross_support", "cross_obstacle", "cross_outcome")
         TarotSpreadKind.LUNAR_THRESHOLD -> when (lunarWave) {
             TarotLunarWave.NEW_SEEDING, TarotLunarWave.WAXING_BUILDING ->
                 listOf("threshold_seed", "threshold_support", "threshold_growth")

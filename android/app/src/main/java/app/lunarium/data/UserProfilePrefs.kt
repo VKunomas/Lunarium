@@ -44,7 +44,9 @@ object UserProfilePrefs {
     private const val KEY_GUIDANCE_VOICE = "guidance_voice"
     private const val KEY_BREATHING_VIBRATION = "breathing_vibration"
     private const val KEY_TAROT_READING_STYLE = "tarot_reading_style"
+    private const val KEY_TAROT_STYLE_EXPLICIT = "tarot_style_explicit"
     private const val KEY_TAROT_TURNED_ASPECT = "tarot_turned_aspect"
+    private const val KEY_TAROT_REVEALED_DAILY_YMD = "tarot_revealed_daily_ymd"
     private const val KEY_PERCEPTION_MODE = "perception_mode"
     private const val KEY_WELCOME_COMPLETED = "welcome_completed"
     private const val KEY_TELESCOPE_STABILIZER_HINT_SEEN = "telescope_stabilizer_hint_seen"
@@ -184,16 +186,19 @@ object UserProfilePrefs {
     }
 
     fun loadTarotReadingStyle(context: Context): TarotReadingStyle =
-        TarotReadingStyle.fromKey(
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .getString(KEY_TAROT_READING_STYLE, null),
-        )
+        TarotReadingStyle.fromKey(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_TAROT_READING_STYLE, null))
+
+    fun loadEffectiveTarotStyle(context: Context, perceptionMode: PerceptionMode): TarotReadingStyle {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_TAROT_STYLE_EXPLICIT, false)) {
+            return TarotReadingStyle.fromKey(prefs.getString(KEY_TAROT_READING_STYLE, null))
+        }
+        return if (perceptionMode == PerceptionMode.MYSTIC) TarotReadingStyle.MYSTIC else TarotReadingStyle.ARCHETYPAL
+    }
 
     fun saveTarotReadingStyle(context: Context, style: TarotReadingStyle): UserProfileState {
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_TAROT_READING_STYLE, style.key)
-            .apply()
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_TAROT_READING_STYLE, style.key).putBoolean(KEY_TAROT_STYLE_EXPLICIT, true).apply()
         return load(context)
     }
 
@@ -207,6 +212,18 @@ object UserProfilePrefs {
             .putBoolean(KEY_TAROT_TURNED_ASPECT, enabled)
             .apply()
         return load(context)
+    }
+
+    fun loadTarotRevealedDailyYmd(context: Context): String =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_TAROT_REVEALED_DAILY_YMD, "")
+            .orEmpty()
+
+    fun saveTarotRevealedDailyYmd(context: Context, ymd: String) {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_TAROT_REVEALED_DAILY_YMD, ymd.trim())
+            .apply()
     }
 
     fun isTelescopeStabilizerHintSeen(context: Context): Boolean =

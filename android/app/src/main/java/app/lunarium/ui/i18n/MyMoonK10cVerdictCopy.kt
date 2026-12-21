@@ -66,14 +66,7 @@ object MyMoonK10cVerdictCopy {
 
     fun tarotMysticDetail(lang: AppLanguage, gender: ProfileGender, arcanaIndex: Int): String {
         val idx = ((arcanaIndex % 22) + 22) % 22
-        if (lang == AppLanguage.EN) {
-            val core = EN_ARCANA_MYSTIC[idx]
-            val closing = "Carry this card as a quiet compass rather than a rigid rule."
-            return "$core $closing"
-        }
-        val core = RU_ARCANA_MYSTIC[idx]
-        val closing = "Пусть этот знак поддержит вас как мягкий ориентир, где вы сами выбираете свой шаг."
-        return "$core $closing"
+        return if (lang == AppLanguage.EN) EN_ARCANA_MYSTIC[idx] else RU_ARCANA_MYSTIC[idx]
     }
 
     fun journalReflectionPrompt(
@@ -230,52 +223,52 @@ object MyMoonK10cVerdictCopy {
     }
 
     private val RU_ARCANA_MYSTIC = listOf(
-        "Аркан Шут открывает чистый лист: любопытство сегодня сильнее страха ошибки.",
-        "Аркан Маг собирает воедино слово, намерение и доступные инструменты.",
-        "Верховная Жрица хранит тишину между строками — ответ придёт изнутри.",
-        "Императрица согревает пространство заботой, вкусом и живым созиданием.",
-        "Император дарит ясную опору, порядок и уважение к собственным границам.",
-        "Иерофант напоминает о мудрости проверенного пути и верности себе.",
-        "Влюблённые ставят в центр честный выбор сердца и согласие с совестью.",
-        "Колесница собирает разрозненную волю в ровный, уверенный курс.",
-        "Сила побеждает не нажимом, а спокойным терпением и мягкой стойкостью.",
-        "Отшельник освещает внутреннюю тропу — короткое уединение вернёт ясность.",
-        "Колесо Фортуны поворачивает обстоятельства к тому, кто гибок и внимателен.",
-        "Справедливость уравновешивает чаши весов: честность сегодня освобождает.",
-        "Повешенный просит паузы и нового ракурса, чтобы узел распустился сам.",
-        "Смерть бережно закрывает старую главу, освобождая почву для роста.",
-        "Умеренность соединяет противоположности в живой и спокойной пропорции.",
-        "Дьявол подсвечивает привычку или привязанность, которой пора вернуть меру.",
-        "Башня одним ярким прозрением убирает всё лишнее и наносное.",
-        "Звезда держит ровный далёкий свет, возвращая тихую надежду.",
-        "Луна сгущает полутона и сны: двигайтесь бережно и не верьте первой тени.",
-        "Солнце дарит открытое тепло, ясность и радость простых побед.",
-        "Суд звучит как честный внутренний зов к обновлению и прощению.",
-        "Мир складывает мозаику пути в цельный и благодарный узор.",
+        "Белая роза у обрыва: не всё неведомое — ошибка.",
+        "Над головой знак бесконечности; руки решают больше слов.",
+        "За завесой с гранатами меж чёрной и белой колоннами дозревает тайное знание.",
+        "Колосья пшеницы у живого ручья: щедрый урожай зреет там, где не торопят почву.",
+        "Каменный трон на фоне суровых скал: спокойная власть слова сильнее суеты.",
+        "Скрещённые ключи: важно отличить живой смысл от сухой привычки.",
+        "За двоими — два дерева; нельзя взять плод и остаться в стороне.",
+        "Чёрный и белый сфинксы ждут твёрдой воли без лишнего нажима.",
+        "Белая одежда у пасти льва: достоинство сильнее вспышки гнева.",
+        "Звезда в поднятом фонаре высвечивает лишь ближайший шаг — его сейчас и достаточно.",
+        "На ободе сменяются лица; ось остаётся неподвижной.",
+        "Обоюдоострый меч и медные весы не терпят самооправданий.",
+        "Живое древо и спокойный нимб: добровольная уступка даёт прозрение, недоступное силе.",
+        "Белая роза на чёрном знамени: отпадает всё отжившее, оставляя лишь неподдельное.",
+        "Ровная струя меж двух золотых чаш: верное равновесие рождается без спешки.",
+        "Свободные петли цепей у чёрного постамента: плен держится лишь на согласии оставаться.",
+        "Удар молнии срывает золотую корону: рушится только то, что стояло на гордыне.",
+        "Два кувшина у тихой воды под восемью звёздами: живой источник восполняется в тишине.",
+        "Тропа меж двух башен мимо волка и пса: ночное чутьё ведёт там, где слеп рассудок.",
+        "Подсолнухи за каменной стеной: в ясный полдень тени коротки и прятать нечего.",
+        "Труба над раскрытыми водами зовёт оставить былую вину и выйти к новой жизни.",
+        "Танец в сомкнутом лавровом венке: большой круг пройден до конца — можно выдохнуть.",
     )
 
     private val EN_ARCANA_MYSTIC = listOf(
-        "The Fool opens a clean horizon where curiosity outweighs hesitation.",
-        "The Magician gathers scattered skill, timing, and intent into one clear gesture.",
-        "The High Priestess guards quiet wisdom beneath the noise of quick opinions.",
-        "The Empress nurtures growth through warmth, beauty, and unhurried care.",
-        "The Emperor anchors your day in clean structure and calm boundaries.",
-        "The Hierophant honours tested craft, steady values, and trusted counsel.",
-        "The Lovers highlight sincere alignment between what you feel and what you choose.",
-        "The Chariot turns dispersed drive into steady forward motion.",
-        "Strength prevails through poised patience rather than force.",
-        "The Hermit lights a quiet lantern — brief solitude restores inner compass.",
-        "Wheel of Fortune rewards agility and noticing subtle openings in timing.",
-        "Justice restores clean balance when decisions stay honest and proportionate.",
-        "The Hanged Man invites a pause and a tilted view that unties the knot.",
-        "Death clears spent chapters gently so fresh growth has room.",
-        "Temperance blends contrasting moods into steady, livable harmony.",
-        "The Devil shines a candid light on any habit asking for firmer measure.",
-        "The Tower brings sudden clarity that sweeps away unnecessary weight.",
-        "The Star holds a quiet, steady beacon above passing uncertainty.",
-        "The Moon deepens intuition and dreams — step gently through subtle shades.",
-        "The Sun brings uncomplicated warmth, openness, and honest joy.",
-        "Judgement sounds an authentic inner call toward renewal.",
-        "The World completes a cycle and lets you honour how far you have come.",
+        "White rose at the cliff: not every unknown step is a mistake.",
+        "Infinity above the brow; skilled hands outvote clever talk.",
+        "Behind the pomegranate veil waits an unspoken reason.",
+        "Wheat and stream: living things answer warmth, not shouting.",
+        "Stone throne in bare hills holds shape when talk turns chaotic.",
+        "Crossed keys ask you to separate living sense from dry habit.",
+        "Two trees stand behind them: no one picks a fruit while staying neutral.",
+        "Black and white sphinxes wait for steady will, not brute push.",
+        "White robe at the lion's jaw: poise outlasts a burst of anger.",
+        "The six-pointed lantern lights one step ahead—walk by that much.",
+        "Figures rise and fall on the rim while the axle stays still.",
+        "Double-edged sword and brass scales leave no room for excuses.",
+        "Living tree and golden halo: halting opens another angle.",
+        "White rose on a black banner: first after an end comes bare ground.",
+        "One slant stream between cups: rushing only clouds the blend.",
+        "The chains hang loose—dread of lifting them keeps them on.",
+        "Lightning knocks off the crown: it hurts, yet ends the pretending.",
+        "Two jugs by the pool: hope never argues with night, it stays lit.",
+        "Wolf, hound, and crayfish: not every shape in the dark is real.",
+        "Sunflowers above the wall: under noon light shadows shrink short.",
+        "The golden horn calls not to punish the past, but to wake.",
+        "The laurel wreath has closed—seal the last edge and exhale.",
     )
 }

@@ -12,6 +12,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.LunarTarotAntiRepeatStore
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
@@ -49,13 +51,16 @@ internal fun LunarTarotDailyTab(
     onToggleTurned: (Boolean) -> Unit,
     onClearInspected: () -> Unit,
     onDetachCalibration: () -> Unit,
-    onSaveToMirror: (TarotRefractionResult) -> Unit,
-    onSharePng: (TarotRefractionResult) -> Unit,
-    onSavePng: (TarotRefractionResult) -> Unit,
+    onSaveToMirror: (TarotRefractionResult, List<String>) -> Unit,
+    onSharePng: (TarotRefractionResult, String) -> Unit,
+    onSavePng: (TarotRefractionResult, String) -> Unit,
+    personSeed: Long = 0L,
+    localEpochDay: Int = 0,
+    antiRepeatStore: LunarTarotAntiRepeatStore? = null,
 ) {
     val view = LocalView.current
     val palette = LocalMyMoonTextPalette.current
-    val refraction = remember(synthesis, moonInfo, readingStyle, turnedAspectEnabled, voice, gender, activeCalibration, inspectedArcanaIndex) {
+    val refraction = remember(synthesis, moonInfo, readingStyle, turnedAspectEnabled, voice, activeCalibration, inspectedArcanaIndex) {
         LunarTarotEngine.computeDailyRefraction(
             synthesis = synthesis,
             moonInfo = moonInfo,
@@ -68,8 +73,48 @@ internal fun LunarTarotDailyTab(
         )
     }
     val arcana = remember(refraction.card.index, lang) { LunarTarotCopy.arcana(refraction.card.index, lang) }
-    val lead = remember(voice, gender, refraction.isTurned, lang) {
-        LunarTarotCopy.voiceFramingLead(voice, gender, refraction.isTurned, lang)
+    val recentDailyIds = remember(antiRepeatStore, localEpochDay, refraction.card.index) {
+        antiRepeatStore?.recentDailyIds(localEpochDay).orEmpty()
+    }
+    val leadDirected = remember(voice, refraction.card.index, refraction.isTurned, lang, personSeed, localEpochDay, recentDailyIds) {
+        LunarTarotCopy.voiceFramingLeadDirected(
+            voice = voice,
+            arcanaIndex = refraction.card.index,
+            isTurned = refraction.isTurned,
+            lang = lang,
+            personSeed = personSeed,
+            localEpochDay = localEpochDay,
+            position = 0L,
+            recentIds = recentDailyIds,
+        )
+    }
+    val underMoonDirected = remember(refraction, lang, personSeed, localEpochDay, recentDailyIds) {
+        LunarTarotCopy.underTodaysMoonDirected(
+            refraction = refraction,
+            lang = lang,
+            personSeed = personSeed,
+            localEpochDay = localEpochDay,
+            position = 0L,
+            recentIds = recentDailyIds,
+        )
+    }
+    val stateOverlayDirected = remember(refraction, lang, personSeed, localEpochDay, recentDailyIds) {
+        LunarTarotCopy.stateOverlayDirected(
+            refraction = refraction,
+            lang = lang,
+            personSeed = personSeed,
+            localEpochDay = localEpochDay,
+            position = 0L,
+            recentIds = recentDailyIds,
+        )
+    }
+    val usedDailyIds = remember(leadDirected, underMoonDirected, stateOverlayDirected) {
+        (leadDirected.usedVariantIds + underMoonDirected.usedVariantIds + stateOverlayDirected.usedVariantIds).distinct()
+    }
+    LaunchedEffect(localEpochDay, refraction.card.index, antiRepeatStore) {
+        if (usedDailyIds.isNotEmpty()) {
+            antiRepeatStore?.recordDailyIds(usedDailyIds, localEpochDay)
+        }
     }
     val isInspectingOther = inspectedArcanaIndex != null && inspectedArcanaIndex != synthesis.arcanaIndex
 
@@ -92,12 +137,17 @@ internal fun LunarTarotDailyTab(
             }
         }
 
-        // Reading Style + Turned Aspect controls
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Reading Style (3-step optic) + Turned Aspect controls
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TarotReadingStyle.entries.forEach { st ->
                 val active = st == readingStyle
+                val label = when (st) {
+                    TarotReadingStyle.ARCHETYPAL -> ui.styleArchetypal
+                    TarotReadingStyle.CLASSICAL -> ui.styleClassical
+                    TarotReadingStyle.MYSTIC -> ui.styleMystic
+                }
                 TarotMattePill(
-                    label = if (st == TarotReadingStyle.ARCHETYPAL) ui.styleArchetypal else ui.styleClassical,
+                    label = label,
                     selected = active,
                     modifier = Modifier.weight(1f),
                     onClick = { LunariumHaptics.tickSoftTap(view); onChangeStyle(st) },
@@ -119,7 +169,11 @@ internal fun LunarTarotDailyTab(
                 Text(ui.turnedToggleSubtitle, color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(
-                text = if (turnedAspectEnabled) "ON" else "OFF",
+                text = if (lang == AppLanguage.RU) {
+                    if (turnedAspectEnabled) "ВКЛ" else "ВЫКЛ"
+                } else {
+                    if (turnedAspectEnabled) "ON" else "OFF"
+                },
                 color = if (turnedAspectEnabled) LunariumColors.AccentGold else palette.muted,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -164,22 +218,40 @@ internal fun LunarTarotDailyTab(
                             .padding(horizontal = 9.dp, vertical = 3.dp),
                     )
                 }
-                Text(LunarTarotCopy.stateOverlay(activeCalibration, refraction.card, lang), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
+                Text(stateOverlayDirected.text, color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
             }
         }
 
         TarotMatteCard {
-            Text(lead, color = palette.secondary, fontSize = 12.sp, fontStyle = FontStyle.Italic)
-            Text(ui.sectionResource, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (refraction.isTurned) "${arcana.directResource} ${arcana.turnedAspectHint}" else arcana.directResource, color = palette.primary, fontSize = 13.5.sp, lineHeight = 19.sp)
+            Text(leadDirected.text, color = palette.secondary, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+            Text(
+                text = if (refraction.isTurned) ui.turnedToggleTitle else ui.sectionResource,
+                color = LunariumColors.AccentGold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = if (refraction.isTurned) arcana.turnedAspectHint else arcana.directResource,
+                color = palette.primary,
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+            )
             HorizontalDivider(color = palette.divider)
             Text(ui.sectionShadow, color = palette.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(arcana.shadowTrap, color = palette.secondary, fontSize = 13.sp, lineHeight = 18.5.sp)
-            if (readingStyle == TarotReadingStyle.CLASSICAL) {
-                HorizontalDivider(color = palette.divider)
-                Text(ui.styleClassical, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Text(arcana.classicalSymbolism, color = palette.primary.copy(alpha = 0.90f), fontSize = 13.sp, lineHeight = 18.5.sp)
+            HorizontalDivider(color = palette.divider)
+            val opticTitle = when (readingStyle) {
+                TarotReadingStyle.ARCHETYPAL -> ui.styleArchetypal
+                TarotReadingStyle.CLASSICAL -> ui.styleClassical
+                TarotReadingStyle.MYSTIC -> ui.styleMystic
             }
+            val opticBody = when (readingStyle) {
+                TarotReadingStyle.ARCHETYPAL -> arcana.innerGuidance
+                TarotReadingStyle.CLASSICAL -> arcana.classicalSymbolism
+                TarotReadingStyle.MYSTIC -> mysticLensCue(refraction, arcana.planetaryLabel, lang)
+            }
+            Text(opticTitle, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(opticBody, color = palette.primary.copy(alpha = 0.90f), fontSize = 13.sp, lineHeight = 18.5.sp)
             HorizontalDivider(color = palette.divider)
             Text(ui.sectionQuestion, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(arcana.reflectionQuestion, color = palette.primary, fontSize = 13.5.sp, fontStyle = FontStyle.Italic, lineHeight = 19.sp)
@@ -197,27 +269,29 @@ internal fun LunarTarotDailyTab(
                 Text(ui.sectionUnderMoon, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Text("${refraction.lunarHarmonyScore}%", color = palette.secondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
-            Text(LunarTarotCopy.underTodaysMoon(refraction, lang), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
+            Text(underMoonDirected.text, color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TarotMattePill(
-                label = if (isSavedToday && !isInspectingOther) ui.savedToMirrorLabel else ui.saveToMirrorCta,
-                selected = isSavedToday && !isInspectingOther,
-                modifier = Modifier.weight(1f),
-                onClick = { LunariumHaptics.tickSoftTap(view); onSaveToMirror(refraction) },
-            )
+            if (!isInspectingOther) {
+                TarotMattePill(
+                    label = if (isSavedToday) ui.savedToMirrorLabel else ui.saveToMirrorCta,
+                    selected = isSavedToday,
+                    modifier = Modifier.weight(1f),
+                    onClick = { LunariumHaptics.tickSoftTap(view); onSaveToMirror(refraction, usedDailyIds) },
+                )
+            }
             TarotMattePill(
                 label = ui.shareCardCta,
                 selected = false,
-                modifier = Modifier.weight(0.85f),
-                onClick = { LunariumHaptics.tickSoftTap(view); onSharePng(refraction) },
+                modifier = Modifier.weight(if (isInspectingOther) 1f else 0.85f),
+                onClick = { LunariumHaptics.tickSoftTap(view); onSharePng(refraction, underMoonDirected.text) },
             )
             TarotMattePill(
                 label = ui.saveImageCta,
                 selected = false,
-                modifier = Modifier.weight(0.95f),
-                onClick = { LunariumHaptics.tickSoftTap(view); onSavePng(refraction) },
+                modifier = Modifier.weight(if (isInspectingOther) 1f else 0.95f),
+                onClick = { LunariumHaptics.tickSoftTap(view); onSavePng(refraction, underMoonDirected.text) },
             )
         }
     }
@@ -229,5 +303,16 @@ private fun TarotDomainRow(title: String, body: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, color = palette.secondary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
         Text(body, color = palette.primary.copy(alpha = 0.90f), fontSize = 13.sp, lineHeight = 18.sp)
+    }
+}
+
+private fun mysticLensCue(refraction: TarotRefractionResult, planetaryLabel: String, lang: AppLanguage): String {
+    val wave = LunarTarotCopy.lunarWaveLabel(refraction.lunarWave, lang)
+    return if (lang == AppLanguage.RU) {
+        val tone = if (refraction.waveMatchesAffinity) "звучит в одном ритме с текущей фазой" else "добавляет встречный тон к течению фазы"
+        "$planetaryLabel · $wave (${refraction.resonancePercent}%): знак карты $tone. Прислушайтесь к первому тихому отклику."
+    } else {
+        val tone = if (refraction.waveMatchesAffinity) "moves in rhythm with the current phase" else "brings a counter-tone to the current tide"
+        "$planetaryLabel · $wave (${refraction.resonancePercent}%): the card $tone. Notice the first quiet impression."
     }
 }

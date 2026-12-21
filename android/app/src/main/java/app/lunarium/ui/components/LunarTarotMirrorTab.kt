@@ -24,11 +24,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopyDay
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
 import app.lunarium.ui.i18n.TarotSanctuaryUiCopy
 import app.lunarium.ui.i18n.formatCompactDateTime
+import app.lunarium.ui.i18n.slotFacetText
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 
@@ -38,16 +40,36 @@ internal fun LunarTarotMirrorTab(
     moonInfo: MoonInfo,
     lang: AppLanguage,
     ui: TarotSanctuaryUiCopy,
+    voice: GuidanceVoice,
+    gender: ProfileGender,
+    reducedMotion: Boolean = false,
+    personSeed: Long = 0L,
+    localEpochDay: Int = 0,
     onUpdateResonance: (entryId: String, resonance: TarotResonanceTag, note: String) -> Unit,
     onOpenArcana: (Int) -> Unit,
+    onShareSpread: (TarotSpreadReading, String) -> Unit = { _, _ -> },
+    onSaveSpreadPng: (TarotSpreadReading, String) -> Unit = { _, _ -> },
 ) {
     val palette = LocalMyMoonTextPalette.current
     val analytics = remember(entries, moonInfo) { LunarTarotEngine.computeSynodicAnalytics(entries, moonInfo) }
+    var inspectedSpread by remember { mutableStateOf<TarotMirrorEntry?>(null) }
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        val viewing = inspectedSpread
+        if (viewing != null) {
+            SavedSpreadViewer(
+                viewing, lang, ui, voice, reducedMotion,
+                personSeed = personSeed, localEpochDay = localEpochDay,
+                onBack = { inspectedSpread = null },
+                onOpenArcana = onOpenArcana,
+                onShareSpread = onShareSpread,
+                onSaveSpreadPng = onSaveSpreadPng,
+            )
+            return@Column
+        }
         if (entries.isEmpty()) {
             TarotMatteCard {
                 Text(ui.mirrorEmptyTitle, color = palette.primary, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold)
@@ -55,18 +77,121 @@ internal fun LunarTarotMirrorTab(
             }
             return@Column
         }
-
-        SynodicAnalyticsCard(analytics = analytics, lang = lang, ui = ui, onOpenArcana = onOpenArcana)
-
+        SynodicAnalyticsCard(analytics, voice, lang, ui, onOpenArcana)
         entries.forEach { entry ->
-            MirrorHistoryEntryCard(
-                entry = entry,
+            MirrorHistoryEntryCard(entry, lang, ui, onUpdateResonance, onOpenArcana) { inspectedSpread = it }
+        }
+    }
+}
+
+@Composable
+private fun SavedSpreadViewer(
+    entry: TarotMirrorEntry,
+    lang: AppLanguage,
+    ui: TarotSanctuaryUiCopy,
+    voice: GuidanceVoice,
+    reducedMotion: Boolean,
+    personSeed: Long,
+    localEpochDay: Int,
+    onBack: () -> Unit,
+    onOpenArcana: (Int) -> Unit,
+    onShareSpread: (TarotSpreadReading, String) -> Unit,
+    onSaveSpreadPng: (TarotSpreadReading, String) -> Unit,
+) {
+    val view = LocalView.current
+    val palette = LocalMyMoonTextPalette.current
+    val reading = remember(entry, voice) { LunarTarotEngine.reconstructSpreadReading(entry, voice) }
+    val slotKeys = remember(reading.spreadKind, reading.lunarWave) { TarotDeckCatalog.slotKeysFor(reading.spreadKind, reading.lunarWave) }
+    var focusedSlot by remember(entry.id) { mutableIntStateOf(0) }
+    val card = reading.cards.getOrElse(focusedSlot) { reading.cards.first() }
+    val copy = remember(card.arcanaIndex, lang) { LunarTarotCopy.arcana(card.arcanaIndex, lang) }
+    val meta = TarotDeckCatalog.metaFor(card.arcanaIndex)
+    val fallbackDirected = remember(reading, lang, entry.usedVariantIds, entry.dayYmd, personSeed, localEpochDay) {
+        if (entry.usedVariantIds.isNotEmpty()) null
+        else {
+            val entryDay = CopyDay.civilEpochDay(entry.dayYmd) ?: localEpochDay
+            LunarTarotCopy.spreadSynthesisDirected(
+                reading = reading,
                 lang = lang,
-                ui = ui,
-                onUpdateResonance = onUpdateResonance,
-                onOpenArcana = onOpenArcana,
+                personSeed = personSeed,
+                localEpochDay = entryDay,
+                position = 0L,
+                recentIds = emptySet(),
             )
         }
+    }
+    val effectiveVariantIds = if (entry.usedVariantIds.isNotEmpty()) entry.usedVariantIds else fallbackDirected?.usedVariantIds.orEmpty()
+    val synthesisText = remember(reading, lang, entry.usedVariantIds, fallbackDirected) {
+        if (entry.usedVariantIds.isNotEmpty()) {
+            LunarTarotCopy.spreadSynthesisReplay(
+                reading = reading,
+                lang = lang,
+                voice = reading.voice,
+                usedVariantIds = entry.usedVariantIds,
+            )
+        } else {
+            fallbackDirected?.text.orEmpty()
+        }
+    }
+    val compactExportText = remember(reading, lang, effectiveVariantIds) {
+        if (reading.spreadKind == TarotSpreadKind.SMALL_CROSS) {
+            LunarTarotCopy.compactCrossExportText(reading, lang, effectiveVariantIds, reading.question)
+        } else {
+            LunarTarotCopy.compactSpreadExportText(reading, lang, effectiveVariantIds, reading.question)
+        }
+    }
+
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        TarotMattePill("← ${ui.tabMirror}", selected = false) { LunariumHaptics.tickSoftTap(view); onBack() }
+        Text(
+            "${formatCompactDateTime(entry.epochMillis, lang)} · ${LunarTarotCopy.lunarDayLabel(entry.lunarDay, lang)}",
+            color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
+    Text(LunarTarotCopy.spreadMeta(entry.spreadKind, lang).title, color = palette.primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    if (entry.question.isNotBlank()) {
+        Text("«${entry.question}»", color = palette.secondary, fontSize = 13.sp, fontStyle = FontStyle.Italic, lineHeight = 18.sp)
+    }
+    TarotSpreadBoard(
+        reading.spreadKind, reading.cards, slotKeys, revealed = true, focusedSlot = focusedSlot,
+        lang = lang, reducedMotion = reducedMotion,
+        onSelectSlot = { slot -> LunariumHaptics.tickSoftTap(view); focusedSlot = slot },
+    )
+    TarotMatteCard {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(LunarTarotCopy.slotLabel(card.slotKey, lang), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            TarotInfoBadge(if (card.isTurned) ui.turnedBadge else ui.uprightBadge, accent = card.isTurned)
+        }
+        Text("${meta.romanNumeral} · ${copy.title}", color = palette.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(copy.archetypeKeywords, color = palette.secondary, fontSize = 12.sp, fontStyle = FontStyle.Italic)
+        HorizontalDivider(color = palette.divider)
+        if (card.isTurned) Text(ui.turnedToggleTitle, color = LunariumColors.AccentGold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(slotFacetText(card.slotKey, copy, card.isTurned), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
+        TarotMattePill(ui.openInDailyHint, selected = false, modifier = Modifier.fillMaxWidth()) {
+            LunariumHaptics.tickSoftTap(view); onOpenArcana(card.arcanaIndex)
+        }
+    }
+    TarotMatteCard {
+        Text(ui.spreadSynthesisTitle, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(synthesisText, color = palette.primary, fontSize = 13.5.sp, lineHeight = 19.sp)
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TarotMattePill(
+            label = ui.shareCardCta,
+            selected = false,
+            modifier = Modifier.weight(1f),
+            onClick = { LunariumHaptics.tickSoftTap(view); onShareSpread(reading, compactExportText) },
+        )
+        TarotMattePill(
+            label = ui.saveImageCta,
+            selected = false,
+            modifier = Modifier.weight(1f),
+            onClick = { LunariumHaptics.tickSoftTap(view); onSaveSpreadPng(reading, compactExportText) },
+        )
+    }
+    if (entry.note.isNotBlank()) {
+        TarotMatteCard { Text(entry.note, color = palette.secondary, fontSize = 13.sp, fontStyle = FontStyle.Italic, lineHeight = 18.5.sp) }
     }
 }
 
@@ -74,6 +199,7 @@ internal fun LunarTarotMirrorTab(
 @Composable
 private fun SynodicAnalyticsCard(
     analytics: TarotSynodicAnalytics,
+    voice: GuidanceVoice,
     lang: AppLanguage,
     ui: TarotSanctuaryUiCopy,
     onOpenArcana: (Int) -> Unit,
@@ -88,7 +214,7 @@ private fun SynodicAnalyticsCard(
             Text("${analytics.resonatedCount} ✓ · ${analytics.differentCount} ≠", color = palette.secondary, fontSize = 11.5.sp)
         }
 
-        Text(LunarTarotCopy.synodicInsight(analytics, lang), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
+        Text(LunarTarotCopy.synodicInsight(analytics, voice, lang), color = palette.primary, fontSize = 13.sp, lineHeight = 18.5.sp)
 
         if (analytics.topArcana.isNotEmpty()) {
             Text(ui.mirrorRecurringLabel, color = palette.muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
@@ -152,6 +278,7 @@ private fun MirrorHistoryEntryCard(
     ui: TarotSanctuaryUiCopy,
     onUpdateResonance: (String, TarotResonanceTag, String) -> Unit,
     onOpenArcana: (Int) -> Unit,
+    onOpenSpread: (TarotMirrorEntry) -> Unit,
 ) {
     val view = LocalView.current
     val palette = LocalMyMoonTextPalette.current
@@ -172,7 +299,7 @@ private fun MirrorHistoryEntryCard(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(spreadTitle, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                "${formatCompactDateTime(entry.epochMillis, lang)} · ${entry.lunarDay}",
+                "${formatCompactDateTime(entry.epochMillis, lang)} · ${LunarTarotCopy.lunarDayLabel(entry.lunarDay, lang)}",
                 color = palette.muted,
                 fontSize = 11.sp,
             )
@@ -184,50 +311,36 @@ private fun MirrorHistoryEntryCard(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.clickable(enabled = entry.cardIndices.isNotEmpty(), role = Role.Button) {
                 LunariumHaptics.tickSoftTap(view)
-                entry.cardIndices.firstOrNull()?.let(onOpenArcana)
+                if (entry.isDaily) entry.cardIndices.firstOrNull()?.let(onOpenArcana)
+                else onOpenSpread(entry)
             },
         )
+        if (entry.question.isNotBlank()) {
+            Text("«${entry.question}»", color = palette.secondary, fontSize = 12.sp, fontStyle = FontStyle.Italic, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         HorizontalDivider(color = palette.divider)
         Text(ui.resonancePrompt, color = palette.muted, fontSize = 11.5.sp)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TarotMattePill(
-                label = ui.resonanceYes,
-                selected = entry.resonance == TarotResonanceTag.RESONATED,
-                modifier = Modifier.weight(1f),
-                onClick = { LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, TarotResonanceTag.RESONATED, noteDraft) },
-            )
-            TarotMattePill(
-                label = ui.resonanceDifferent,
-                selected = entry.resonance == TarotResonanceTag.DIFFERENT,
-                modifier = Modifier.weight(1f),
-                onClick = { LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, TarotResonanceTag.DIFFERENT, noteDraft) },
-            )
+            TarotMattePill(ui.resonanceYes, entry.resonance == TarotResonanceTag.RESONATED, Modifier.weight(1f)) {
+                LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, TarotResonanceTag.RESONATED, noteDraft)
+            }
+            TarotMattePill(ui.resonanceDifferent, entry.resonance == TarotResonanceTag.DIFFERENT, Modifier.weight(1f)) {
+                LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, TarotResonanceTag.DIFFERENT, noteDraft)
+            }
         }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(
-                modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                    .background(palette.insetSurface)
-                    .border(0.7.dp, palette.innerBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-            ) {
-                if (noteDraft.isEmpty()) {
-                    Text(ui.resonanceNoteHint, color = palette.muted.copy(alpha = 0.72f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
-                }
+            Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(palette.insetSurface).border(0.7.dp, palette.innerBorder, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                if (noteDraft.isEmpty()) Text(ui.resonanceNoteHint, color = palette.muted.copy(alpha = 0.72f), fontSize = 12.sp, fontStyle = FontStyle.Italic)
                 BasicTextField(
-                    value = noteDraft,
-                    onValueChange = { if (it.length <= 120) noteDraft = it },
-                    singleLine = true,
+                    value = noteDraft, onValueChange = { if (it.length <= 120) noteDraft = it }, singleLine = true,
                     textStyle = TextStyle(color = palette.primary, fontSize = 12.5.sp),
-                    cursorBrush = SolidColor(LunariumColors.AccentGold),
-                    modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(LunariumColors.AccentGold), modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (noteDraft != entry.note) {
-                TarotMattePill(
-                    label = ui.resonanceSaveNote,
-                    selected = true,
-                    onClick = { LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, entry.resonance, noteDraft.trim()) },
-                )
+                TarotMattePill(ui.resonanceSaveNote, selected = true) {
+                    LunariumHaptics.tickSoftTap(view); onUpdateResonance(entry.id, entry.resonance, noteDraft.trim())
+                }
             }
         }
     }

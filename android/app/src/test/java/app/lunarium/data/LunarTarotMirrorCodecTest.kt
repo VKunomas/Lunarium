@@ -50,6 +50,8 @@ class LunarTarotMirrorCodecTest {
                 resonance = TarotResonanceTag.RESONATED,
                 note = "Сон под \"Луной\"\nСтрока 2\tслэш \\ и возврат\rок",
                 calibrationState = CalibrationStateTag.STEADY,
+                usedVariantIds = listOf("dc_frec_0", "tr_open_3", "cv_warm_2"),
+                voiceKey = "precise",
             ),
             TarotMirrorEntry(
                 id = "spread_2026-06-19_lunar_threshold_1750300000000",
@@ -166,5 +168,51 @@ class LunarTarotMirrorCodecTest {
         val afterDelete = LunarTarotMirrorStore.deleteFromFile(file, "daily_2026-09-01")
         assertNull(LunarTarotMirrorStore.loadTodayDailyFromFile(file, "2026-09-01"))
         assertEquals(179, afterDelete.size)
+    }
+
+    @Test
+    fun questionRoundTripsSanitizesAndRemainsBackwardCompatibleWhenOmitted() {
+        val file = File(tempFolder.root, "question_mirror.json")
+        val longQuestion = "  " + "Вопрос про \"выбор\"\n" + "а".repeat(160) + "  "
+        val entry = TarotMirrorEntry(
+            id = "spread_q_1", epochMillis = 1_750_500_000_000L, dayYmd = "2026-06-21",
+            isDaily = false, spreadKind = TarotSpreadKind.POINT_OF_CLARITY,
+            cardIndices = listOf(10, 16, 17), turnedFlags = listOf(false, true, false),
+            lunarDay = 15, phaseIndex = 4, waxing = false, lunarWave = TarotLunarWave.FULL_ILLUMINATION,
+            readingStyle = TarotReadingStyle.MYSTIC, question = longQuestion,
+        )
+        LunarTarotMirrorStore.upsertToFile(file, entry)
+        val loaded = LunarTarotMirrorStore.loadFromFile(file)
+        assertEquals(1, loaded.size)
+        assertEquals(LunarTarotMirrorStore.MAX_QUESTION_LENGTH, loaded[0].question.length)
+        assertTrue(loaded[0].question.startsWith("Вопрос про \"выбор\"\n"))
+        assertEquals(TarotReadingStyle.MYSTIC, loaded[0].readingStyle)
+
+        val encoded = LunarTarotMirrorCodec.encode(loaded)
+        assertEquals(loaded, LunarTarotMirrorCodec.decode(encoded))
+
+        val legacyJson = """
+            [{"id":"legacy-1","epochMillis":1750000000000,"dayYmd":"2026-06-01","isDaily":true,
+              "spreadKind":"moment_pulse","cardIndices":[2],"turnedFlags":[false],
+              "lunarDay":1,"phaseIndex":0,"waxing":true,"lunarWave":"new_seeding",
+              "readingStyle":"symbolism","resonance":"none","note":"old"}]
+        """.trimIndent()
+        val legacyDecoded = LunarTarotMirrorCodec.decode(legacyJson)
+        assertEquals(1, legacyDecoded.size)
+        assertEquals("", legacyDecoded[0].question)
+        assertEquals(TarotReadingStyle.CLASSICAL, legacyDecoded[0].readingStyle)
+        assertEquals(emptyList<String>(), legacyDecoded[0].usedVariantIds)
+        assertNull(legacyDecoded[0].voiceKey)
+    }
+
+    @Test
+    fun readingStyleFromKeyMapsLegacyAliasesMysticAndFallback() {
+        assertEquals(TarotReadingStyle.ARCHETYPAL, TarotReadingStyle.fromKey("archetypal"))
+        assertEquals(TarotReadingStyle.ARCHETYPAL, TarotReadingStyle.fromKey("psychology"))
+        assertEquals(TarotReadingStyle.CLASSICAL, TarotReadingStyle.fromKey("classical"))
+        assertEquals(TarotReadingStyle.CLASSICAL, TarotReadingStyle.fromKey("symbolism"))
+        assertEquals(TarotReadingStyle.MYSTIC, TarotReadingStyle.fromKey("MYSTIC"))
+        assertEquals(TarotReadingStyle.ARCHETYPAL, TarotReadingStyle.fromKey("unknown"))
+        assertEquals(TarotReadingStyle.ARCHETYPAL, TarotReadingStyle.fromKey(null))
     }
 }

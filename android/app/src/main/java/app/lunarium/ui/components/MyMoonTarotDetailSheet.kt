@@ -3,6 +3,7 @@ package app.lunarium.ui.components
 import androidx.compose.runtime.Composable
 import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
+import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.PersonalDailySynthesis
 import app.lunarium.domain.astronomy.ProfileGender
 import app.lunarium.domain.astronomy.TarotSanctuaryTab
@@ -31,6 +32,8 @@ fun MyMoonTarotDetailSheet(
     initialSpread: TarotSpreadKind = TarotSpreadKind.MOMENT_PULSE,
     hapticsEnabled: Boolean = true,
     reducedMotion: Boolean = false,
+    perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
+    birthYmd: String? = null,
 ) {
     if (copy.majorArcana.isEmpty()) return
     LunarTarotSanctuarySheet(
@@ -45,5 +48,7 @@ fun MyMoonTarotDetailSheet(
         initialSpread = initialSpread,
         hapticsEnabled = hapticsEnabled,
         reducedMotion = reducedMotion,
+        perceptionMode = perceptionMode,
+        birthYmd = birthYmd,
     )
 }

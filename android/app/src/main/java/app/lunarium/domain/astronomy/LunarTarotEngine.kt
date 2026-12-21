@@ -1,12 +1,15 @@
 package app.lunarium.domain.astronomy
 
 import kotlin.math.floor
+import kotlin.random.Random
 
 /**
  * Pure-JVM deterministic engine for Daily Refraction, Spreads, Mirror, and Synodic Analytics.
  */
 object LunarTarotEngine {
+    const val MAX_QUESTION_LENGTH = 120
     private val WHITESPACE_REGEX = Regex("\\s+")
+    private fun sanitizeQuestion(raw: String): String = raw.trim().take(MAX_QUESTION_LENGTH)
 
     fun computeDailyRefraction(
         synthesis: PersonalDailySynthesis,
@@ -60,6 +63,9 @@ object LunarTarotEngine {
         return bucket < 3
     }
 
+    fun shuffledDeckIndices(drawSalt: Long): List<Int> =
+        (0 until TarotDeckCatalog.MAJOR_ARCANA_COUNT).shuffled(Random(drawSalt))
+
     fun createSpreadReading(
         spreadKind: TarotSpreadKind,
         selectedArcanaIndices: List<Int>,
@@ -71,6 +77,7 @@ object LunarTarotEngine {
         readingStyle: TarotReadingStyle,
         activeCalibration: LunarCalibrationSnapshot? = null,
         seedSalt: Long = epochMillis,
+        question: String = "",
     ): TarotSpreadReading {
         val lunarWave = TarotDeckCatalog.lunarWaveFor(moonInfo.phase, moonInfo.nameIndex)
         val lunarDay = floor(moonInfo.age).toInt().coerceIn(0, 29) + 1
@@ -81,36 +88,63 @@ object LunarTarotEngine {
             val isTurned = turnedAspectEnabled && (((meta.index * 7L + idx * 13L + seedSalt).mod(10)) < 3)
             TarotDrawnCard(idx, slotKey, meta.index, meta.cardId, isTurned)
         }
+        val summary = summarizeSpread(cards, lunarWave)
+        return TarotSpreadReading(
+            id = "spread_${dayYmd}_${spreadKind.key}_$epochMillis", spreadKind = spreadKind,
+            epochMillis = epochMillis, dayYmd = dayYmd, lunarDay = lunarDay,
+            phaseIndex = moonInfo.nameIndex, lunarWave = lunarWave, waxing = moonInfo.waxing,
+            cards = cards, dominantElement = summary.dominantElement, turnedCount = summary.turnedCount,
+            pattern = summary.pattern, voice = voice, readingStyle = readingStyle,
+            calibrationState = activeCalibration?.stateTag, calibrationAim = activeCalibration?.aimTag,
+            question = sanitizeQuestion(question), mixedElements = summary.mixedElements,
+        )
+    }
+
+    fun reconstructSpreadReading(
+        entry: TarotMirrorEntry,
+        voice: GuidanceVoice = GuidanceVoice.WARM,
+    ): TarotSpreadReading {
+        val slotKeys = TarotDeckCatalog.slotKeysFor(entry.spreadKind, entry.lunarWave)
+        val cards = slotKeys.mapIndexed { idx, slotKey ->
+            val meta = TarotDeckCatalog.metaFor(entry.cardIndices.getOrElse(idx) { 0 })
+            TarotDrawnCard(idx, slotKey, meta.index, meta.cardId, entry.turnedFlags.getOrElse(idx) { false })
+        }
+        val summary = summarizeSpread(cards, entry.lunarWave)
+        val resolvedVoice = entry.voiceKey
+            ?.let { key -> GuidanceVoice.entries.firstOrNull { it.key == key } }
+            ?: voice
+        return TarotSpreadReading(
+            id = entry.id, spreadKind = entry.spreadKind, epochMillis = entry.epochMillis,
+            dayYmd = entry.dayYmd, lunarDay = entry.lunarDay, phaseIndex = entry.phaseIndex,
+            lunarWave = entry.lunarWave, waxing = entry.waxing, cards = cards,
+            dominantElement = summary.dominantElement, turnedCount = summary.turnedCount, pattern = summary.pattern,
+            voice = resolvedVoice, readingStyle = entry.readingStyle,
+            calibrationState = entry.calibrationState, calibrationAim = null,
+            question = sanitizeQuestion(entry.question), mixedElements = summary.mixedElements,
+        )
+    }
+
+    private data class SpreadSummary(
+        val dominantElement: TarotElement,
+        val turnedCount: Int,
+        val pattern: TarotSpreadPattern,
+        val mixedElements: Boolean,
+    )
+
+    private fun summarizeSpread(cards: List<TarotDrawnCard>, lunarWave: TarotLunarWave): SpreadSummary {
         val elements = cards.map { TarotDeckCatalog.metaFor(it.arcanaIndex).element }
-        val elementCounts = elements.groupingBy { it }.eachCount()
-        val dominantElement = elements.maxByOrNull { elementCounts.getValue(it) } ?: TarotElement.AIR
+        val counts = elements.groupingBy { it }.eachCount()
+        val dominant = elements.maxByOrNull { counts.getValue(it) } ?: TarotElement.AIR
+        val mixedElements = cards.size > 1 && (counts.values.maxOrNull() ?: 0) < 2
         val turnedCount = cards.count { it.isTurned }
         val pattern = when {
             cards.size <= 1 -> TarotSpreadPattern.SINGLE_ANCHOR
             elements.distinct().size == 1 -> TarotSpreadPattern.ELEMENTAL_HARMONY
             turnedCount >= 2 -> TarotSpreadPattern.INWARD_REFLECTION
-            cards.any { TarotDeckCatalog.metaFor(it.arcanaIndex).lunarAffinity == lunarWave } ->
-                TarotSpreadPattern.LUNAR_CONVERGENCE
+            cards.any { TarotDeckCatalog.metaFor(it.arcanaIndex).lunarAffinity == lunarWave } -> TarotSpreadPattern.LUNAR_CONVERGENCE
             else -> TarotSpreadPattern.CREATIVE_TENSION
         }
-        return TarotSpreadReading(
-            id = "spread_${dayYmd}_${spreadKind.key}_$epochMillis",
-            spreadKind = spreadKind,
-            epochMillis = epochMillis,
-            dayYmd = dayYmd,
-            lunarDay = lunarDay,
-            phaseIndex = moonInfo.nameIndex,
-            lunarWave = lunarWave,
-            waxing = moonInfo.waxing,
-            cards = cards,
-            dominantElement = dominantElement,
-            turnedCount = turnedCount,
-            pattern = pattern,
-            voice = voice,
-            readingStyle = readingStyle,
-            calibrationState = activeCalibration?.stateTag,
-            calibrationAim = activeCalibration?.aimTag,
-        )
+        return SpreadSummary(dominant, turnedCount, pattern, mixedElements)
     }
 
     fun buildDailyMirrorEntry(
@@ -118,36 +152,30 @@ object LunarTarotEngine {
         epochMillis: Long,
         dayYmd: String,
         moonInfo: MoonInfo,
+        usedVariantIds: List<String> = emptyList(),
+        voiceKey: String? = null,
     ): TarotMirrorEntry = TarotMirrorEntry(
-        id = "daily_$dayYmd",
-        epochMillis = epochMillis,
-        dayYmd = dayYmd,
-        isDaily = true,
-        spreadKind = TarotSpreadKind.MOMENT_PULSE,
-        cardIndices = listOf(refraction.card.index),
-        turnedFlags = listOf(refraction.isTurned),
-        lunarDay = refraction.lunarDay,
-        phaseIndex = moonInfo.nameIndex,
-        waxing = moonInfo.waxing,
-        lunarWave = refraction.lunarWave,
-        readingStyle = refraction.readingStyle,
+        id = "daily_$dayYmd", epochMillis = epochMillis, dayYmd = dayYmd, isDaily = true,
+        spreadKind = TarotSpreadKind.MOMENT_PULSE, cardIndices = listOf(refraction.card.index),
+        turnedFlags = listOf(refraction.isTurned), lunarDay = refraction.lunarDay, phaseIndex = moonInfo.nameIndex,
+        waxing = moonInfo.waxing, lunarWave = refraction.lunarWave, readingStyle = refraction.readingStyle,
         calibrationState = refraction.activeCalibration?.stateTag,
+        usedVariantIds = usedVariantIds,
+        voiceKey = voiceKey,
     )
 
-    fun buildSpreadMirrorEntry(reading: TarotSpreadReading): TarotMirrorEntry = TarotMirrorEntry(
-        id = reading.id,
-        epochMillis = reading.epochMillis,
-        dayYmd = reading.dayYmd,
-        isDaily = false,
-        spreadKind = reading.spreadKind,
-        cardIndices = reading.cards.map { it.arcanaIndex },
-        turnedFlags = reading.cards.map { it.isTurned },
-        lunarDay = reading.lunarDay,
-        phaseIndex = reading.phaseIndex,
-        waxing = reading.waxing,
-        lunarWave = reading.lunarWave,
-        readingStyle = reading.readingStyle,
-        calibrationState = reading.calibrationState,
+    fun buildSpreadMirrorEntry(
+        reading: TarotSpreadReading,
+        usedVariantIds: List<String> = emptyList(),
+        voiceKey: String? = null,
+    ): TarotMirrorEntry = TarotMirrorEntry(
+        id = reading.id, epochMillis = reading.epochMillis, dayYmd = reading.dayYmd, isDaily = false,
+        spreadKind = reading.spreadKind, cardIndices = reading.cards.map { it.arcanaIndex },
+        turnedFlags = reading.cards.map { it.isTurned }, lunarDay = reading.lunarDay, phaseIndex = reading.phaseIndex,
+        waxing = reading.waxing, lunarWave = reading.lunarWave, readingStyle = reading.readingStyle,
+        calibrationState = reading.calibrationState, question = sanitizeQuestion(reading.question),
+        usedVariantIds = usedVariantIds,
+        voiceKey = voiceKey,
     )
 
     fun computeSynodicAnalytics(

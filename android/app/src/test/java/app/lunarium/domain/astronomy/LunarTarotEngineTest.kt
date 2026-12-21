@@ -71,6 +71,8 @@ class LunarTarotEngineTest {
         }
         assertEquals(21, TarotDeckCatalog.metaFor(-1).index)
         assertEquals(0, TarotDeckCatalog.metaFor(22).index)
+        assertEquals(TarotLunarWave.WAXING_BUILDING, TarotDeckCatalog.metaFor(10).lunarAffinity)
+        assertEquals(TarotLunarWave.FULL_ILLUMINATION, TarotDeckCatalog.metaFor(16).lunarAffinity)
     }
 
     @Test
@@ -260,5 +262,91 @@ class LunarTarotEngineTest {
         assertEquals(listOf(17), LunarTarotEngine.filterDeckIndices("major_17", null, textProvider))
         assertEquals(listOf(0, 17), LunarTarotEngine.filterDeckIndices("воздух", TarotElement.AIR, textProvider))
         assertTrue(LunarTarotEngine.filterDeckIndices("солнце", TarotElement.WATER, textProvider).isEmpty())
+    }
+
+    @Test
+    fun shuffledDeckIndicesReturnsDistinctNonIdentityPermutations() {
+        val identity = (0 until TarotDeckCatalog.MAJOR_ARCANA_COUNT).toList()
+        val first = LunarTarotEngine.shuffledDeckIndices(101L)
+        val second = LunarTarotEngine.shuffledDeckIndices(202L)
+        assertEquals(22, first.size)
+        assertEquals(identity, first.sorted())
+        assertTrue(first != identity && second != identity && first != second)
+        assertEquals(first, LunarTarotEngine.shuffledDeckIndices(101L))
+    }
+
+    @Test
+    fun reconstructSpreadReadingPreservesSlotsTurnedFlagsQuestionAndLunarDay() {
+        val moon = makeMoonInfo(0.50, 4, waxing = false)
+        val rawQuestion = "  " + "Q".repeat(150) + "  "
+        val reading = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.LUNAR_THRESHOLD, listOf(1, 9, 17), 1_751_000_000_000L, "2026-06-20", moon,
+            true, GuidanceVoice.FOCUSED, TarotReadingStyle.MYSTIC,
+            makeCalibration(CalibrationStateTag.STEADY), seedSalt = 7L, question = rawQuestion,
+        )
+        val entry = LunarTarotEngine.buildSpreadMirrorEntry(
+            reading = reading,
+            usedVariantIds = listOf("dc_frec_1", "tr_rise_2"),
+            voiceKey = GuidanceVoice.FOCUSED.key,
+        )
+        val restored = LunarTarotEngine.reconstructSpreadReading(entry, voice = GuidanceVoice.WARM)
+        assertEquals(reading.spreadKind, restored.spreadKind)
+        assertEquals(reading.lunarDay, restored.lunarDay)
+        assertEquals(reading.cards, restored.cards)
+        assertEquals(reading.dominantElement, restored.dominantElement)
+        assertEquals(reading.pattern, restored.pattern)
+        assertEquals(reading.calibrationState, restored.calibrationState)
+        assertEquals(GuidanceVoice.FOCUSED, restored.voice)
+        assertEquals(listOf("dc_frec_1", "tr_rise_2"), entry.usedVariantIds)
+        assertEquals(GuidanceVoice.FOCUSED.key, entry.voiceKey)
+        assertEquals(LunarTarotEngine.MAX_QUESTION_LENGTH, reading.question.length)
+        assertEquals(reading.question, entry.question)
+        assertEquals(reading.question, restored.question)
+    }
+
+    @Test
+    fun mixedElementsReflectsDistinctVsRepeatedElementsAcrossSpreadsAndReplay() {
+        val moon = makeMoonInfo(0.50, 4, waxing = false)
+        // Elements: 0=AIR, 2=WATER, 3=EARTH, 4=FIRE, 8=FIRE
+        assertEquals(TarotElement.AIR, TarotDeckCatalog.metaFor(0).element)
+        assertEquals(TarotElement.WATER, TarotDeckCatalog.metaFor(2).element)
+        assertEquals(TarotElement.EARTH, TarotDeckCatalog.metaFor(3).element)
+        assertEquals(TarotElement.FIRE, TarotDeckCatalog.metaFor(4).element)
+        assertEquals(TarotElement.FIRE, TarotDeckCatalog.metaFor(8).element)
+
+        val crossMixed = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.SMALL_CROSS, listOf(0, 2, 3, 4), 100L, "2026-06-20", moon,
+            false, GuidanceVoice.WARM, TarotReadingStyle.CLASSICAL,
+        )
+        assertTrue("4 distinct elements in Small Cross must be mixed", crossMixed.mixedElements)
+
+        val crossShared = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.SMALL_CROSS, listOf(4, 8, 2, 3), 100L, "2026-06-20", moon,
+            false, GuidanceVoice.WARM, TarotReadingStyle.CLASSICAL,
+        )
+        assertFalse("2 Fire cards in Small Cross must not be mixed", crossShared.mixedElements)
+
+        val tripleMixed = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.POINT_OF_CLARITY, listOf(4, 2, 3), 100L, "2026-06-20", moon,
+            false, GuidanceVoice.WARM, TarotReadingStyle.ARCHETYPAL,
+        )
+        assertTrue("3 distinct elements must be mixed", tripleMixed.mixedElements)
+
+        val tripleShared = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.POINT_OF_CLARITY, listOf(4, 8, 2), 100L, "2026-06-20", moon,
+            false, GuidanceVoice.WARM, TarotReadingStyle.ARCHETYPAL,
+        )
+        assertFalse("Repeated element in 3-card spread must not be mixed", tripleShared.mixedElements)
+
+        val single = LunarTarotEngine.createSpreadReading(
+            TarotSpreadKind.MOMENT_PULSE, listOf(4), 100L, "2026-06-20", moon,
+            false, GuidanceVoice.WARM, TarotReadingStyle.ARCHETYPAL,
+        )
+        assertFalse("Single card spread must not be mixed", single.mixedElements)
+
+        assertTrue(LunarTarotEngine.reconstructSpreadReading(LunarTarotEngine.buildSpreadMirrorEntry(crossMixed)).mixedElements)
+        assertFalse(LunarTarotEngine.reconstructSpreadReading(LunarTarotEngine.buildSpreadMirrorEntry(crossShared)).mixedElements)
+        assertTrue(LunarTarotEngine.reconstructSpreadReading(LunarTarotEngine.buildSpreadMirrorEntry(tripleMixed)).mixedElements)
+        assertFalse(LunarTarotEngine.reconstructSpreadReading(LunarTarotEngine.buildSpreadMirrorEntry(tripleShared)).mixedElements)
     }
 }
