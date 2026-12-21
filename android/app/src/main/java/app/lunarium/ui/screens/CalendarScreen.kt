@@ -44,6 +44,7 @@ import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.components.QuarterDot
 import app.lunarium.ui.components.buildMonthSkyMarkers
 import app.lunarium.ui.components.calendarDayTintColor
+import app.lunarium.ui.components.resolveCalendarSnapshotMillis
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatMonthYear
@@ -80,14 +81,17 @@ fun CalendarScreen(
     var viewYear by remember { mutableIntStateOf(todayYear) }
     var viewMonth by remember { mutableIntStateOf(todayMonth) }
     var selectedDay by remember { mutableIntStateOf(todayDay) }
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var popDay by remember { mutableStateOf<Int?>(null) }
     val popProgress = remember { Animatable(0f) }
 
+    LaunchedEffect(Unit) { while (true) { delay(30_000L); nowMillis = System.currentTimeMillis() } }
+
     val grid = remember(viewYear, viewMonth) { LunarCalendarMath.buildMonthGrid(viewYear, viewMonth) }
     val skyMarkers = remember(viewYear, viewMonth, strings.lang) { buildMonthSkyMarkers(viewYear, viewMonth, strings.lang) }
-    val showResonance = perceptionMode.showPersonalResonance && !birthYmd.isNullOrBlank()
-    val waveDays = remember(viewYear, viewMonth, birthYmd, showResonance) {
-        if (showResonance) PersonalResonanceMath.calendarWaveStrengths(birthYmd, viewYear, viewMonth) else emptyMap()
+    val hasBirthDate = !birthYmd.isNullOrBlank()
+    val waveDays = remember(viewYear, viewMonth, birthYmd, hasBirthDate) {
+        if (hasBirthDate) PersonalResonanceMath.calendarWaveStrengths(birthYmd, viewYear, viewMonth) else emptyMap()
     }
 
     LaunchedEffect(viewYear, viewMonth, reducedMotion) {
@@ -110,6 +114,10 @@ fun CalendarScreen(
     }
 
     val selectedCell = grid.days.firstOrNull { it.dayOfMonth == selectedDay } ?: grid.days.first()
+    val snapshotMillis = resolveCalendarSnapshotMillis(selectedCell.isToday, selectedCell.noonMillis, nowMillis)
+    val selectedSnapshot = remember(snapshotMillis, birthYmd, hasBirthDate) {
+        if (hasBirthDate) PersonalResonanceMath.computeSnapshot(birthYmd, snapshotMillis) else null
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val viewportHeight = maxHeight
@@ -117,7 +125,11 @@ fun CalendarScreen(
             modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CalendarDayHero(selectedCell, skyMarkers[selectedCell.dayOfMonth], perceptionMode, strings, onPreviewOnMoon)
+            CalendarDayHero(
+                selectedCell, skyMarkers[selectedCell.dayOfMonth], perceptionMode, strings, onPreviewOnMoon,
+                alignmentPercent = selectedSnapshot?.alignmentPercent,
+                alignmentFraction = selectedSnapshot?.alignmentFraction,
+            )
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     LunariumGoldIconCircleButton(LunariumIcons.ChevronLeft, strings.prevMonthCd, { shiftMonth(-1) })
@@ -172,9 +184,11 @@ private fun CalendarDayHero(
     perceptionMode: PerceptionMode,
     strings: LunariumStrings,
     onPreviewOnMoon: (Long) -> Unit,
+    alignmentPercent: Int? = null,
+    alignmentFraction: Float? = null,
 ) {
-    GlassCard {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    GlassCard(contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 9.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
                     MoonDiskCanvas(
@@ -183,7 +197,10 @@ private fun CalendarDayHero(
                         perceptionMode = perceptionMode,
                     )
                 }
-                CalendarHeroAstronomySummary(cell, marker, strings, Modifier.weight(1f))
+                CalendarHeroAstronomySummary(
+                    cell = cell, marker = marker, strings = strings, modifier = Modifier.weight(1f),
+                    perceptionMode = perceptionMode, alignmentPercent = alignmentPercent, alignmentFraction = alignmentFraction,
+                )
             }
             CalendarNextPhasesMiniRow(cell.moonInfo.nextNewMillis, cell.moonInfo.nextFullMillis, strings)
         }
@@ -234,13 +251,7 @@ private fun DayCellCard(
             MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress)
         }
         Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.5.dp)) {
-            if (isScience) {
-                if (cell.quarter != null) {
-                    val w = 12.dp.toPx().coerceAtMost(size.width * 0.6f)
-                    val h = 1.4.dp.toPx()
-                    drawRoundRect(Color(0xFFB8D4F8).copy(alpha = 0.56f), Offset((size.width - w) * 0.5f, size.height - h), Size(w, h), CornerRadius(h * 0.5f))
-                }
-            } else if (waveStrength > 0.04f) {
+            if (waveStrength > 0.04f) {
                 val barW = size.width * (0.28f + 0.72f * waveStrength).coerceIn(0f, 1f)
                 val barH = (if (isMystic) 3.dp else 2.5.dp).toPx()
                 val startX = (size.width - barW) * 0.5f
@@ -254,6 +265,10 @@ private fun DayCellCard(
                     endX = startX + barW,
                 )
                 drawRoundRect(brush = brush, topLeft = Offset(startX, size.height - barH), size = Size(barW, barH), cornerRadius = CornerRadius(barH * 0.5f))
+            } else if (isScience && cell.quarter != null) {
+                val w = 12.dp.toPx().coerceAtMost(size.width * 0.6f)
+                val h = 1.4.dp.toPx()
+                drawRoundRect(Color(0xFFB8D4F8).copy(alpha = 0.56f), Offset((size.width - w) * 0.5f, size.height - h), Size(w, h), CornerRadius(h * 0.5f))
             }
         }
     }

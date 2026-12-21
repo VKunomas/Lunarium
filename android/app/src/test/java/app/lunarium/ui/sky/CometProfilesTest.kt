@@ -285,4 +285,57 @@ class CometProfilesTest {
         val moved = computeSputnikGlossState(aura = 1f, rho = 1.9f, elapsedSec = 2.8f)
         assertNotEquals("Solar glint should sweep across hemisphere", glossy.solarGlintOffsetX, moved.solarGlintOffsetX)
     }
+
+    @Test
+    fun cometTapColorTransitionIsContinuousWithoutMidFlightJump() {
+        val salt = 7
+        val mkPass = { passId: Int ->
+            CometPass(
+                passId = passId, elapsed = 15f, dur = 30f, yFrac = 0.3f, dir = 1f,
+                slope = 0.08f, bendFrac = 0.01f, scale = 0.85f, shape = CometShape.CRESCENT_AMBER_SWEEP,
+                palette = CometPalette.ICE_SILVER, ionLenDp = 240f, dustLenDp = 230f,
+                dustFanWidthDp = 42f, dustAngleRad = 0.12f, particleCount = 24,
+            )
+        }
+        val shimmerId = (1..10).first { naturalCometShimmer(mkPass(it), salt) != null }
+        val plainId = (1..10).first { naturalCometShimmer(mkPass(it), salt) == null }
+        val tapStart = 10f
+
+        for (passId in listOf(shimmerId, plainId)) {
+            val basePass = mkPass(passId)
+            var prev: Pair<CometColorSet, Float>? = null
+            for (step in 0..200) {
+                val dt = step * 0.01f
+                val now = tapStart + dt
+                val blend = computeCometColorBlend(now, tapStart, 1, passId, passId)
+                val override = if (effectiveCometWarmupStage(now, tapStart, 1, passId, passId) > 0) CometPalette.ROSE_NEBULA else null
+                val cur = resolveCometColorsAndSplit(basePass, override, blend, salt)
+                prev?.let { (pc, ps) ->
+                    val maxSplitStep = abs(cur.second - ps)
+                    assertTrue("pass=$passId dt=$dt splitBlend jump=$maxSplitStep", maxSplitStep < 0.16f)
+                    val maxRgbStep = listOf(
+                        abs(cur.first.ionCore.red - pc.ionCore.red), abs(cur.first.ionCore.green - pc.ionCore.green), abs(cur.first.ionCore.blue - pc.ionCore.blue),
+                        abs(cur.first.dustInner.red - pc.dustInner.red), abs(cur.first.dustInner.green - pc.dustInner.green), abs(cur.first.dustInner.blue - pc.dustInner.blue),
+                        abs(cur.first.comaHalo.red - pc.comaHalo.red), abs(cur.first.comaHalo.green - pc.comaHalo.green), abs(cur.first.comaHalo.blue - pc.comaHalo.blue),
+                    ).maxOrNull()!!
+                    assertTrue("pass=$passId dt=$dt color jump=$maxRgbStep", maxRgbStep < 0.16f)
+                }
+                prev = cur
+            }
+            // At dt=0 and dt=1.60s, resolved colors must match untouched natural/base colors exactly.
+            val untouched = resolveCometColorsAndSplit(basePass, null, 0f, salt)
+            assertEquals(untouched, resolveCometColorsAndSplit(basePass, CometPalette.ROSE_NEBULA, 0f, salt))
+        }
+
+        // Catch #1 flipping unlockedAurora mid-pass must not mutate active pass lock.
+        val prevEpoch = SkySessionClock.cometResumeEpoch
+        try {
+            SkySessionClock.advanceCometSession()
+            assertFalse(SkySessionClock.unlockedAuroraForPass(passId = 1, currentUnlocked = false))
+            assertFalse(SkySessionClock.unlockedAuroraForPass(passId = 1, currentUnlocked = true))
+            assertTrue(SkySessionClock.unlockedAuroraForPass(passId = 2, currentUnlocked = true))
+        } finally {
+            SkySessionClock.cometResumeEpoch = prevEpoch
+        }
+    }
 }

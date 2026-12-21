@@ -55,11 +55,7 @@ class WeekAheadWidget : GlanceAppWidget() {
         val copy = WidgetStrings.load(context)
         val profile = UserProfilePrefs.load(context)
         val isMystic = profile.perceptionMode == PerceptionMode.MYSTIC
-        val birthPhase = if (profile.perceptionMode != PerceptionMode.SCIENCE) {
-            PersonalResonanceMath.birthNoonMillis(profile.birthYmd)?.let { MoonCalculator.info(it).phase }
-        } else {
-            null
-        }
+        val birthPhase = PersonalResonanceMath.birthNoonMillis(profile.birthYmd)?.let { MoonCalculator.info(it).phase }
         val bitmaps = model.days.map { day ->
             WidgetMoonRenderer.renderMiniBitmap(
                 context = context,

@@ -54,10 +54,10 @@ class TodayPhaseWidget : GlanceAppWidget() {
         val profile = UserProfilePrefs.load(context)
         val isScience = profile.perceptionMode == PerceptionMode.SCIENCE
         val isMystic = profile.perceptionMode == PerceptionMode.MYSTIC
-        val snapshot = if (!isScience) PersonalResonanceMath.computeSnapshot(profile.birthYmd, nowMillis) else null
+        val snapshot = PersonalResonanceMath.computeSnapshot(profile.birthYmd, nowMillis)
         val personalHeadline: String?
         val personalLine: String?
-        if (snapshot != null) {
+        if (!isScience && snapshot != null) {
             val bio = MyMoonBiorhythmMath.compute(snapshot.birthNoonMillis, nowMillis, curveDays = 0)
             val channel = PersonalBioChannel.dominantOf(bio.physical, bio.emotional, bio.intellectual)
             val criticalChannel = listOf(
@@ -150,15 +150,14 @@ private fun TodayPhaseContent(
                         !isScience && underlineBitmap != null -> {
                             Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(52.dp))
                             Spacer(GlanceModifier.height(3.dp))
-                            Image(
-                                provider = ImageProvider(underlineBitmap),
-                                contentDescription = null,
-                                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = 8.dp).height(4.5.dp),
-                                contentScale = ContentScale.FillBounds,
-                            )
+                            GoldenBarImage(underlineBitmap, 4.5f, hPadDp = 8)
                         }
                         isScience -> {
-                            Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(46.dp))
+                            Image(ImageProvider(moonBitmap), contentDescription = fullPhase, modifier = GlanceModifier.size(if (underlineBitmap != null) 42.dp else 46.dp))
+                            if (underlineBitmap != null) {
+                                Spacer(GlanceModifier.height(1.dp))
+                                GoldenBarImage(underlineBitmap, 3.5f, hPadDp = 8)
+                            }
                             Text(
                                 text = "${model.illumPercent}%",
                                 style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
@@ -193,6 +192,7 @@ private fun TodayPhaseContent(
                                 fontSizeSp = 10f,
                             )
                         } else {
+                            if (gaugeBitmap != null) { Spacer(GlanceModifier.height(2.dp)); GoldenBarImage(gaugeBitmap, 5f) }
                             Spacer(GlanceModifier.height(2.dp))
                             Text(
                                 text = if (width >= 175.dp) {
@@ -232,6 +232,7 @@ private fun TodayPhaseContent(
                         } else {
                             val nextQuarterName = copy.quarterName(model.nextQuarter.quarter)
                             val nextQuarterDate = copy.formatShort(model.nextQuarter.epochMillis)
+                            if (gaugeBitmap != null) { Spacer(GlanceModifier.height(1.dp)); GoldenBarImage(gaugeBitmap, 5f) }
                             Spacer(GlanceModifier.height(2.dp))
                             Text(
                                 text = "${model.illumPercent}% · ${copy.diurnalLine(window)}",
@@ -257,6 +258,13 @@ private fun TodayPhaseContent(
 }
 
 @Composable
+private fun GoldenBarImage(bitmap: Bitmap, heightDp: Float, hPadDp: Int = 0) {
+    val mod = if (hPadDp > 0) GlanceModifier.fillMaxWidth().padding(horizontal = hPadDp.dp).height(heightDp.dp)
+    else GlanceModifier.fillMaxWidth().height(heightDp.dp)
+    Image(provider = ImageProvider(bitmap), contentDescription = null, modifier = mod, contentScale = ContentScale.FillBounds)
+}
+
+@Composable
 private fun CompanionGaugeBlock(
     gaugeBitmap: Bitmap?,
     stateLine: String,
@@ -265,12 +273,7 @@ private fun CompanionGaugeBlock(
 ) {
     if (gaugeBitmap != null) {
         Spacer(GlanceModifier.height(2.dp))
-        Image(
-            provider = ImageProvider(gaugeBitmap),
-            contentDescription = null,
-            modifier = GlanceModifier.fillMaxWidth().height(gaugeHeightDp.dp),
-            contentScale = ContentScale.FillBounds,
-        )
+        GoldenBarImage(gaugeBitmap, gaugeHeightDp.toFloat())
     }
     Spacer(GlanceModifier.height(2.dp))
     Text(

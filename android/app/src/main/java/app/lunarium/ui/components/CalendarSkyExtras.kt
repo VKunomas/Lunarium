@@ -16,10 +16,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,18 +112,38 @@ fun buildMonthSkyMarkers(
     return byDay
 }
 
+fun calendarPhaseMatchLabel(
+    perceptionMode: PerceptionMode,
+    alignmentPercent: Int,
+    lang: AppLanguage,
+): String {
+    val pct = alignmentPercent.coerceIn(0, 100)
+    val isRu = lang == AppLanguage.RU
+    return when (perceptionMode) {
+        PerceptionMode.SCIENCE -> if (isRu) "Совпадение фаз · $pct%" else "Phase match · $pct%"
+        PerceptionMode.RHYTHM -> if (isRu) "Лунный резонанс · $pct%" else "Lunar resonance · $pct%"
+        PerceptionMode.MYSTIC -> if (isRu) "Созвучие с вашей Луной · $pct%" else "Lunar alignment · $pct%"
+    }
+}
+
+fun calendarHeroMoonAgeLabel(ageDays: Double, strings: LunariumStrings): String =
+    "${strings.age} · ${formatAgeDays(ageDays, strings)}"
+
 @Composable
 fun CalendarHeroAstronomySummary(
     cell: CalendarDayCell,
     marker: CalendarDaySkyMarker?,
     strings: LunariumStrings,
     modifier: Modifier = Modifier,
+    perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
+    alignmentPercent: Int? = null,
+    alignmentFraction: Float? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 formatNaturalDay(cell.noonMillis, strings.lang),
-                color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                color = LunariumColors.AccentGold, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
             )
             AnimatedContent(
                 targetState = cell.quarter,
@@ -130,15 +153,69 @@ fun CalendarHeroAstronomySummary(
                 if (q != null) {
                     Text(
                         "· ${strings.quarters[q.index]}",
-                        color = LunariumColors.ScrubGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = LunariumColors.ScrubGold, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${formatPercent(cell.moonInfo.illum)} · ${formatAgeDays(cell.moonInfo.age, strings)}", color = LunariumColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(calendarHeroMoonAgeLabel(cell.moonInfo.age, strings), color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CalendarHeroPhaseMatchSlot(perceptionMode, alignmentPercent, alignmentFraction, strings.lang)
         marker?.summaryLabel?.let { summary ->
             Text(summary, color = calendarHeroEventColor(marker), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+internal fun resolveCalendarSnapshotMillis(isToday: Boolean, noonMillis: Long, nowMillis: Long): Long =
+    if (isToday) nowMillis else noonMillis
+
+fun computeCalendarHeroBarFillFraction(rawFraction: Float, trackWidthPx: Float, minFillPx: Float): Float {
+    if (!rawFraction.isFinite() || rawFraction <= 0f || !trackWidthPx.isFinite() || trackWidthPx <= 0f) return 0f
+    val minFrac = if (minFillPx.isFinite() && minFillPx > 0f) (minFillPx / trackWidthPx).coerceIn(0f, 1f) else 0f
+    return maxOf(rawFraction.coerceIn(0f, 1f), minFrac)
+}
+
+@Composable
+private fun CalendarHeroPhaseMatchSlot(
+    perceptionMode: PerceptionMode,
+    alignmentPercent: Int?,
+    alignmentFraction: Float?,
+    lang: AppLanguage,
+) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
+        if (alignmentPercent != null && alignmentFraction != null) {
+            val isMystic = perceptionMode == PerceptionMode.MYSTIC
+            val stops = if (isMystic) listOf(Color(0xFFC88B38), Color(0xFFE7C678), Color(0xFFF7E4AE))
+            else listOf(Color(0xFFB98A3E), Color(0xFFDFC178), Color(0xFFF4E2B0))
+            Column(modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = calendarPhaseMatchLabel(perceptionMode, alignmentPercent, lang),
+                    color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 12.5.sp,
+                    fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Canvas(modifier = Modifier.fillMaxWidth().height(3.8.dp)) {
+                    val cr = CornerRadius(size.height * 0.5f)
+                    drawRoundRect(color = Color(0x16FFFFFF), size = Size(size.width, size.height), cornerRadius = cr)
+                    val fillW = size.width * computeCalendarHeroBarFillFraction(alignmentFraction, size.width, 10.dp.toPx())
+                    if (fillW > 0.5f) {
+                        val glowPad = (if (isMystic) 1.5.dp else 1.2.dp).toPx()
+                        val glowH = size.height + glowPad * 2f
+                        drawRoundRect(Color(0xFFF2CF70).copy(alpha = if (isMystic) 0.24f else 0.17f), Offset(-glowPad * 0.4f, -glowPad), Size(fillW + glowPad * 0.8f, glowH), CornerRadius(glowH * 0.5f))
+                        drawRoundRect(Brush.horizontalGradient(0f to stops[0], 0.56f to stops[1], 1f to stops[2], startX = 0f, endX = fillW), size = Size(fillW, size.height), cornerRadius = cr)
+                        val capR = size.height * 0.5f
+                        val tip = Offset((fillW - capR).coerceIn(0f, (size.width - capR).coerceAtLeast(0f)), capR)
+                        val haloR = (if (isMystic) 5.0.dp else 4.5.dp).toPx()
+                        val haloBrush = Brush.radialGradient(
+                            0f to Color(0xFFFFF7D8).copy(alpha = if (isMystic) 0.72f else 0.62f),
+                            0.45f to Color(0xFFFFE496).copy(alpha = if (isMystic) 0.28f else 0.22f),
+                            1f to Color.Transparent, center = tip, radius = haloR,
+                        )
+                        drawCircle(brush = haloBrush, radius = haloR, center = tip)
+                        drawCircle(color = Color(0xFFFFF7DF), radius = 2.0.dp.toPx(), center = tip)
+                    }
+                }
+            }
         }
     }
 }
@@ -153,10 +230,10 @@ fun CalendarNextPhasesMiniRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(9.dp))
             .background(Color(0x0AFFFFFF))
-            .border(0.75.dp, LunariumColors.Border, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .border(0.75.dp, LunariumColors.Border, RoundedCornerShape(9.dp))
+            .padding(horizontal = 10.dp, vertical = 4.5.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         CalendarPhaseStatCell(strings.nextNew, formatCompactDateTime(nextNewMillis, strings.lang), Modifier.weight(1f))
@@ -167,8 +244,8 @@ fun CalendarNextPhasesMiniRow(
 @Composable
 private fun CalendarPhaseStatCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label, color = LunariumColors.Muted, fontSize = 9.5.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        Text(value, color = LunariumColors.Text, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(label, color = LunariumColors.Muted, fontSize = 9.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(value, color = LunariumColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

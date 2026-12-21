@@ -206,7 +206,7 @@ fun StarSkyCanvas(
     var activeSputnikPassId by remember { mutableIntStateOf(-1) }
     val hapticsEnabled by LunariumHaptics.enabledState
 
-    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context) }
+    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context) }
     LaunchedEffect(moonPhase) { SkySessionClock.activeMoonPhase = moonPhase }
     DisposableEffect(Unit) { onDispose { SkySessionClock.activeForegroundMeteors = emptyList() } }
 
@@ -247,11 +247,11 @@ fun StarSkyCanvas(
     LaunchedEffect(activeSputnikPassId, flybyActive, passesSuppressedState, hapticsEnabled) {
         val passId = activeSputnikPassId
         if (passId == -1 || !flybyActive) return@LaunchedEffect
-        var pass = sputnikPassAt(SkySessionClock.sessionSec)
+        var pass = currentSessionSputnik()
         while (pass != null && pass.passId == passId && (sputnikPassFade(pass.progress) < 0.55f || !view.hasWindowFocus())) {
             delay(40L)
             if (!currentFlybyAllowed || !currentResumed || currentSuppress || SkyParallaxBridge.passesSuppressed || !LunariumHaptics.enabled) return@LaunchedEffect
-            pass = sputnikPassAt(SkySessionClock.sessionSec)
+            pass = currentSessionSputnik()
         }
         if (pass == null || pass.passId != passId) return@LaunchedEffect
         if (!hapticGate.tryStartSputnikPassBeep(
@@ -266,7 +266,7 @@ fun StarSkyCanvas(
                 currentFlybyAllowed &&
                     canFireAmbientHaptic(currentResumed, reducedMotion, LunariumHaptics.enabled, currentSuppress, view.hasWindowFocus()) &&
                     !SkyParallaxBridge.passesSuppressed &&
-                    sputnikPassAt(SkySessionClock.sessionSec)?.passId == passId
+                    currentSessionSputnik()?.passId == passId
             }
         } catch (ce: CancellationException) {
             LunariumHaptics.cancelActive(view.context)
@@ -295,7 +295,7 @@ fun StarSkyCanvas(
                 val passSec = if (passSuppressed) 0f else (activeSec - passClockOffsetSec).coerceAtLeast(0f)
                 SkySessionClock.sessionSec = passSec; engine.step(dt, timeSec, activeSec)
                 SkySessionClock.activeForegroundMeteors = if (!passSuppressed) engine.meteors.filter { it.foregroundOfMoon } else emptyList()
-                val pass = if (passSuppressed) null else sputnikPassAt(passSec)
+                val pass = if (passSuppressed) null else currentSessionSputnik(passSec)
                 val satProg = pass?.progress ?: 0f; val satFade = if (pass != null) sputnikPassFade(satProg) else 0f
                 val sputnikVisible = pass != null && satFade > 0.15f
                 val nextPassId = pass?.takeIf { sputnikVisible }?.passId ?: -1
@@ -307,7 +307,7 @@ fun StarSkyCanvas(
                         launch { LunariumHaptics.playBrightMeteorPulse(view) { canPulse() && activeSputnikPassId == -1 } }
                     }
                 }
-                val comet = if (passSuppressed) null else cometPassAt(passSec, SkyRewards.cometCatches >= 1, SkySessionClock.sessionSalt, moonPhase)
+                val comet = if (passSuppressed) null else currentSessionComet(passSec, moonPhase)
                 if (comet != null && hapticGate.tryTriggerCometPeakWhisper(true, comet.progress, comet.passId, currentResumed, reducedMotion, LunariumHaptics.enabled, ambientMuted, sputnikVisible, windowFocused)) {
                     launch { LunariumHaptics.playBrightMeteorPulse(view) { canPulse() && activeSputnikPassId == -1 } }
                 }
@@ -327,14 +327,14 @@ fun StarSkyCanvas(
             if (!reducedMotion) {
                 drawMeteors(engine.meteors, foregroundOnly = if (!drawSputnik) false else null)
                 if (!SkyParallaxBridge.passesSuppressed) {
-                    cometPassAt(SkySessionClock.sessionSec, SkyRewards.cometCatches >= 1, SkySessionClock.sessionSalt, moonPhase)?.let { comet ->
+                    currentSessionComet(SkySessionClock.sessionSec, moonPhase)?.let { comet ->
                         drawCometPass(
                             comet, SkyCometTapState.flareBoostFor(comet.passId, timeSec), SkyCometTapState.paletteFor(comet.passId, timeSec),
                             SkyCometTapState.sparkProgressFor(comet.passId, timeSec), SkyCometTapState.sparkSeedFor(comet.passId),
                             SkyCometTapState.colorBlendFor(comet.passId, timeSec), SkyCometTapState.sparkIntensityFor(comet.passId, timeSec), SkySessionClock.sessionSalt,
                         )
                     }
-                    if (drawSputnik) sputnikPassAt(SkySessionClock.sessionSec)?.let {
+                    if (drawSputnik) currentSessionSputnik()?.let {
                         drawSputnikPass(
                             it, sputnikLabelLayout, currentSputnikGoldenAura(it.passId), currentSputnikPulse(it.passId),
                             SkySputnikEffectState.effectiveRingCount(it.passId, timeSec), SkySputnikEffectState.effectiveRingFade(it.passId, timeSec),
@@ -349,13 +349,15 @@ fun StarSkyCanvas(
 }
 
 private fun DrawScope.drawParallaxStars(tabProgress: Float, scrubShift: Float, tilt: SkyTiltOffset, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
-    val margin = 24f * density
+    val margin = 24f * density; val dayKey = currentStarfieldDayKey()
     STAR_LAYERS.forEachIndexed { idx, layer ->
         val layerParallax = tabProgress + scrubShift * (1.50f + idx * 0.10f)
         val tilePx = layer.tileDp * density; val cols = ceil(size.width / tilePx).toInt() + 2; val rows = ceil(size.height / tilePx).toInt() + 2
         val tiltScale = layer.parallaxDp / 42f
-        val shiftX = -layerParallax * layer.parallaxDp * density + tilt.x * 12f * tiltScale * density
-        val shiftY = -layerParallax * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density + tilt.y * 9f * tiltScale * density
+        val dayX = dailyStarfieldShiftOffset(7919, idx, dayKey, layer.tileDp)
+        val dayY = dailyStarfieldShiftOffset(9041, idx, dayKey, layer.tileDp)
+        val shiftX = -layerParallax * layer.parallaxDp * density + (tilt.x * 12f * tiltScale + dayX) * density
+        val shiftY = -layerParallax * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density + (tilt.y * 9f * tiltScale + dayY) * density
         val wrappedX = ((shiftX % tilePx) + tilePx) % tilePx - tilePx; val wrappedY = ((shiftY % tilePx) + tilePx) % tilePx - tilePx
         val total = max(1, cols * rows * layer.pts.size)
         for (ty in 0 until rows) for (tx in 0 until cols) layer.pts.forEachIndexed { ptIdx, pt ->

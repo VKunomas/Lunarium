@@ -1,7 +1,7 @@
 # K-10h.1 — Tab Harmony, Day-1 Personal Wow-Conversion, Unified Modal Navigation & Welcome Flow
 
 ## Live Handoff Block
-- **Status:** `▷` **`1.0.8-test.r` built & verified (`2026-12-20`) — ready for Pixel 9 on-device verification before Release `1.0.8`**
+- **Status:** `✓` **Released in `1.0.8` (`versionCode 9`, `v1.0.8`, `2026-12-21`)** — all `K-10h.1` + `K-10i` work verified cleanly (`56` suites / `315/315` PASS, `K03_STATIC_OK files=252 max_lines=400`, `Lunarium.apk` `7.57 MiB` `<= 8.0 MiB`, `0 INTERNET`).
 - **Verification Summary (2026-12-20 — `1.0.8-test.r`):**
   - Static line-band audit (`scripts/verify_k02_static.py`): `227` checked files, `0` red (`> 400L`), `27` yellow, max `394L` (`K03_STATIC_OK`).
   - Targeted worker unit tests (full suite skipped on build per owner request): `SkyTwinkleAndAuraPolicyTest`, `LunariumTabTransitionsTest`, `PersonalTarotMathTest` (6/6), `MyMoonBiorhythmMathTest` (6/6), `LunarTarotEngineTest` (7/7), `WidgetCopyAndGaugeTest` (4/4) — all PASS.

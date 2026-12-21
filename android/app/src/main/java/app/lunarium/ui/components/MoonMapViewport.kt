@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.*
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.moon.MoonTextureCache
+import app.lunarium.ui.sky.currentStarfieldDayKey
+import app.lunarium.ui.sky.dailyStarfieldSeed
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.*
@@ -37,7 +39,7 @@ data class MoonMapMarker(
     val label: String,
 )
 
-private data class TelescopeStar(
+internal data class TelescopeStar(
     val nx: Float, val ny: Float, val rDp: Float, val alpha: Float, val phase: Float, val speed: Float, val color: Color,
 )
 
@@ -48,19 +50,26 @@ private val LUNAR_SILVER = Color(0xCCB8C4D8)
 private val LUNAR_GOLD_TEXT = Color(0xFFEEDEB6)
 private val TELESCOPE_STAR_TINTS = arrayOf(Color(0xFFFFFFFF), Color(0xFFD2E1FF), Color(0xFFC6D8FA), Color(0xFFFFEED2))
 
-private val TELESCOPE_STARS: List<TelescopeStar> = Random(4409).let { rng ->
+private class DailyTelescopeStars(val dayKey: Long, val stars: List<TelescopeStar>)
+@Volatile private var cachedTelescopeStars: DailyTelescopeStars? = null
+
+internal fun buildTelescopeStars(dayKey: Long): List<TelescopeStar> = Random(dailyStarfieldSeed(4409, dayKey)).let { rng ->
     List(136) { i ->
         val bright = i % 7 == 0
         TelescopeStar(
-            nx = rng.nextFloat(),
-            ny = rng.nextFloat(),
+            nx = rng.nextFloat(), ny = rng.nextFloat(),
             rDp = if (bright) 1.0f + rng.nextFloat() * 0.55f else 0.38f + rng.nextFloat() * 0.52f,
             alpha = if (bright) 0.50f + rng.nextFloat() * 0.36f else 0.18f + rng.nextFloat() * 0.32f,
-            phase = rng.nextFloat() * 6.283f,
-            speed = 0.7f + rng.nextFloat() * 1.1f,
+            phase = rng.nextFloat() * 6.283f, speed = 0.7f + rng.nextFloat() * 1.1f,
             color = TELESCOPE_STAR_TINTS[i % TELESCOPE_STAR_TINTS.size],
         )
     }
+}
+
+private fun resolveTelescopeStars(dayKey: Long = currentStarfieldDayKey()): List<TelescopeStar> {
+    val current = cachedTelescopeStars
+    if (current != null && current.dayKey == dayKey) return current.stars
+    return buildTelescopeStars(dayKey).also { cachedTelescopeStars = DailyTelescopeStars(dayKey, it) }
 }
 
 private fun computeMoonScale(diskDiameterPx: Float, zoom: Float, density: Float): Pair<Int, Float> {
@@ -293,7 +302,7 @@ internal fun DrawScope.drawTelescopeStarfield(
 ) {
     drawRect(Color(0xFF03050C))
     val shiftX = pan.x * 0.05f; val shiftY = pan.y * 0.05f
-    TELESCOPE_STARS.forEachIndexed { idx, s ->
+    resolveTelescopeStars().forEachIndexed { idx, s ->
         val isBright = s.rDp >= STAR_BRIGHT_RADIUS_THRESHOLD_DP
         val sc = computeStarScintillation(timeSec, s.phase, idx, zoom, liveAtmosphereEnabled, reducedMotion, isBright, s.nx, s.ny)
         val x = ((s.nx * size.width + shiftX) % size.width + size.width) % size.width + sc.dxDp * density

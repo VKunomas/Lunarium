@@ -39,21 +39,32 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.theme.LunariumColors
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.sin
 
 internal const val TELESCOPE_BUTTON_COMET_LAP_MS = 1650L
-internal const val TELESCOPE_BUTTON_COMET_LAPS = 5
+internal const val TELESCOPE_BUTTON_COMET_LAPS = 3
 internal const val TELESCOPE_PILL_COMET_LAP_MS = 2600L
+internal const val TELESCOPE_PILL_COMET_LAPS = 1
 internal const val TELESCOPE_PILL_COMET_PHASE_OFFSET = 0.5f
-internal const val TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS = 8400L
-internal const val TELESCOPE_STABILIZER_QUIET_GLOW_MS = 8400L
+internal const val TELESCOPE_BUTTON_HANDOFF_DELAY_MS = TELESCOPE_PILL_COMET_LAP_MS / 2L
+internal const val TELESCOPE_STABILIZER_ZOOM_LEAD_DELAY_MS = 1000L
+internal const val TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS = 6500L
+internal const val TELESCOPE_STABILIZER_QUIET_GLOW_MS = 5200L
 internal const val TELESCOPE_DEEP_ZOOM_TRIGGER = 2.0f
 internal const val TELESCOPE_DEEP_ZOOM_REARM = 1.6f
+internal const val TELESCOPE_STABILIZER_IDLE_HINT_DELAY_MS = 3000L
 private const val COMET_SEGMENTS = 16
 private const val COMET_TAIL_FRACTION = 0.28f
 internal val HINT_PILL_LIGHT_HAIRLINE = TELESCOPE_HAIRLINE_BORDER
@@ -61,6 +72,32 @@ internal val HINT_PILL_LIGHT_HAIRLINE = TELESCOPE_HAIRLINE_BORDER
 enum class OnboardingAccentMode { NONE, FULL_HINT, QUIET_GLOW_ONLY }
 
 internal data class TelescopeCometRimTarget(val onHintPill: Boolean, val onButton: Boolean)
+
+internal data class ClosingContourSpan(
+    val startFraction: Float,
+    val endFraction: Float,
+    val glowAlpha: Float,
+)
+
+private fun smoothstep01(x: Float): Float {
+    val t = x.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/** Variant-1 closing contour: 0..0.60 draw, 0.60..0.72 closed hold, 0.72..1.00 tail unwind. */
+internal fun computeClosingContourSpan(cycleProgress: Float): ClosingContourSpan {
+    val p = if (cycleProgress.isFinite()) cycleProgress.coerceIn(0f, 1f) else 0f
+    return when {
+        p <= 0f -> ClosingContourSpan(0f, 0f, 0f)
+        p >= 1f -> ClosingContourSpan(1f, 1f, 0f)
+        p < 0.60f -> ClosingContourSpan(0f, smoothstep01(p / 0.60f), 0.85f * smoothstep01(p / 0.14f))
+        p <= 0.72f -> {
+            val peak = sin(((p - 0.60f) / 0.12f) * PI).toFloat().coerceIn(0f, 1f)
+            ClosingContourSpan(0f, 1f, 0.85f + 0.10f * peak)
+        }
+        else -> ClosingContourSpan(smoothstep01((p - 0.72f) / 0.28f), 1f, 0.85f * (1f - smoothstep01((p - 0.76f) / 0.24f)))
+    }
+}
 
 /** Observatory capsule onboarding cadence (preserved for LunariumApp). */
 internal fun evaluateOnboardingAccent(entryCount: Int, hasTapped: Boolean): OnboardingAccentMode = when {
@@ -92,7 +129,7 @@ internal fun evaluateDeepZoomCrossing(zoom: Float, armed: Boolean): Pair<Boolean
     }
 }
 
-/** Comet rim routing: button runs 5 laps in both modes; FULL_HINT adds an asynchronous pill rim. */
+/** Comet rim routing: button runs 3 laps in both modes; FULL_HINT adds a 1-lap pill rim. */
 internal fun resolveTelescopeCometRimTarget(
     mode: OnboardingAccentMode,
     toastVisible: Boolean,
@@ -115,6 +152,19 @@ internal fun shouldShowTelescopeStabilizerHint(
     reducedMotion: Boolean,
 ): Boolean = !hintAlreadySeen && !atmosphereStabilized && !reducedMotion
 
+internal fun shouldTriggerIdleStabilizerHint(
+    zoom: Float,
+    atmosphereStabilized: Boolean,
+    reducedMotion: Boolean,
+    currentMode: OnboardingAccentMode,
+    shownInCurrentDeepZoom: Boolean,
+): Boolean = zoom.isFinite() &&
+    zoom > TELESCOPE_DEEP_ZOOM_TRIGGER &&
+    !atmosphereStabilized &&
+    !reducedMotion &&
+    currentMode == OnboardingAccentMode.NONE &&
+    !shownInCurrentDeepZoom
+
 @Composable
 internal fun TelescopeStabilizerHintPill(
     visible: Boolean,
@@ -130,33 +180,43 @@ internal fun TelescopeStabilizerHintPill(
         exit = fadeOut(tween(300)),
         modifier = modifier,
     ) {
-        Box {
+        Box(contentAlignment = Alignment.Center) {
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
                     .background(TELESCOPE_GLASS_BG)
                     .border(TELESCOPE_CONTROL_BORDER_WIDTH, HINT_PILL_LIGHT_HAIRLINE, CircleShape)
                     .clickable(role = Role.Button, onClick = onDismiss)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             ) {
                 Box(Modifier.size(6.dp).clip(CircleShape).background(LunariumColors.AccentGold.copy(alpha = 0.85f)))
                 Text(
                     text = telescopeStabilizerHintText(lang),
                     color = TELESCOPE_SILVER_TEXT,
                     fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
+                    ),
                 )
             }
             GoldenCometRimOverlay(
                 active = showCometRim,
                 reducedMotion = reducedMotion,
-                repeat = true,
+                repeat = false,
                 modifier = Modifier.matchParentSize(),
                 lapMs = TELESCOPE_PILL_COMET_LAP_MS,
+                laps = TELESCOPE_PILL_COMET_LAPS,
                 phaseOffset = TELESCOPE_PILL_COMET_PHASE_OFFSET,
             )
         }
@@ -175,6 +235,7 @@ internal fun TelescopeStabilizerButtonWithRim(
     lapMs: Long = TELESCOPE_BUTTON_COMET_LAP_MS,
     laps: Int = TELESCOPE_BUTTON_COMET_LAPS,
     phaseOffset: Float = 0f,
+    startDelayMs: Long = 0L,
 ) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         TelescopeStabilizerButton(stabilized = stabilized, lang = lang, onClick = onClick)
@@ -186,6 +247,8 @@ internal fun TelescopeStabilizerButtonWithRim(
             lapMs = lapMs,
             laps = laps,
             phaseOffset = phaseOffset,
+            startDelayMs = startDelayMs,
+            closingContour = true,
         )
     }
 }
@@ -199,6 +262,8 @@ private fun GoldenCometRimOverlay(
     lapMs: Long = TELESCOPE_BUTTON_COMET_LAP_MS,
     laps: Int = TELESCOPE_BUTTON_COMET_LAPS,
     phaseOffset: Float = 0f,
+    startDelayMs: Long = 0L,
+    closingContour: Boolean = false,
 ) {
     if (!active) return
     val rimPath = remember { Path() }
@@ -207,15 +272,7 @@ private fun GoldenCometRimOverlay(
 
     if (reducedMotion) {
         Canvas(modifier = modifier) {
-            val inset = 0.5.dp.toPx()
-            if (size.width <= inset * 2f || size.height <= inset * 2f) return@Canvas
-            val radius = (size.height * 0.5f - inset).coerceAtLeast(0f)
-            rimPath.reset()
-            rimPath.addRoundRect(
-                RoundRect(inset, inset, size.width - inset, size.height - inset, CornerRadius(radius, radius)),
-                Path.Direction.Clockwise,
-            )
-            drawPath(rimPath, LunariumColors.AccentGold.copy(alpha = 0.68f), style = Stroke(width = 1.25.dp.toPx()))
+            if (buildRimPath(rimPath)) drawPath(rimPath, LunariumColors.AccentGold.copy(alpha = 0.68f), style = Stroke(width = 1.25.dp.toPx()))
         }
         return
     }
@@ -231,44 +288,48 @@ private fun GoldenCometRimOverlay(
         )
         p
     } else {
-        val p = remember(safeLapMs, laps) { Animatable(0f) }
-        LaunchedEffect(safeLapMs, laps) {
-            for (lap in 0 until laps.coerceAtLeast(1)) {
-                p.snapTo(0f)
-                p.animateTo(1f, tween(safeLapMs, easing = LinearEasing))
-            }
+        val safeDelayMs = startDelayMs.coerceAtLeast(0L)
+        val p = remember(safeLapMs, laps, safeDelayMs) { Animatable(0f) }
+        LaunchedEffect(safeLapMs, laps, safeDelayMs) {
+            if (safeDelayMs > 0L) delay(safeDelayMs)
+            repeat(laps.coerceAtLeast(1)) { p.snapTo(0f); p.animateTo(1f, tween(safeLapMs, easing = LinearEasing)) }
         }
         p.value
     }
 
-    val lapProgress = ((rawProgress + phaseOffset) % 1f + 1f) % 1f
-    val smoothProgress = lapProgress * lapProgress * (3f - 2f * lapProgress)
-    val fadeIn = (lapProgress / 0.14f).coerceIn(0f, 1f)
-    val fadeOut = ((1f - lapProgress) / 0.22f).coerceIn(0f, 1f)
-    val sweepAlpha = 0.78f * fadeIn * fadeOut
-    if (sweepAlpha <= 0.01f) return
-
-    Canvas(modifier = modifier) {
-        drawGoldenCometRim(rimPath, segmentPath, pathMeasure, smoothProgress, sweepAlpha)
+    if (closingContour) {
+        val span = computeClosingContourSpan(rawProgress)
+        if (span.glowAlpha <= 0.01f) return
+        Canvas(modifier = modifier) { drawClosingContourRim(rimPath, segmentPath, pathMeasure, span) }
+        return
     }
+
+    val lapProgress = ((rawProgress + phaseOffset) % 1f + 1f) % 1f
+    val envProgress = if (repeat) lapProgress else rawProgress
+    val smoothProgress = if (repeat) smoothstep01(lapProgress) else ((smoothstep01(rawProgress) + phaseOffset) % 1f + 1f) % 1f
+    val sweepAlpha = 0.78f * (envProgress / 0.14f).coerceIn(0f, 1f) * ((1f - envProgress) / 0.22f).coerceIn(0f, 1f)
+    if (sweepAlpha <= 0.01f) return
+    Canvas(modifier = modifier) { drawGoldenCometRim(rimPath, segmentPath, pathMeasure, smoothProgress, sweepAlpha) }
 }
 
-private fun DrawScope.drawGoldenCometRim(
-    rimPath: Path,
-    segmentPath: Path,
-    pathMeasure: PathMeasure,
-    progress: Float,
-    alpha: Float,
-) {
-    val strokePx = 1.65.dp.toPx()
+private fun DrawScope.buildRimPath(rimPath: Path): Boolean {
     val inset = 0.5.dp.toPx()
-    if (size.width <= inset * 2f || size.height <= inset * 2f) return
-    val radius = (size.height * 0.5f - inset).coerceAtLeast(0f)
+    if (size.width <= inset * 2f || size.height <= inset * 2f) return false
+    val r = (size.height * 0.5f - inset).coerceAtLeast(0f)
     rimPath.reset()
-    rimPath.addRoundRect(
-        RoundRect(inset, inset, size.width - inset, size.height - inset, CornerRadius(radius, radius)),
-        Path.Direction.Clockwise,
-    )
+    rimPath.addRoundRect(RoundRect(inset, inset, size.width - inset, size.height - inset, CornerRadius(r, r)), Path.Direction.Clockwise)
+    return true
+}
+
+private fun DrawScope.drawRimTipGlow(pathMeasure: PathMeasure, dist: Float, strokePx: Float, alpha: Float, glowScale: Float, coreScale: Float) {
+    val pos = pathMeasure.getPosition(dist)
+    drawCircle(Brush.radialGradient(listOf(Color(0xFFFFE59E).copy(alpha = alpha * 0.54f), Color.Transparent), pos, strokePx * glowScale), strokePx * glowScale, pos)
+    drawCircle(Color(0xFFFFF8DF).copy(alpha = alpha), strokePx * coreScale, pos)
+}
+
+private fun DrawScope.drawGoldenCometRim(rimPath: Path, segmentPath: Path, pathMeasure: PathMeasure, progress: Float, alpha: Float) {
+    val strokePx = 1.65.dp.toPx()
+    if (!buildRimPath(rimPath)) return
     pathMeasure.setPath(rimPath, forceClosed = true)
     val totalLen = pathMeasure.length
     if (totalLen <= 0f) return
@@ -288,18 +349,32 @@ private fun DrawScope.drawGoldenCometRim(
         val segW = strokePx * (0.40f + 0.72f * frac)
         when {
             d1 <= 0f -> drawSeg(totalLen + d0, totalLen + d1, segCol, segW)
-            d0 < 0f -> {
-                drawSeg(totalLen + d0, totalLen, segCol, segW)
-                drawSeg(0f, d1, segCol, segW)
-            }
+            d0 < 0f -> { drawSeg(totalLen + d0, totalLen, segCol, segW); drawSeg(0f, d1, segCol, segW) }
             else -> drawSeg(d0, d1, segCol, segW)
         }
     }
-    val headPos = pathMeasure.getPosition(headDist)
-    drawCircle(
-        Brush.radialGradient(listOf(Color(0xFFFFE59E).copy(alpha = alpha * 0.52f), Color.Transparent), headPos, strokePx * 3.0f),
-        radius = strokePx * 3.0f,
-        center = headPos,
-    )
-    drawCircle(Color(0xFFFFF8DF).copy(alpha = alpha), radius = strokePx * 1.05f, center = headPos)
+    drawRimTipGlow(pathMeasure, headDist, strokePx, alpha, glowScale = 3.0f, coreScale = 1.05f)
+}
+
+private fun DrawScope.drawClosingContourRim(rimPath: Path, segmentPath: Path, pathMeasure: PathMeasure, span: ClosingContourSpan) {
+    val strokePx = 1.6.dp.toPx()
+    if (!buildRimPath(rimPath)) return
+    pathMeasure.setPath(rimPath, forceClosed = true)
+    val totalLen = pathMeasure.length
+    if (totalLen <= 0f) return
+    if (span.startFraction <= 0.001f && span.endFraction >= 0.999f) {
+        val boost = ((span.glowAlpha - 0.85f) / 0.10f).coerceIn(0f, 1f)
+        drawPath(rimPath, LunariumColors.AccentGold.copy(alpha = span.glowAlpha * 0.28f), style = Stroke(width = strokePx * 2.5f))
+        drawPath(rimPath, lerp(LunariumColors.AccentGold, Color(0xFFFFF0BD), boost * 0.55f).copy(alpha = span.glowAlpha * 0.95f), style = Stroke(width = strokePx * 1.12f))
+        return
+    }
+    val startDist = (span.startFraction.coerceIn(0f, 1f) * totalLen).coerceIn(0f, totalLen)
+    val endDist = (span.endFraction.coerceIn(0f, 1f) * totalLen).coerceIn(startDist, totalLen)
+    if (endDist <= startDist + 0.5f) return
+    segmentPath.reset()
+    if (pathMeasure.getSegment(startDist, endDist, segmentPath, true)) {
+        drawPath(segmentPath, LunariumColors.AccentGold.copy(alpha = span.glowAlpha * 0.26f), style = Stroke(width = strokePx * 2.35f, cap = StrokeCap.Round))
+        drawPath(segmentPath, lerp(LunariumColors.AccentGold, Color(0xFFFFF0BD), 0.35f).copy(alpha = span.glowAlpha * 0.94f), style = Stroke(width = strokePx, cap = StrokeCap.Round))
+    }
+    if (span.endFraction < 0.999f) drawRimTipGlow(pathMeasure, endDist, strokePx, span.glowAlpha, glowScale = 2.8f, coreScale = 0.95f)
 }

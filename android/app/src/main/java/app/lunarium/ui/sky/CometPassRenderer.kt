@@ -145,6 +145,29 @@ internal fun cometTapHitDistance(tap: Offset, pass: CometPass, width: Float, hei
     return best
 }
 
+internal fun lerpCometColorSet(a: CometColorSet, b: CometColorSet, t: Float): CometColorSet {
+    val k = t.coerceIn(0f, 1f)
+    if (k <= 0f) return a
+    if (k >= 1f) return b
+    return CometColorSet(
+        lerp(a.comaCore, b.comaCore, k), lerp(a.comaHalo, b.comaHalo, k),
+        lerp(a.ionCore, b.ionCore, k), lerp(a.ionOuter, b.ionOuter, k),
+        lerp(a.dustInner, b.dustInner, k), lerp(a.dustOuter, b.dustOuter, k),
+    )
+}
+
+internal fun resolveCometColorsAndSplit(
+    pass: CometPass, paletteOverride: CometPalette?, colorBlend: Float, sessionSalt: Int,
+): Pair<CometColorSet, Float> {
+    val tapBlend = if (paletteOverride != null) colorBlend.coerceIn(0f, 1f) else 0f
+    val natural = naturalCometShimmer(pass, sessionSalt)
+    val baseSplit = natural?.blend ?: 0f
+    val baseColors = if (natural != null) blendCometSplitColors(pass.palette, natural.duo, natural.blend) else blendCometPalette(pass.palette, null, 0f)
+    if (paletteOverride == null || tapBlend <= 0f) return baseColors to baseSplit
+    val tapTarget = blendCometSplitColors(pass.palette, splitDuoForPalette(paletteOverride), 1f)
+    return lerpCometColorSet(baseColors, tapTarget, tapBlend) to (baseSplit + (1f - baseSplit) * tapBlend)
+}
+
 internal fun DrawScope.drawCometPass(
     pass: CometPass, flareBoost: Float = 0f, paletteOverride: CometPalette? = null,
     sparkProgress: Float = -1f, sparkSeed: Int = 0,
@@ -155,16 +178,10 @@ internal fun DrawScope.drawCometPass(
     if (fade <= 0.005f) return
     val profile = cometProfileFor(pass.shape)
     val tapBlend = if (paletteOverride != null) colorBlend.coerceIn(0f, 1f) else 0f
-    val natural = if (tapBlend <= 0.001f) naturalCometShimmer(pass, sessionSalt) else null
-    val splitBlend = if (tapBlend > 0.001f) tapBlend else natural?.blend ?: 0f
-    val colors = when {
-        tapBlend > 0.001f -> blendCometSplitColors(pass.palette, splitDuoForPalette(paletteOverride!!), tapBlend)
-        natural != null -> blendCometSplitColors(pass.palette, natural.duo, natural.blend)
-        else -> blendCometPalette(pass.palette, null, 0f)
-    }
+    val (colors, splitBlend) = resolveCometColorsAndSplit(pass, paletteOverride, tapBlend, sessionSalt)
     val flare = flareBoost.coerceIn(0f, 1f)
     val shimmer = if (pass.gossamerBoost) 1.12f + 0.10f * sin(pass.elapsed * 2.1f) else 1f
-    val boost = ((1f + 0.24f * flare + 0.08f * (sparkIntensity.coerceIn(1f, 1.5f) - 1f)) * shimmer).coerceAtMost(1.36f)
+    val boost = ((1f + 0.24f * flare + 0.08f * (sparkIntensity.coerceIn(1f, 1.5f) - 1f) * tapBlend) * shimmer).coerceAtMost(1.36f)
     val (p, angRad) = cometHeadAndHeading(pass, size.width, size.height, density)
     val curve = cometTrailCurve(pass, density, flare)
     withTransform({ translate(p.x, p.y); rotate(angRad * (180f / PI.toFloat()), pivot = Offset.Zero) }) {
@@ -208,13 +225,13 @@ private fun DrawScope.drawDustMist(
     alphaMul: Float, colors: CometColorSet, colorBlend: Float,
 ) {
     if (profile.dustOuterAlpha <= 0f && profile.dustInnerAlpha <= 0f && profile.dustHaloAlpha <= 0f) return
-    val mistAlphaMul = alphaMul * (1f + 0.35f * colorBlend.coerceIn(0f, 1f))
-    val warmBias = profile.dustWarmBias * (1f - colorBlend.coerceIn(0f, 1f))
-    val amberShift = if (pass.shape == CometShape.CRESCENT_AMBER_SWEEP) warmBias else 0f
-    val innerTint = if (amberShift > 0.01f) AMBER_DUST_INNER_TINT else WARM_DUST_INNER_TINT
-    val outerTint = if (amberShift > 0.01f) AMBER_DUST_OUTER_TINT else WARM_DUST_OUTER_TINT
-    val dustInnerCol = if (warmBias > 0.01f) lerp(colors.dustInner, innerTint, warmBias) else colors.dustInner
-    val dustOuterCol = if (warmBias > 0.01f) lerp(colors.dustOuter, outerTint, warmBias) else colors.dustOuter
+    val cb = colorBlend.coerceIn(0f, 1f)
+    val mistAlphaMul = alphaMul * (1f + 0.35f * cb)
+    val warmBias = (profile.dustWarmBias * (1f - cb)).coerceIn(0f, 1f)
+    val innerTint = if (pass.shape == CometShape.CRESCENT_AMBER_SWEEP) AMBER_DUST_INNER_TINT else WARM_DUST_INNER_TINT
+    val outerTint = if (pass.shape == CometShape.CRESCENT_AMBER_SWEEP) AMBER_DUST_OUTER_TINT else WARM_DUST_OUTER_TINT
+    val dustInnerCol = lerp(colors.dustInner, innerTint, warmBias)
+    val dustOuterCol = lerp(colors.dustOuter, outerTint, warmBias)
     val steps = if (pass.shape == CometShape.MISTY_TEARDROP) 18 else 30
     val stepSpan = curve.dustLen / steps
     val halfFan = pass.dustFanWidthDp * 0.94f * density
@@ -267,15 +284,16 @@ private fun DrawScope.drawIonMist(
     val hasAnyIon = profile.ionOuterAlpha > 0f || profile.ionCoreAlpha > 0f ||
         profile.secondaryProngAlpha > 0f || profile.wingAlpha > 0f || profile.antiTailAlpha > 0f
     if (!hasAnyIon) return
-    val mistAlphaMul = alphaMul * (1f + 0.35f * colorBlend.coerceIn(0f, 1f))
-    val tealBias = profile.ionTealBias * (1f - colorBlend.coerceIn(0f, 1f))
-    val ionCoreCol = if (tealBias > 0.01f) lerp(colors.ionCore, TEAL_ION_CORE_TINT, tealBias) else colors.ionCore
-    val ionOuterCol = if (tealBias > 0.01f) lerp(colors.ionOuter, TEAL_ION_OUTER_TINT, tealBias) else colors.ionOuter
+    val cb = colorBlend.coerceIn(0f, 1f)
+    val mistAlphaMul = alphaMul * (1f + 0.35f * cb)
+    val tealBias = (profile.ionTealBias * (1f - cb)).coerceIn(0f, 1f)
+    val ionCoreCol = lerp(colors.ionCore, TEAL_ION_CORE_TINT, tealBias)
+    val ionOuterCol = lerp(colors.ionOuter, TEAL_ION_OUTER_TINT, tealBias)
     val coreBoost = if (pass.gossamerBoost) 1.20f else 1f
     if (profile.parallelGapDp > 0f) {
         val halfGap = profile.parallelGapDp * 0.5f * pass.scale * density
-        val secOuter = if (colorBlend > 0.01f) lerp(ionOuterCol, colors.dustOuter, colorBlend) else ionOuterCol
-        val secCore = if (colorBlend > 0.01f) lerp(ionCoreCol, colors.dustInner, colorBlend) else ionCoreCol
+        val secOuter = lerp(ionOuterCol, colors.dustOuter, cb)
+        val secCore = lerp(ionCoreCol, colors.dustInner, cb)
         drawRayPuffs(curve.ionLen, 0f, 22, 1.9f, profile.ionWidenDp, pass.scale, ionOuterCol, profile.ionOuterAlpha * mistAlphaMul, yOffsetPx = -halfGap)
         drawRayPuffs(curve.ionLen, 0f, 22, 1.1f, profile.ionWidenDp * 0.5f, pass.scale, ionCoreCol, profile.ionCoreAlpha * coreBoost * mistAlphaMul, yOffsetPx = -halfGap)
         drawRayPuffs(curve.ionLen * profile.secondaryProngLenMul, 0f, 20, 1.9f, profile.ionWidenDp, pass.scale, secOuter, profile.secondaryProngAlpha * 0.85f * mistAlphaMul, yOffsetPx = halfGap)
@@ -300,23 +318,23 @@ private fun DrawScope.drawIonMist(
         val forkSign = if (pass.bendFrac >= 0f) -1f else 1f
         val rays = if (isForked) floatArrayOf(forkSign * profile.secondaryProngAngleOffsetRad, -forkSign * (profile.ionSplayRad * 0.55f))
             else floatArrayOf(-profile.ionSplayRad, profile.ionSplayRad)
-        val secCol = if (colorBlend > 0.01f) lerp(ionOuterCol, colors.dustInner, colorBlend) else ionOuterCol
+        val secCol = lerp(ionOuterCol, colors.dustInner, cb)
         for (idx in rays.indices) {
             val rayAlpha = if (isForked && idx == 0) profile.secondaryProngAlpha else profile.secondaryProngAlpha * 0.68f
-            val rayCol = if (isForked && idx == 0) secCol else if (colorBlend > 0.01f) lerp(ionOuterCol, colors.dustOuter, colorBlend * 0.7f) else ionOuterCol
+            val rayCol = if (isForked && idx == 0) secCol else lerp(ionOuterCol, colors.dustOuter, cb * 0.7f)
             drawRayPuffs(subLen, rays[idx], 16, 1.9f, 3.2f, pass.scale, rayCol, rayAlpha * mistAlphaMul)
         }
     }
     if (profile.wingAlpha > 0f && profile.wingLenMul > 0f) {
         val wingLen = curve.ionLen * profile.wingLenMul
-        val wingCol = if (colorBlend > 0.01f) lerp(ionOuterCol, colors.dustInner, colorBlend) else ionOuterCol
+        val wingCol = lerp(ionOuterCol, colors.dustInner, cb)
         drawRayPuffs(wingLen, profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
         drawRayPuffs(wingLen, -profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
     }
     if (profile.antiTailAlpha > 0f && profile.antiTailLenMul > 0f) {
         val antiLen = curve.ionLen * profile.antiTailLenMul
-        val antiCol = if (colorBlend > 0.01f) lerp(ionOuterCol, colors.dustOuter, colorBlend) else ionOuterCol
-        val antiCore = if (colorBlend > 0.01f) lerp(colors.comaCore, colors.dustInner, colorBlend * 0.85f) else colors.comaCore
+        val antiCol = lerp(ionOuterCol, colors.dustOuter, cb)
+        val antiCore = lerp(colors.comaCore, colors.dustInner, cb * 0.85f)
         drawRayPuffs(antiLen, 0f, 10, 1.8f, -0.7f, pass.scale, antiCol, profile.antiTailAlpha * 0.70f * mistAlphaMul, forward = true)
         drawRayPuffs(antiLen * 0.90f, 0f, 10, 1.0f, -0.4f, pass.scale, antiCore, profile.antiTailAlpha * mistAlphaMul, forward = true)
     }
@@ -342,10 +360,9 @@ private fun DrawScope.drawCometDustMotes(pass: CometPass, profile: CometProfileS
 private fun DrawScope.drawCometComa(pass: CometPass, profile: CometProfileSpec, fade: Float, flare: Float, colors: CometColorSet, splitBlend: Float = 0f) {
     val comaAlpha = (fade * (1f + 0.18f * flare)).coerceAtMost(0.96f)
     val isDustDominant = profile.ionCoreAlpha <= 0f && profile.dustOuterAlpha > 0f
-    val outerTint = if (splitBlend > 0.01f) {
-        if (isDustDominant) lerp(colors.ionOuter, colors.ionCore, splitBlend * 0.45f) else lerp(colors.ionOuter, colors.dustOuter, splitBlend * 0.85f)
-    } else colors.ionOuter
-    val haloTint = if (splitBlend > 0.01f && isDustDominant) lerp(colors.comaHalo, colors.ionCore, splitBlend * 0.55f) else colors.comaHalo
+    val sb = splitBlend.coerceIn(0f, 1f)
+    val outerTint = if (isDustDominant) lerp(colors.ionOuter, colors.ionCore, sb * 0.45f) else lerp(colors.ionOuter, colors.dustOuter, sb * 0.85f)
+    val haloTint = if (isDustDominant) lerp(colors.comaHalo, colors.ionCore, sb * 0.55f) else colors.comaHalo
     val outerR = 16.5f * profile.comaOuterScale * pass.scale * (1f + 0.16f * flare) * density
     drawCircle(Brush.radialGradient(0.00f to colors.comaCore.copy(alpha = profile.comaPeakAlpha * comaAlpha), 0.30f to haloTint.copy(alpha = 0.28f * comaAlpha), 0.64f to outerTint.copy(alpha = 0.12f * comaAlpha), 1.00f to Color.Transparent, center = Offset.Zero, radius = outerR), outerR, Offset.Zero)
     val midR = 7.8f * (0.55f + 0.45f * profile.comaOuterScale) * pass.scale * (1f + 0.12f * flare) * density

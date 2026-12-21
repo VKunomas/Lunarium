@@ -146,7 +146,9 @@ fun MoonBinocularsOverlay(
     var cratersExpanded by remember { mutableStateOf(false) }
     var atmosphereStabilized by remember(reducedMotion) { mutableStateOf(reducedMotion) }
     var deepZoomArmed by rememberSaveable { mutableStateOf(true) }
+    var deepZoomIdleHintShown by rememberSaveable { mutableStateOf(false) }
     var stabilizerAccentMode by rememberSaveable { mutableStateOf(OnboardingAccentMode.NONE) }
+    var pendingAccentMode by remember { mutableStateOf(OnboardingAccentMode.NONE) }
     var atmosphereToastSeq by remember { mutableIntStateOf(0) }
     var showAtmosphereToast by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
@@ -193,19 +195,44 @@ fun MoonBinocularsOverlay(
         showAtmosphereToast = false
     }
     LaunchedEffect(zoom, reducedMotion, atmosphereStabilized) {
+        if (zoom < TELESCOPE_DEEP_ZOOM_REARM) deepZoomIdleHintShown = false
         if (reducedMotion || atmosphereStabilized) {
             if (!deepZoomArmed && zoom < TELESCOPE_DEEP_ZOOM_REARM) deepZoomArmed = true
+            if (atmosphereStabilized) deepZoomIdleHintShown = true
             return@LaunchedEffect
         }
         val (triggered, nextArmed) = evaluateDeepZoomCrossing(zoom, deepZoomArmed)
         deepZoomArmed = nextArmed
         if (triggered) {
             val (count, tapped) = UserProfilePrefs.recordTelescopeDeepZoomEntry(context)
-            stabilizerAccentMode = evaluateTelescopeStabilizerAccent(count, tapped)
+            val candidate = evaluateTelescopeStabilizerAccent(count, tapped)
+            if (candidate != OnboardingAccentMode.NONE) pendingAccentMode = candidate
+        }
+    }
+    val inDeepZoom = zoom > TELESCOPE_DEEP_ZOOM_TRIGGER
+    LaunchedEffect(pendingAccentMode, inDeepZoom, atmosphereStabilized, reducedMotion) {
+        if (pendingAccentMode == OnboardingAccentMode.NONE) return@LaunchedEffect
+        if (!inDeepZoom || atmosphereStabilized || reducedMotion) {
+            pendingAccentMode = OnboardingAccentMode.NONE
+            return@LaunchedEffect
+        }
+        delay(TELESCOPE_STABILIZER_ZOOM_LEAD_DELAY_MS)
+        if (zoom > TELESCOPE_DEEP_ZOOM_TRIGGER && !atmosphereStabilized && !reducedMotion) {
+            stabilizerAccentMode = pendingAccentMode
+        }
+        pendingAccentMode = OnboardingAccentMode.NONE
+    }
+    LaunchedEffect(inDeepZoom, atmosphereStabilized, reducedMotion, deepZoomIdleHintShown) {
+        if (!shouldTriggerIdleStabilizerHint(zoom, atmosphereStabilized, reducedMotion, stabilizerAccentMode, deepZoomIdleHintShown)) return@LaunchedEffect
+        delay(TELESCOPE_STABILIZER_IDLE_HINT_DELAY_MS)
+        if (shouldTriggerIdleStabilizerHint(zoom, atmosphereStabilized, reducedMotion, stabilizerAccentMode, deepZoomIdleHintShown)) {
+            stabilizerAccentMode = OnboardingAccentMode.FULL_HINT
+            deepZoomIdleHintShown = true
         }
     }
     LaunchedEffect(stabilizerAccentMode) {
         if (stabilizerAccentMode == OnboardingAccentMode.NONE) return@LaunchedEffect
+        deepZoomIdleHintShown = true
         val timeoutMs = if (stabilizerAccentMode == OnboardingAccentMode.FULL_HINT) {
             TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS
         } else {
@@ -333,8 +360,10 @@ fun MoonBinocularsOverlay(
                     repeatComet = false,
                     lapMs = TELESCOPE_BUTTON_COMET_LAP_MS,
                     laps = TELESCOPE_BUTTON_COMET_LAPS,
+                    startDelayMs = if (stabilizerAccentMode == OnboardingAccentMode.FULL_HINT) TELESCOPE_BUTTON_HANDOFF_DELAY_MS else 0L,
                     onClick = {
                         LunariumHaptics.tickSoftTap(view)
+                        pendingAccentMode = OnboardingAccentMode.NONE
                         stabilizerAccentMode = OnboardingAccentMode.NONE
                         UserProfilePrefs.markTelescopeStabilizerTapped(context)
                         atmosphereStabilized = !atmosphereStabilized

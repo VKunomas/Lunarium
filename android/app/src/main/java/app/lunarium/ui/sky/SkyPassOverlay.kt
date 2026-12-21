@@ -18,19 +18,14 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.random.Random
 
-internal const val SPUTNIK_AURA_BLOOM_SEC = 0.40f
-internal const val SPUTNIK_AURA_HOLD_END_SEC = 8.40f
-internal const val SPUTNIK_AURA_FADE_END_SEC = 12.40f
+internal const val SPUTNIK_AURA_BLOOM_SEC = 0.28f
+internal const val SPUTNIK_AURA_HOLD_END_SEC = 1.00f
+internal const val SPUTNIK_AURA_FADE_END_SEC = 3.40f
 internal const val COMET_SPARK_DURATION_SEC = 0.85f
 internal const val COMET_FLARE_DURATION_SEC = 0.60f
+internal const val COMET_COLOR_EASE_IN_SEC = 0.10f
 
-internal data class CometWarmupSpec(
-    val stage: Int,
-    val holdSec: Float,
-    val fadeSec: Float,
-    val totalSec: Float,
-    val sparkIntensity: Float,
-)
+internal data class CometWarmupSpec(val stage: Int, val holdSec: Float, val fadeSec: Float, val totalSec: Float, val sparkIntensity: Float)
 
 internal fun cometWarmupSpecForStage(stage: Int): CometWarmupSpec = when {
     stage <= 1 -> CometWarmupSpec(stage = 1, holdSec = 0.45f, fadeSec = 1.15f, totalSec = 1.60f, sparkIntensity = 1.00f)
@@ -55,6 +50,10 @@ internal fun computeCometColorBlend(
     val spec = cometWarmupSpecForStage(stage)
     val dt = nowSec - stageStartSec
     return when {
+        dt < COMET_COLOR_EASE_IN_SEC -> {
+            val u = (dt / COMET_COLOR_EASE_IN_SEC).coerceIn(0f, 1f)
+            u * u * (3f - 2f * u)
+        }
         dt <= spec.holdSec -> 1f
         dt < spec.totalSec -> {
             val inv = (1f - (dt - spec.holdSec) / spec.fadeSec).coerceIn(0f, 1f)
@@ -65,31 +64,45 @@ internal fun computeCometColorBlend(
 }
 
 internal fun effectiveCometWarmupStage(
-    nowSec: Float,
-    stageStartSec: Float,
-    stage: Int,
-    currentPassId: Int,
-    activePassId: Int,
-): Int = if (computeCometColorBlend(nowSec, stageStartSec, stage, currentPassId, activePassId) > 0f) stage.coerceIn(1, 3) else 0
+    nowSec: Float, stageStartSec: Float, stage: Int, currentPassId: Int, activePassId: Int,
+): Int = if (activePassId == currentPassId && stage > 0 && stageStartSec >= 0f && nowSec >= stageStartSec &&
+    nowSec - stageStartSec < cometWarmupSpecForStage(stage).totalSec
+) stage.coerceIn(1, 3) else 0
 
 internal object SkySessionClock {
-    var sessionSalt by mutableIntStateOf(Random.nextInt(1, 10_000))
-    var cometResumeEpoch by mutableIntStateOf(0)
+    private const val PREFS_NAME = "lunarium_prefs"
+    private const val KEY_SPUTNIK_LAST_DAY = "sputnik_last_launch_day"
+    var sessionSalt by mutableIntStateOf(Random.nextInt(1, 10_000)); var cometResumeEpoch by mutableIntStateOf(0)
+    var isFirstLaunchToday by mutableStateOf(true)
+    private var dailyLaunchInitialized = false
+    private var auroraLockKey: Long = Long.MIN_VALUE; private var auroraLockValue: Boolean = false
     var sessionSec by mutableFloatStateOf(0f); var frameTimeSec by mutableFloatStateOf(0f)
     var sputnikTapTimeSec by mutableFloatStateOf(-100f); var sputnikTapPassId by mutableIntStateOf(-1)
     var sputnikGoldenTapTimeSec by mutableFloatStateOf(-100f); var sputnikGoldenPassId by mutableIntStateOf(-1)
-    var activeMoonPhase by mutableDoubleStateOf(0.0)
-    var activeForegroundMeteors: List<MeteorItem> = emptyList()
+    var activeMoonPhase by mutableDoubleStateOf(0.0); var activeForegroundMeteors: List<MeteorItem> = emptyList()
+
+    fun ensureDailyLaunchState(context: Context) {
+        if (dailyLaunchInitialized) return
+        val cal = java.util.Calendar.getInstance()
+        val today = String.format(java.util.Locale.US, "%04d-%02d-%02d", cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH))
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        isFirstLaunchToday = prefs.getString(KEY_SPUTNIK_LAST_DAY, null) != today
+        prefs.edit().putString(KEY_SPUTNIK_LAST_DAY, today).apply(); dailyLaunchInitialized = true
+    }
+
+    fun unlockedAuroraForPass(passId: Int, currentUnlocked: Boolean): Boolean {
+        val key = (cometResumeEpoch.toLong() shl 32) or (passId.toLong() and 0xFFFF_FFFFL)
+        if (auroraLockKey != key) { auroraLockKey = key; auroraLockValue = currentUnlocked }
+        return auroraLockValue
+    }
 
     fun advanceCometSession() {
-        cometResumeEpoch += 1
-        val next = (sessionSalt + 1) and 0x7FFF_FFFF
-        sessionSalt = if (next == 0) 1 else next
+        cometResumeEpoch += 1; auroraLockKey = Long.MIN_VALUE
+        val next = (sessionSalt + 1) and 0x7FFF_FFFF; sessionSalt = if (next == 0) 1 else next
     }
 
     fun resetPassInteractions() {
-        sputnikTapTimeSec = -100f; sputnikTapPassId = -1
-        sputnikGoldenTapTimeSec = -100f; sputnikGoldenPassId = -1
+        sputnikTapTimeSec = -100f; sputnikTapPassId = -1; sputnikGoldenTapTimeSec = -100f; sputnikGoldenPassId = -1
     }
 }
 
@@ -134,7 +147,7 @@ internal object SkyCometTapState {
         computeCometColorBlend(nowSec, warmupStartSec, warmupStage, passId, palettePassId)
 
     fun paletteFor(passId: Int, nowSec: Float = SkySessionClock.frameTimeSec): CometPalette? =
-        if (colorBlendFor(passId, nowSec) > 0f) TAP_SHIFT_PALETTES[tapPaletteIdx] else null
+        if (effectiveCometWarmupStage(nowSec, warmupStartSec, warmupStage, passId, palettePassId) > 0) TAP_SHIFT_PALETTES[tapPaletteIdx] else null
 
     fun sparkIntensityFor(passId: Int, nowSec: Float = SkySessionClock.frameTimeSec): Float {
         val stage = effectiveCometWarmupStage(nowSec, warmupStartSec, warmupStage, passId, palettePassId)
@@ -210,7 +223,7 @@ internal fun computeCometFlareBoost(
 }
 
 internal fun currentSputnikPulse(passId: Int): Float = if (passId == SkySessionClock.sputnikTapPassId) {
-    ((SkySessionClock.frameTimeSec - SkySessionClock.sputnikTapTimeSec) / 0.90f).takeIf { it in 0f..1f } ?: -1f
+    ((SkySessionClock.frameTimeSec - SkySessionClock.sputnikTapTimeSec) / SPUTNIK_TAP_PATTERN_DURATION_SEC).takeIf { it in 0f..1f } ?: -1f
 } else -1f
 
 internal fun currentSputnikGoldenAura(passId: Int): Float = computeSputnikGoldenAuraStrength(
@@ -257,14 +270,24 @@ internal fun triggerSputnikCatch(
         scope.launch {
             LunariumHaptics.playSputnikBeep(view) {
                 SystemClock.elapsedRealtime() - tappedAtMs < beaconMs &&
-                    sputnikPassAt(SkySessionClock.sessionSec)?.passId == passId
+                currentSessionSputnik()?.passId == passId
             }
         }
     }
 }
 
-private fun currentOverlayComet(): CometPass? =
-    cometPassAt(SkySessionClock.sessionSec, SkyRewards.cometCatches >= 1, SkySessionClock.sessionSalt, SkySessionClock.activeMoonPhase)
+internal fun currentSessionSputnik(sessionSec: Float = SkySessionClock.sessionSec): SputnikPass? =
+    sputnikPassAt(sessionSec, SkySessionClock.sessionSalt, SkySessionClock.isFirstLaunchToday)
+
+internal fun currentSessionComet(
+    sessionSec: Float = SkySessionClock.sessionSec,
+    moonPhase: Double = SkySessionClock.activeMoonPhase,
+): CometPass? {
+    val probe = cometPassAt(sessionSec, false, SkySessionClock.sessionSalt, moonPhase) ?: return null
+    return if (SkySessionClock.unlockedAuroraForPass(probe.passId, SkyRewards.cometCatches >= 1)) {
+        cometPassAt(sessionSec, true, SkySessionClock.sessionSalt, moonPhase)
+    } else probe
+}
 
 @Composable
 internal fun Modifier.skyCometTapPass(enabled: Boolean, activeTabIndex: Int = -1): Modifier {
@@ -280,7 +303,7 @@ internal fun Modifier.skyCometTapPass(enabled: Boolean, activeTabIndex: Int = -1
             val tabRects = if (currentTab >= 0) SkyGapExclusionRegistry.rectsForTab(currentTab) else emptyList()
             val edgePx = SKY_CARD_EDGE_FORGIVENESS_DP * density
             val hitPx = 52f * density
-            val downSputnik = if (!SkyParallaxBridge.passesSuppressed && currentTab != 0) sputnikPassAt(SkySessionClock.sessionSec) else null
+            val downSputnik = if (!SkyParallaxBridge.passesSuppressed && currentTab != 0) currentSessionSputnik() else null
             val candidateEdgeCatch = downSputnik != null && run {
                 val p = sputnikPosition(downSputnik, w, h, density)
                 shouldInterceptSputnikEdgeTap(downPos.x, downPos.y, p.x, p.y, hitPx, tabRects, edgePx)
@@ -294,7 +317,7 @@ internal fun Modifier.skyCometTapPass(enabled: Boolean, activeTabIndex: Int = -1
                 }
                 val end = up ?: return@awaitEachGesture
                 if (maxDrift <= 24f * density && (end.uptimeMillis - downTime) <= 450L && !SkyParallaxBridge.passesSuppressed) {
-                    val live = sputnikPassAt(SkySessionClock.sessionSec)
+                    val live = currentSessionSputnik()
                     if (live != null) {
                         val p = sputnikPosition(live, w, h, density)
                         if (shouldInterceptSputnikEdgeTap(end.position.x, end.position.y, p.x, p.y, hitPx, tabRects, edgePx)) {
@@ -317,7 +340,7 @@ internal fun Modifier.skyCometTapPass(enabled: Boolean, activeTabIndex: Int = -1
                 (end.uptimeMillis - downTime) > 450L || SkyParallaxBridge.passesSuppressed
             ) return@awaitEachGesture
             val blockedByCards = isPointBlockedByCards(end.position.x, end.position.y, tabRects, edgePx)
-            val liveSputnik = sputnikPassAt(SkySessionClock.sessionSec)
+            val liveSputnik = currentSessionSputnik()
             if (liveSputnik != null) {
                 val hitSputnik = isSputnikTapHit(end.position.x, end.position.y, liveSputnik, w, h, density, hitPx)
                 val allowBehindCard = shouldTriggerSputnikBehindCardTap(currentTab, anyConsumed, end.isConsumed, hitSputnik)
@@ -327,7 +350,7 @@ internal fun Modifier.skyCometTapPass(enabled: Boolean, activeTabIndex: Int = -1
                 }
             }
             if (blockedByCards) return@awaitEachGesture
-            val liveComet = currentOverlayComet() ?: return@awaitEachGesture
+            val liveComet = currentSessionComet() ?: return@awaitEachGesture
             if (cometTapHitDistance(end.position, liveComet, w, h, density) <= 60f * density) {
                 SkyCometTapState.triggerCometTap(context, view, scope, liveComet)
             }
@@ -341,7 +364,7 @@ fun SputnikPassOverlay(modifier: Modifier = Modifier, suppressPasses: Boolean = 
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     if (reducedMotion) return
     val sputnikLabelLayout = rememberSputnikLabelLayout()
-    LaunchedEffect(context) { SkyRewards.ensureLoaded(context) }
+    LaunchedEffect(context) { SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context) }
     val suppressed = suppressPasses || SkyParallaxBridge.passesSuppressed
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -350,7 +373,7 @@ fun SputnikPassOverlay(modifier: Modifier = Modifier, suppressPasses: Boolean = 
         if (SkySessionClock.activeForegroundMeteors.isNotEmpty()) {
             drawMeteors(SkySessionClock.activeForegroundMeteors, foregroundOnly = true)
         }
-        sputnikPassAt(sessionSec)?.let { pass ->
+        currentSessionSputnik(sessionSec)?.let { pass ->
             val nowSec = SkySessionClock.frameTimeSec
             drawSputnikPass(
                 pass = pass,

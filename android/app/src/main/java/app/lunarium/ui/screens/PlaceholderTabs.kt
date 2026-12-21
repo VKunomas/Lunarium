@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -88,7 +89,11 @@ fun MoonWorldPlaceholderTab(
 }
 
 @Composable
-internal fun GlassCard(onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun GlassCard(
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(14.dp),
+    content: @Composable () -> Unit,
+) {
     val cardId = remember { Any() }
     val baseMod = Modifier.fillMaxWidth().excludeFromSkyTaps(cardId).clip(RoundedCornerShape(16.dp))
     val mod = if (onClick != null) baseMod.clickable(role = Role.Button, onClick = onClick) else baseMod
@@ -98,7 +103,7 @@ internal fun GlassCard(onClick: (() -> Unit)? = null, content: @Composable () ->
         border = BorderStroke(1.dp, LunariumColors.Border),
         modifier = mod,
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(contentPadding)) {
             content()
         }
     }

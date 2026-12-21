@@ -21,8 +21,10 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -260,24 +262,35 @@ internal fun TelescopeAtmosphereToast(
     val accent = if (stabilized) LunariumColors.AccentGold else ATMOS_ICON_LIVE.copy(alpha = 0.86f)
     val borderColor = if (stabilized) ATMOS_STABILIZER_BORDER_STABILIZED else TELESCOPE_HAIRLINE_BORDER
     AnimatedVisibility(visible = visible, enter = fadeIn(tween(150)), exit = fadeOut(tween(240)), modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(TELESCOPE_GLASS_BG)
-                .border(TELESCOPE_CONTROL_BORDER_WIDTH, borderColor, CircleShape)
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
-            Text(
-                text = label,
-                color = if (stabilized) Color(0xFFEEDEB6) else TELESCOPE_SILVER_TEXT,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Box(contentAlignment = Alignment.Center) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(TELESCOPE_GLASS_BG)
+                    .border(TELESCOPE_CONTROL_BORDER_WIDTH, borderColor, CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
+                Text(
+                    text = label,
+                    color = if (stabilized) Color(0xFFEEDEB6) else TELESCOPE_SILVER_TEXT,
+                    fontSize = 11.5.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
+                    ),
+                )
+            }
         }
     }
 }

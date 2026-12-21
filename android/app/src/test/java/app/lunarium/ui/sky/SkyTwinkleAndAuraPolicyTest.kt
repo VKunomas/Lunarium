@@ -20,19 +20,19 @@ class SkyTwinkleAndAuraPolicyTest {
         assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 12f, tapTimeSec = 10f, currentPassId = 3, tappedPassId = 1), 1e-6f)
         assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 10f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
 
-        val midBloom = computeSputnikGoldenAuraStrength(nowSec = 10.20f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1)
+        val midBloom = computeSputnikGoldenAuraStrength(nowSec = 10.14f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1)
         assertEquals(0.5f, midBloom, 1e-5f)
 
-        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 10.40f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
-        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 15.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
-        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 18.40f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
+        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 10.28f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
+        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 10.75f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
+        assertEquals(1f, computeSputnikGoldenAuraStrength(nowSec = 11.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
 
-        val midFade = computeSputnikGoldenAuraStrength(nowSec = 20.40f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1)
+        val midFade = computeSputnikGoldenAuraStrength(nowSec = 12.20f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1)
         assertEquals(0.5f, midFade, 1e-5f)
-        assertTrue(computeSputnikGoldenAuraStrength(nowSec = 22.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1) in 0.01f..0.2f)
+        assertTrue(computeSputnikGoldenAuraStrength(nowSec = 13.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1) in 0.01f..0.15f)
 
-        assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 22.40f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
-        assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 30.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
+        assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 13.40f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
+        assertEquals(0f, computeSputnikGoldenAuraStrength(nowSec = 18.00f, tapTimeSec = 10f, currentPassId = 1, tappedPassId = 1), 1e-6f)
     }
 
     @Test
@@ -108,7 +108,8 @@ class SkyTwinkleAndAuraPolicyTest {
             seen.add(next)
             prev = next
         }
-        assertEquals(5, seen.size)
+        assertEquals(8, seen.size)
+        assertTrue(seen.containsAll(listOf(SputnikSignalPattern.MORSE_RING, SputnikSignalPattern.TWIN_LOBES, SputnikSignalPattern.HARMONIC_WEB)))
 
         val s1 = advanceSputnikRingCount(0)
         assertEquals(1, s1.newRingCount); assertFalse(s1.triggeredDischarge)
@@ -121,10 +122,22 @@ class SkyTwinkleAndAuraPolicyTest {
 
         assertEquals(3, selectSputnikRingShades(3, passId = 1).toSet().size)
         assertEquals(1f, computeSputnikRingFade(10f, 10f, 1, 1), 1e-6f)
-        assertEquals(1f, computeSputnikRingFade(15f, 10f, 1, 1), 1e-6f)
-        assertTrue(computeSputnikRingFade(16.25f, 10f, 1, 1) in 0.45f..0.55f)
-        assertEquals(0f, computeSputnikRingFade(17.5f, 10f, 1, 1), 1e-6f)
+        assertEquals(1f, computeSputnikRingFade(11f, 10f, 1, 1), 1e-6f)
+        assertTrue(computeSputnikRingFade(12.2f, 10f, 1, 1) in 0.45f..0.55f)
+        assertEquals(0f, computeSputnikRingFade(13.4f, 10f, 1, 1), 1e-6f)
         assertEquals(0f, computeSputnikRingFade(12f, 10f, 2, 1), 1e-6f)
+
+        assertEquals(SPUTNIK_AURA_FADE_END_SEC, SPUTNIK_TAP_PATTERN_DURATION_SEC, 1e-6f)
+        assertEquals(1f, computeSputnikTapPatternFade(0f), 1e-6f)
+        assertEquals(1f, computeSputnikTapPatternFade(1.00f / SPUTNIK_TAP_PATTERN_DURATION_SEC), 1e-5f)
+        assertTrue(computeSputnikTapPatternFade(2.20f / SPUTNIK_TAP_PATTERN_DURATION_SEC) in 0.45f..0.55f)
+        assertEquals(0f, computeSputnikTapPatternFade(1f), 1e-6f)
+
+        assertEquals(486f, computeSputnikWideWaveRadius(37.8f, 1080f, 1f), 1e-3f)
+        assertEquals(1.30f, computeSputnikWideWaveStrokeDp(0f), 1e-5f)
+        assertEquals(0.45f, computeSputnikWideWaveStrokeDp(1f), 1e-5f)
+        assertEquals(0.25f, computeSputnikWideWaveAlpha(0.5f, 1f), 1e-5f)
+        assertEquals(0f, computeSputnikWideWaveAlpha(1f, 1f), 1e-6f)
 
         assertEquals(0f, computeSputnikDischargeProgress(10f, 10f, 1, 1), 1e-6f)
         assertEquals(0.5f, computeSputnikDischargeProgress(10.36f, 10f, 1, 1), 1e-5f)
@@ -145,7 +158,11 @@ class SkyTwinkleAndAuraPolicyTest {
         assertEquals(3, advanceCometWarmupStage(2))
         assertEquals(3, advanceCometWarmupStage(3))
 
-        // Stage 1: holds at 1.0 until 0.45s, smoothstep midpoint ~0.50 at 1.025s, returns to 0.0 at 1.60s
+        // Stage 1: smooth ease-in over 0.10s, holds 1.0 until 0.45s, smoothstep midpoint ~0.50 at 1.025s, returns to 0.0 at 1.60s
+        assertEquals(0f, computeCometColorBlend(10.00f, 10f, 1, 1, 1), 1e-6f)
+        assertEquals(1, effectiveCometWarmupStage(10.00f, 10f, 1, 1, 1))
+        assertEquals(0.5f, computeCometColorBlend(10.05f, 10f, 1, 1, 1), 1e-5f)
+        assertEquals(1f, computeCometColorBlend(10.10f, 10f, 1, 1, 1), 1e-6f)
         assertEquals(1f, computeCometColorBlend(10.45f, 10f, 1, 1, 1), 1e-6f)
         val mid1 = computeCometColorBlend(11.025f, 10f, 1, 1, 1)
         assertEquals(0.50f, mid1, 1e-5f)
@@ -268,5 +285,35 @@ class SkyTwinkleAndAuraPolicyTest {
         assertFalse(shouldInterceptSputnikEdgeTap(250f, 350f, 250f, 350f, hitPx, rects, edgePx))
         // Open sky far from Sputnik -> NEVER intercept
         assertFalse(shouldInterceptSputnikEdgeTap(20f, 20f, 400f, 400f, hitPx, rects, edgePx))
+    }
+
+    @Test
+    fun sputnikFirstLaunchDailyWelcomeAndOrganicIrregularSchedule() {
+        // First launch of the day: guaranteed passId=1 right at STARTUP_SPUTNIK_MORATORIUM_SEC.
+        val welcome = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC, sessionSalt = 7, firstLaunchToday = true)
+        assertTrue(welcome != null && welcome.passId == 1 && abs(welcome.elapsed) < 1e-5f)
+
+        // Repeat launches on the same day: never fires before 14s, always fires in 14..38s, varies with salt.
+        val repeatStarts = mutableSetOf<Float>()
+        for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
+            assertEquals(null, sputnikPassAt(2.5f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(5.5f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(13.99f, sessionSalt = salt, firstLaunchToday = false))
+            val start = sputnikPassStartSec(0, sessionSalt = salt, firstLaunchToday = false)
+            assertTrue("repeat start=$start out of 14..38s", start in 14.0f..38.0f)
+            assertTrue(sputnikPassAt(start + 0.1f, sessionSalt = salt, firstLaunchToday = false)?.passId == 1)
+            repeatStarts.add(start)
+        }
+        assertTrue("Expected salt-varied repeat start delays, got $repeatStarts", repeatStarts.size >= 5)
+
+        // Subsequent passes: cumulative irregular intervals in 55..120s, non-equal and salt-dependent.
+        val gapsSalt7 = (1..8).map { i ->
+            val g = sputnikPassStartSec(i, 7, true) - sputnikPassStartSec(i - 1, 7, true)
+            assertTrue("gap[$i]=$g out of 55..120s", g in 55.0f..120.0f)
+            g
+        }
+        assertTrue("Expected organic gap spread >= 15s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 15f)
+        val gapsSalt42 = (1..8).map { i -> sputnikPassStartSec(i, 42, true) - sputnikPassStartSec(i - 1, 42, true) }
+        assertNotEquals("Expected different irregular schedules across salts", gapsSalt7, gapsSalt42)
     }
 }

@@ -60,20 +60,33 @@ class TelescopeAtmosphereFxTest {
     }
 
     @Test
-    fun `agsl shader uses kolmogorov phase gradient with taylor frozen flow and micro softness`() {
-        assertEquals(0.40f, TELESCOPE_SHADER_MIN_AMPLITUDE_DP, 0.001f)
-        assertEquals(1.85f, TELESCOPE_SHADER_MAX_AMPLITUDE_DP, 0.001f)
-        assertTrue(TELESCOPE_SHADER_MIN_WAVE_SCALE in 2.6f..3.0f)
-        assertTrue(TELESCOPE_SHADER_MAX_WAVE_SCALE in 5.2f..5.6f)
+    fun `agsl shader uses analytical rising kolmogorov gradients and linear-light psf`() {
+        assertEquals(1.5f, TELESCOPE_SHADER_START_ZOOM, 0f)
+        assertEquals(0.0f, TELESCOPE_SHADER_LOW_ZOOM_AMPLITUDE_DP, 0f)
+        assertEquals(1.36f, TELESCOPE_SHADER_HIGH_ZOOM_AMPLITUDE_DP, 0.001f)
+        assertEquals(0.58f, TELESCOPE_SHADER_AMPLITUDE_EXPONENT, 0.001f)
+        assertEquals(5.8f, TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE, 0.001f)
+        assertEquals(3.4f, TELESCOPE_SHADER_HIGH_ZOOM_WAVE_SCALE, 0.001f)
+        assertEquals(0.95f, TELESCOPE_SHADER_MAX_BLUR_DP, 0.001f)
+        assertEquals(1.5f, TELESCOPE_SHADER_BLUR_START_ZOOM, 0.001f)
+        assertEquals(4.6f, TELESCOPE_SHADER_BLUR_FULL_ZOOM, 0.001f)
+        assertTrue(TELESCOPE_SHADER_HIGH_ZOOM_WAVE_SCALE < TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE)
         listOf(
             "uniform shader contents;", "uniform float2 uResolution;", "uniform float uTime;",
-            "uniform float uAmplitudePx;", "uniform float uWaveScale;", "min(uResolution.x, uResolution.y)",
-            "safeRes - 1.0", "float2 hash22(", "float gnoise(", "float kolmogorovPhase(",
-            "0.315", "0.045", "px - p0", "py - p0", "0.28", "luckyEnv", "turbStrength", "0.55",
-            "smoothstep(", "contents.eval(", "half4 main(float2 fragCoord)",
+            "uniform float uAmplitudePx;", "uniform float uWaveScale;", "uniform float uZoomNorm;", "uniform float uBlurPx;",
+            "uAmplitudePx <= 0.001", "return contents.eval(fragCoord);", "min(uResolution.x, uResolution.y)",
+            "safeRes - 1.0", "float2 hash22(", "float3 gnoiseGrad(", "float plumeScalar(", "float2 plumeGrad(",
+            "30.0 * f * f * (f * (f - 2.0) + 1.0)", "4096.0 * floor(t * 0.000244140625)", "fineGain",
+            "0.970143", "0.242536", "0.600000", "-0.800000", "0.514496", "0.857493", "0.980581", "-0.196116",
+            "plumeEnv", "rawGrad", "sqrt(1.0 + dot(", "focusStrength", "blurRad", "0.70710678",
+            "psfGate", "linPsf", "srgbPsf", "0.62", "smoothstep(", "half4 main(float2 fragCoord)",
         ).forEach { token -> assertTrue("Missing AGSL token: $token", TELESCOPE_REFRACTION_AGSL.contains(token)) }
-        listOf("sin(", "cos(", "float e1", "patchEnv", "float vnoise(", "float fbm(").forEach { banned ->
-            assertFalse("Legacy token must be gone: $banned", TELESCOPE_REFRACTION_AGSL.contains(banned))
+        listOf(
+            "sin(", "cos(", "chromaOff", "dirSel", "wPrimary", "wCross", "pocketField", "turb3", "sharpen(",
+            "calmGate", "airWavePhase", "0.22 + 0.78", "windPhase", "gustRaw", "luckyEnv", "kolmogorovPhase",
+            "patchEnv", "float vnoise(", "float fbm(",
+        ).forEach { banned ->
+            assertFalse("Forbidden/legacy token must be gone: $banned", TELESCOPE_REFRACTION_AGSL.contains(banned))
         }
         assertFalse(supportsTelescopeRefractionShader(sdkInt = 32))
         assertTrue(supportsTelescopeRefractionShader(sdkInt = 33))
@@ -81,25 +94,38 @@ class TelescopeAtmosphereFxTest {
     }
 
     @Test
-    fun `shader uniforms scale with magnification and neutralize when disabled or reduced motion`() {
+    fun `shader uniforms enforce strict 1_5x zoom gate solid rock cap and density scaling`() {
         val off = computeTelescopeRefractionUniforms(4.2f, 4.0f, 1080f, 2400f, 2.75f, false, false)
-        assertEquals(0f, off.amplitudePx, 0f)
+        assertEquals(0f, off.amplitudePx, 0f); assertEquals(0f, off.blurPx, 0f); assertEquals(0f, off.zoomNorm, 0f)
         val reduced = computeTelescopeRefractionUniforms(4.2f, 4.0f, 1080f, 2400f, 2.75f, true, true)
-        assertEquals(0f, reduced.amplitudePx, 0f)
+        assertEquals(0f, reduced.amplitudePx, 0f); assertEquals(0f, reduced.blurPx, 0f)
 
-        val low = computeTelescopeRefractionUniforms(2.0f, 1.0f, 1080f, 2400f, 1.0f, true, false)
-        val mid = computeTelescopeRefractionUniforms(2.0f, 2.5f, 1080f, 2400f, 1.0f, true, false)
-        val high = computeTelescopeRefractionUniforms(2.0f, 5.0f, 1080f, 2400f, 1.0f, true, false)
-        assertTrue("Expected noticeable 60x refraction > 24x", mid.amplitudePx > low.amplitudePx)
-        assertTrue("Expected 120x refraction > 60x", high.amplitudePx > mid.amplitudePx)
-        assertTrue(high.waveScale > mid.waveScale && mid.waveScale > low.waveScale)
-        assertTrue("Expected broad 24x waveScale in 2.7..2.9", low.waveScale in 2.7f..2.9f)
-        assertTrue("Expected broad 120x waveScale in 5.3..5.5", high.waveScale in 5.3f..5.5f)
-        assertTrue("Expected restrained amplitude <= 1.90dp at 120x", high.amplitudePx <= 1.90f)
-        assertTrue("Expected subtle amplitude >= 0.35dp at 24x", low.amplitudePx >= 0.35f)
+        listOf(1.0f, 1.25f, 1.5f).forEach { z ->
+            val gated = computeTelescopeRefractionUniforms(2.0f, z, 1080f, 2400f, 2.75f, true, false)
+            assertEquals("Expected 0 amplitude at ${z}x", 0f, gated.amplitudePx, 0f)
+            assertEquals("Expected 0 blur at ${z}x", 0f, gated.blurPx, 0f)
+            assertEquals("Expected 0 zoomNorm at ${z}x", 0f, gated.zoomNorm, 0f)
+        }
+        val samples = listOf(1.5f, 2.0f, 3.0f, 4.0f, 5.0f).map { z -> computeTelescopeRefractionUniforms(2.0f, z, 1080f, 2400f, 1.0f, true, false) }
+        val (uGate, _, u3, _, u5) = samples
+        for (i in 1 until samples.size) {
+            assertTrue("Expected waveScale to decrease with zoom", samples[i].waveScale < samples[i - 1].waveScale)
+            assertTrue("Expected amplitude to increase with zoom", samples[i].amplitudePx > samples[i - 1].amplitudePx)
+            assertTrue("Expected blur to grow with zoom", samples[i].blurPx > samples[i - 1].blurPx)
+        }
+        assertEquals(0f, uGate.amplitudePx, 0f)
+        assertEquals(1.36f, u5.amplitudePx, 0.001f)
+        assertTrue("Expected concave ramp (3x > linear mid), got ${u3.amplitudePx}", u3.amplitudePx > (uGate.amplitudePx + u5.amplitudePx) * 0.5f)
+        assertTrue("Expected 3x amplitude ~0.83dp, got ${u3.amplitudePx}", u3.amplitudePx in 0.78f..0.88f)
+        assertTrue("Expected 3x blur ~0.45dp, got ${u3.blurPx}", u3.blurPx in 0.38f..0.52f)
+        assertEquals(0.95f, u5.blurPx, 0.001f)
+        assertEquals(1f, u5.zoomNorm, 0.001f)
 
+        val scaled = computeTelescopeRefractionUniforms(2.0f, 5.0f, 1080f, 2400f, 2.75f, true, false)
+        assertEquals(u5.amplitudePx * 2.75f, scaled.amplitudePx, 0.001f)
+        assertEquals(u5.blurPx * 2.75f, scaled.blurPx, 0.001f)
         val bad = computeTelescopeRefractionUniforms(Float.NaN, Float.POSITIVE_INFINITY, Float.NaN, -5f, 0f, true, false)
-        assertTrue(bad.timeSec.isFinite() && bad.amplitudePx.isFinite() && bad.waveScale.isFinite())
+        assertTrue(bad.timeSec.isFinite() && bad.amplitudePx.isFinite() && bad.waveScale.isFinite() && bad.blurPx.isFinite())
         assertTrue(bad.widthPx >= 1f && bad.heightPx >= 1f)
     }
 
@@ -213,10 +239,11 @@ class TelescopeAtmosphereFxTest {
         assertTrue(!noneRim.onHintPill && !noneRim.onButton)
         val toastRim = resolveTelescopeCometRimTarget(OnboardingAccentMode.FULL_HINT, toastVisible = true)
         assertTrue(!toastRim.onHintPill && !toastRim.onButton)
-        assertEquals(5, TELESCOPE_BUTTON_COMET_LAPS)
+        assertEquals(3, TELESCOPE_BUTTON_COMET_LAPS)
+        assertEquals(1, TELESCOPE_PILL_COMET_LAPS)
         assertEquals(1650L, TELESCOPE_BUTTON_COMET_LAP_MS)
-        assertEquals(8400L, TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS)
-        assertEquals(8400L, TELESCOPE_STABILIZER_QUIET_GLOW_MS)
+        assertTrue(TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS >= TELESCOPE_BUTTON_COMET_LAP_MS * TELESCOPE_BUTTON_COMET_LAPS)
+        assertEquals(5200L, TELESCOPE_STABILIZER_QUIET_GLOW_MS)
         assertTrue(TELESCOPE_STABILIZER_HINT_AUTO_HIDE_MS >= TELESCOPE_BUTTON_COMET_LAP_MS * TELESCOPE_BUTTON_COMET_LAPS)
         assertTrue(TELESCOPE_STABILIZER_QUIET_GLOW_MS >= TELESCOPE_BUTTON_COMET_LAP_MS * TELESCOPE_BUTTON_COMET_LAPS)
         assertTrue(TELESCOPE_BUTTON_COMET_LAP_MS != TELESCOPE_PILL_COMET_LAP_MS)

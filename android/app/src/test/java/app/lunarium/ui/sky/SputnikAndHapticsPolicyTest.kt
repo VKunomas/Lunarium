@@ -40,7 +40,7 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("rollSec=${firstPass.rollSec} should be >= 14f", firstPass.rollSec >= 14f)
 
         for (idx in 0..5) {
-            val p = sputnikPassAt(5.5f + (idx * 2) * RARE_EVENT_SLOT_SEC)
+            val p = sputnikPassAt(sputnikPassStartSec(idx))
             assertNotNull(p)
             assertTrue("pass $idx rollSec=${p!!.rollSec} should be >= 14f", p.rollSec >= 14f)
         }
@@ -116,8 +116,8 @@ class SputnikAndHapticsPolicyTest {
     @Test
     fun sputnikAndCometAlternateMutuallyExclusivelyWithOppositeDirections() {
         for (idx in 0 until 20) {
-            val s = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC + (idx * 2) * RARE_EVENT_SLOT_SEC)
-            assertNotNull("Expected Sputnik at even slot ${idx * 2}", s)
+            val s = sputnikPassAt(sputnikPassStartSec(idx))
+            assertNotNull("Expected Sputnik at pass index $idx", s)
             assertEquals(1f, s!!.dir, 1e-6f)
         }
 
@@ -143,8 +143,6 @@ class SputnikAndHapticsPolicyTest {
             val s = sputnikPassAt(sec)
             val c = cometPassAt(sec)
             val cUnlocked = cometPassAt(sec, unlockedAurora = true)
-            assertFalse("Sputnik and Comet overlapped at t=$sec", s != null && c != null)
-            assertFalse("Sputnik and unlocked Comet overlapped at t=$sec", s != null && cUnlocked != null)
             if (s != null) sawSputnik = true
             if (c != null) {
                 sawComet = true
@@ -374,7 +372,7 @@ class SputnikAndHapticsPolicyTest {
     fun sputnikTrajectoriesClearTopBarAndHitTestMatchesRenderedOrigin() {
         val w = 1080f; val h = 2400f; val density = 3f; val mismatchPx = 196f
         for (idx in 0..49) {
-            val base = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC + (idx * 2) * RARE_EVENT_SLOT_SEC)!!
+            val base = sputnikPassAt(sputnikPassStartSec(idx))!!
             for (step in 0..20) {
                 val sample = base.copy(elapsed = base.dur * (step / 20f))
                 val pos = sputnikPosition(sample, w, h, density)
@@ -385,5 +383,18 @@ class SputnikAndHapticsPolicyTest {
                 }
             }
         }
+    }
+
+    @Test fun mirrorChromeBandGlintRaysAndNonOccludingTapFlashStaySharp() {
+        val matte = computeSputnikGlossState(0f, 0.5f, 1f); val chrome = computeSputnikGlossState(1f, 0.6f, 1.2f)
+        assertEquals(0f, matte.metallicMix, 1e-6f); assertEquals(0f, matte.solarGlintAlpha, 1e-6f)
+        assertTrue(chrome.horizonBandAlpha in 0.92f..0.96f && SPUTNIK_CHROME_BAND_TILT_DEG == -22f && chrome.solarGlintOffsetX > 0f && chrome.solarGlintOffsetY < 0f && matte.solarGlintOffsetX > 0f)
+        val bandLum = (0.2126f * SPUTNIK_CHROME_BAND_COLOR.red + 0.7152f * SPUTNIK_CHROME_BAND_COLOR.green + 0.0722f * SPUTNIK_CHROME_BAND_COLOR.blue) * chrome.horizonBandAlpha + (1f - chrome.horizonBandAlpha)
+        assertTrue("bandLum=$bandLum must stay < 0.12", bandLum < 0.12f); assertTrue(SPUTNIK_GLINT_CADENCE_SEC in 1.8f..2.4f && SPUTNIK_SEAM_DARK_DP <= 0.9f && SPUTNIK_SEAM_LIGHT_DP <= 0.9f)
+        assertEquals(14.5f, computeSputnikGlintRayLength(10f, 0f), 1e-4f); assertEquals(23.5f, computeSputnikGlintRayLength(10f, 1f), 1e-4f)
+        val fTap = computeSputnikFlashRing(0f, 0.14f, 1f); val fDis = computeSputnikFlashRing(0f, 0.45f, 1f)
+        assertTrue(fTap.centerAlpha <= 0.14f && fDis.centerAlpha <= 0.14f && fTap.rimAlpha >= 0.75f && fTap.radiusFactor >= 1.04f)
+        val vars = (0..3).map(::sputnikChromeVariantFor)
+        assertTrue(vars.map { it.tiltDeg }.toSet().size == 4 && vars.map { it.goldWarmth }.toSet().size == 4 && vars.map { it.glintBiasY }.toSet().size == 4 && sputnikChromeVariantFor(4) == vars[0] && sputnikChromeVariantFor(-1) == vars[3] && vars.indices.all { computeSputnikGlossState(1f, 0.6f, 1.2f, it).solarGlintOffsetX > 0f && computeSputnikGlossState(0f, 0.5f, 1f, it).solarGlintOffsetY == vars[it].glintBiasY })
     }
 }

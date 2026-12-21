@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import app.lunarium.ui.i18n.AppLanguage
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
 
 internal const val TELESCOPE_SEEING_FREQ_PRIMARY_HZ = 7.3f
@@ -25,17 +26,23 @@ internal const val TELESCOPE_SEEING_MIN_HIGH_ZOOM_DP = 0.25f
 internal const val TELESCOPE_SEEING_MAX_OFFSET_DP = 0.95f
 internal const val TELESCOPE_SEEING_MIN_SCALE = 0.996f
 internal const val TELESCOPE_SEEING_MAX_SCALE = 1.004f
-internal const val TELESCOPE_SHADER_MIN_AMPLITUDE_DP = 0.40f
-internal const val TELESCOPE_SHADER_MAX_AMPLITUDE_DP = 1.85f
-internal const val TELESCOPE_SHADER_MIN_WAVE_SCALE = 2.8f
-internal const val TELESCOPE_SHADER_MAX_WAVE_SCALE = 5.4f
+internal const val TELESCOPE_SHADER_START_ZOOM = 1.5f
+internal const val TELESCOPE_SHADER_LOW_ZOOM_AMPLITUDE_DP = 0.0f
+internal const val TELESCOPE_SHADER_HIGH_ZOOM_AMPLITUDE_DP = 1.36f
+internal const val TELESCOPE_SHADER_AMPLITUDE_EXPONENT = 0.58f
+internal const val TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE = 5.8f
+internal const val TELESCOPE_SHADER_HIGH_ZOOM_WAVE_SCALE = 3.4f
+internal const val TELESCOPE_SHADER_MAX_BLUR_DP = 0.95f
+internal const val TELESCOPE_SHADER_BLUR_START_ZOOM = 1.5f
+internal const val TELESCOPE_SHADER_BLUR_FULL_ZOOM = 4.6f
 internal const val TELESCOPE_ATMOSPHERE_TOAST_MS = 1400L
 private const val TAU = 6.2831853f
 
 /**
- * Native AGSL isotropic Kolmogorov phase-gradient + Taylor frozen-flow seeing shader (Moon layer, API 33+).
- * Uses quintic gradient noise, 3-octave Kolmogorov decay (1.0 / 0.315 / 0.10), crossing wind layers,
- * curl-free spatial phase gradient refraction, slow lucky-seeing windows, and subtle 3-tap micro-softening.
+ * Native AGSL strictly-upward rising Kolmogorov lunar seeing shader (Moon layer, API 33+).
+ * Analytical gradient noise across 4 unit-norm incommensurate lattices (du_x/dt=0, du_y/dt<0),
+ * 6-13 Hz micro-boiling with convective plume envelope (zero sin/cos, zero dispersion), and
+ * compact isotropic 5-tap linear-light PSF with bilateral terminator and alpha-edge gating.
  */
 internal const val TELESCOPE_REFRACTION_AGSL = """
 uniform shader contents;
@@ -43,68 +50,82 @@ uniform float2 uResolution;
 uniform float uTime;
 uniform float uAmplitudePx;
 uniform float uWaveScale;
-
+uniform float uZoomNorm;
+uniform float uBlurPx;
 float2 hash22(float2 p) {
     float3 p3 = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
     p3 += dot(p3, p3.yzx + 33.33);
     float2 g = fract((p3.xx + p3.yz) * p3.zy) * 2.0 - 1.0;
     return g / max(length(g), 0.001);
 }
-
-float gnoise(float2 p) {
-    float2 i = floor(p);
-    float2 f = fract(p);
+float3 gnoiseGrad(float2 p) {
+    float2 i = floor(p), f = fract(p);
     float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    float a = dot(hash22(i), f);
-    float b = dot(hash22(i + float2(1.0, 0.0)), f - float2(1.0, 0.0));
-    float c = dot(hash22(i + float2(0.0, 1.0)), f - float2(0.0, 1.0));
-    float d = dot(hash22(i + float2(1.0, 1.0)), f - float2(1.0, 1.0));
-    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+    float2 du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    float2 ga = hash22(i), gb = hash22(i + float2(1.0, 0.0));
+    float2 gc = hash22(i + float2(0.0, 1.0)), gd = hash22(i + float2(1.0, 1.0));
+    float va = dot(ga, f), vb = dot(gb, f - float2(1.0, 0.0));
+    float vc = dot(gc, f - float2(0.0, 1.0)), vd = dot(gd, f - float2(1.0, 1.0));
+    float k1 = vb - va, k2 = vc - va, k3 = va - vb - vc + vd;
+    float val = va + k1 * u.x + k2 * u.y + k3 * u.x * u.y;
+    float2 grad = ga + (gb - ga) * u.x + (gc - ga) * u.y + (ga - gb - gc + gd) * u.x * u.y
+        + du * float2(k1 + k3 * u.y, k2 + k3 * u.x);
+    return float3(val, grad);
 }
-
-float2 rot2(float2 p) {
-    return float2(0.80 * p.x - 0.60 * p.y, 0.60 * p.x + 0.80 * p.y);
+float plumeScalar(float2 uv, float2 sc, float rise, float2 cs, float2 seed) {
+    float2 w = float2(uv.x * sc.x, uv.y * sc.y + rise);
+    return gnoiseGrad(float2(cs.x * w.x - cs.y * w.y, cs.y * w.x + cs.x * w.y) + seed).x;
 }
-
-float kolmogorovPhase(float2 p, float t) {
-    float phase = gnoise(p + float2(0.46, 0.14) * t);
-    float2 p2 = rot2(p) * 2.03 + float2(17.1, 31.7) + float2(0.26, -0.32) * t;
-    phase += 0.315 * gnoise(p2);
-    float2 p3 = rot2(rot2(p)) * 4.07 + float2(43.3, 11.9) + float2(-0.18, 0.34) * t;
-    phase += 0.10 * gnoise(p3);
-    return phase;
+float2 plumeGrad(float2 uv, float scale, float rise, float2 cs, float2 seed) {
+    float2 w = float2(uv.x * (scale * 1.12), uv.y * (scale * 0.90) + rise);
+    float2 g = gnoiseGrad(float2(cs.x * w.x - cs.y * w.y, cs.y * w.x + cs.x * w.y) + seed).yz;
+    return float2(cs.x * g.x + cs.y * g.y, -cs.y * g.x + cs.x * g.y);
 }
-
 half4 main(float2 fragCoord) {
-    if (uAmplitudePx <= 0.001) {
-        return contents.eval(fragCoord);
-    }
+    if (uAmplitudePx <= 0.001) { return contents.eval(fragCoord); }
     float2 safeRes = max(uResolution, float2(1.0));
     float minRes = max(min(uResolution.x, uResolution.y), 1.0);
     float2 isoUv = (fragCoord - 0.5 * safeRes) / minRes;
-    float2 sp = isoUv * uWaveScale;
-    float t = uTime;
-
-    float eps = 0.045;
-    float p0 = kolmogorovPhase(sp, t);
-    float px = kolmogorovPhase(sp + float2(eps, 0.0), t);
-    float py = kolmogorovPhase(sp + float2(0.0, eps), t);
-    float2 grad = float2(px - p0, py - p0) / eps;
-    grad = (grad * 0.28) / (1.0 + 0.35 * length(grad));
-
-    float envNoise = 0.5 + 0.5 * gnoise(isoUv * 1.3 + float2(0.19, -0.14) * t + float2(5.2, 19.8));
-    float luckyEnv = 0.20 + 0.80 * smoothstep(0.28, 0.72, envNoise);
-    float turbStrength = luckyEnv * clamp(length(grad) * 2.2, 0.0, 1.0);
-
+    float t = max(uTime, 0.0);
+    t -= 4096.0 * floor(t * 0.000244140625);
+    float zNorm = clamp(uZoomNorm, 0.0, 1.0);
+    float fineGain = 0.88 + 0.24 * zNorm;
+    float s1 = max(uWaveScale * 1.65, 3.0);
+    float env1 = plumeScalar(isoUv, float2(2.05, 1.55), t * 0.96, float2(0.882353, 0.470588), float2(5.7, 13.1));
+    float env2 = plumeScalar(isoUv, float2(3.35, 2.50), t * 1.54, float2(0.923077, -0.384615), float2(23.4, 7.9));
+    float plumeEnv = 0.26 + 0.74 * smoothstep(-0.22, 0.24, 0.62 * env1 + 0.38 * env2);
+    float2 rawGrad = plumeGrad(isoUv, s1, t * 5.4, float2(0.970143, 0.242536), float2(3.1, 7.3)) * 0.34
+        + plumeGrad(isoUv, s1 * 2.25, t * 11.2, float2(0.600000, -0.800000), float2(17.9, 29.3)) * 0.46
+        + plumeGrad(isoUv, s1 * 4.85, t * 18.2, float2(0.514496, 0.857493), float2(41.7, 11.3)) * (0.30 * fineGain)
+        + plumeGrad(isoUv, s1 * 5.53, t * 21.4, float2(0.980581, -0.196116), float2(59.1, 37.7)) * (0.26 * fineGain);
+    float2 rawDisp = rawGrad * (1.32 * plumeEnv);
+    float2 normDisp = rawDisp / sqrt(1.0 + dot(rawDisp, rawDisp));
     float2 maxCoord = safeRes - 1.0;
-    float2 sampleCoord = clamp(fragCoord + grad * (uAmplitudePx * luckyEnv), float2(0.0), maxCoord);
+    float2 sampleCoord = clamp(fragCoord + normDisp * uAmplitudePx, float2(0.0), maxCoord);
     half4 baseCol = contents.eval(sampleCoord);
-
-    float2 blurOff = (grad / max(length(grad), 0.001)) * 0.55;
-    half4 softCol = baseCol * 0.5
-        + contents.eval(clamp(sampleCoord + blurOff, float2(0.0), maxCoord)) * 0.25
-        + contents.eval(clamp(sampleCoord - blurOff, float2(0.0), maxCoord)) * 0.25;
-    return mix(baseCol, softCol, half(0.20 * turbStrength));
+    float focusStrength = smoothstep(0.36, 0.92, plumeEnv);
+    float blurRad = uBlurPx * focusStrength;
+    if (blurRad <= 0.08 || float(baseCol.a) <= 0.96) { return baseCol; }
+    float3 b0 = float3(baseCol.rgb);
+    float y0 = dot(b0, float3(0.2126, 0.7152, 0.0722));
+    if (y0 <= 0.13) { return baseCol; }
+    float d = blurRad * 0.70710678;
+    half4 c1 = contents.eval(clamp(sampleCoord + float2(d, d), float2(0.0), maxCoord));
+    half4 c2 = contents.eval(clamp(sampleCoord + float2(-d, d), float2(0.0), maxCoord));
+    half4 c3 = contents.eval(clamp(sampleCoord + float2(d, -d), float2(0.0), maxCoord));
+    half4 c4 = contents.eval(clamp(sampleCoord + float2(-d, -d), float2(0.0), maxCoord));
+    float minA = min(min(float(c1.a), float(c2.a)), min(float(c3.a), float(c4.a)));
+    if (minA <= 0.96) { return baseCol; }
+    float3 b1 = float3(c1.rgb), b2 = float3(c2.rgb), b3 = float3(c3.rgb), b4 = float3(c4.rgb);
+    float y1 = dot(b1, float3(0.2126, 0.7152, 0.0722)), y2 = dot(b2, float3(0.2126, 0.7152, 0.0722));
+    float y3 = dot(b3, float3(0.2126, 0.7152, 0.0722)), y4 = dot(b4, float3(0.2126, 0.7152, 0.0722));
+    float minY = min(y0, min(min(y1, y2), min(y3, y4)));
+    float maxY = max(y0, max(max(y1, y2), max(y3, y4)));
+    float psfGate = smoothstep(0.96, 0.999, min(float(baseCol.a), minA))
+        * smoothstep(0.13, 0.24, minY) * (1.0 - smoothstep(0.24, 0.42, maxY - minY));
+    float3 linPsf = (b0 * b0) * 0.28 + (b1 * b1 + b2 * b2 + b3 * b3 + b4 * b4) * 0.18;
+    float3 srgbPsf = sqrt(max(linPsf, float3(0.0)));
+    return half4(half3(mix(b0, srgbPsf, 0.62 * focusStrength * psfGate)), baseCol.a);
 }
 """
 
@@ -119,10 +140,11 @@ internal data class TelescopeSeeingSample(
 }
 
 internal data class TelescopeRefractionUniforms(
-    val timeSec: Float, val amplitudePx: Float, val waveScale: Float, val widthPx: Float, val heightPx: Float,
+    val timeSec: Float, val amplitudePx: Float, val waveScale: Float,
+    val widthPx: Float, val heightPx: Float, val zoomNorm: Float = 0f, val blurPx: Float = 0f,
 ) {
     companion object {
-        val NEUTRAL = TelescopeRefractionUniforms(0f, 0f, TELESCOPE_SHADER_MIN_WAVE_SCALE, 1f, 1f)
+        val NEUTRAL = TelescopeRefractionUniforms(0f, 0f, TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE, 1f, 1f, 0f, 0f)
     }
 }
 
@@ -139,10 +161,15 @@ internal fun computeTelescopeRefractionUniforms(
     val safeDensity = if (density.isFinite() && density > 0f) density else 1f
     val safeW = if (widthPx.isFinite() && widthPx > 1f) widthPx else 1f
     val safeH = if (heightPx.isFinite() && heightPx > 1f) heightPx else 1f
-    val z = ((safeZoom - 1f) / 4f).coerceIn(0f, 1f)
-    val ampDp = TELESCOPE_SHADER_MIN_AMPLITUDE_DP + (TELESCOPE_SHADER_MAX_AMPLITUDE_DP - TELESCOPE_SHADER_MIN_AMPLITUDE_DP) * z
-    val waveScale = TELESCOPE_SHADER_MIN_WAVE_SCALE + (TELESCOPE_SHADER_MAX_WAVE_SCALE - TELESCOPE_SHADER_MIN_WAVE_SCALE) * z
-    return TelescopeRefractionUniforms(safeTime, ampDp * safeDensity, waveScale, safeW, safeH)
+    if (safeZoom <= TELESCOPE_SHADER_START_ZOOM) {
+        return TelescopeRefractionUniforms(safeTime, 0f, TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE, safeW, safeH, 0f, 0f)
+    }
+    val z = ((safeZoom - TELESCOPE_SHADER_START_ZOOM) / (5f - TELESCOPE_SHADER_START_ZOOM)).coerceIn(0f, 1f)
+    val ampRamp = z.toDouble().pow(TELESCOPE_SHADER_AMPLITUDE_EXPONENT.toDouble()).toFloat()
+    val ampDp = TELESCOPE_SHADER_LOW_ZOOM_AMPLITUDE_DP + (TELESCOPE_SHADER_HIGH_ZOOM_AMPLITUDE_DP - TELESCOPE_SHADER_LOW_ZOOM_AMPLITUDE_DP) * ampRamp
+    val waveScale = TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE + (TELESCOPE_SHADER_HIGH_ZOOM_WAVE_SCALE - TELESCOPE_SHADER_LOW_ZOOM_WAVE_SCALE) * z
+    val blurDp = TELESCOPE_SHADER_MAX_BLUR_DP * smoothStep(TELESCOPE_SHADER_BLUR_START_ZOOM, TELESCOPE_SHADER_BLUR_FULL_ZOOM, safeZoom)
+    return TelescopeRefractionUniforms(safeTime, ampDp * safeDensity, waveScale, safeW, safeH, z, blurDp * safeDensity)
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -154,6 +181,8 @@ private object TelescopeRefractionApi33 {
         shader.setFloatUniform("uTime", u.timeSec)
         shader.setFloatUniform("uAmplitudePx", u.amplitudePx)
         shader.setFloatUniform("uWaveScale", u.waveScale)
+        shader.setFloatUniform("uZoomNorm", u.zoomNorm)
+        shader.setFloatUniform("uBlurPx", u.blurPx)
         return android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "contents").asComposeRenderEffect()
     }
 }

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
+import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -17,7 +18,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
-private class DeepStar(
+internal data class DeepStar(
     val xDp: Float,
     val yDp: Float,
     val rDp: Float,
@@ -27,7 +28,7 @@ private class DeepStar(
     val speed: Float,
 )
 
-private class GalacticStar(
+internal data class GalacticStar(
     val uAlong: Float,
     val vPerp: Float,
     val rDp: Float,
@@ -35,13 +36,57 @@ private class GalacticStar(
     val color: Color,
 )
 
-private class VeilPatch(
+internal data class VeilPatch(
     val uOffset: Float,
     val vOffset: Float,
     val rxFrac: Float,
     val ryFrac: Float,
     val color: Color,
     val rotDeg: Float,
+)
+
+private class CachedStarfieldDayKey(val dayKey: Long, val dayStartMs: Long, val nextDayStartMs: Long)
+@Volatile private var cachedStarfieldDayKey: CachedStarfieldDayKey? = null
+
+internal fun dailyStarfieldDayKey(nowMillis: Long = System.currentTimeMillis()): Long {
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = nowMillis
+    return cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
+}
+
+internal fun currentStarfieldDayKey(nowMillis: Long = System.currentTimeMillis()): Long {
+    val c = cachedStarfieldDayKey
+    if (c != null && nowMillis >= c.dayStartMs && nowMillis < c.nextDayStartMs) return c.dayKey
+    val cal = Calendar.getInstance()
+    cal.timeInMillis = nowMillis
+    val key = cal.get(Calendar.YEAR) * 1000L + cal.get(Calendar.DAY_OF_YEAR)
+    cal.set(Calendar.HOUR_OF_DAY, 0)
+    cal.set(Calendar.MINUTE, 0)
+    cal.set(Calendar.SECOND, 0)
+    cal.set(Calendar.MILLISECOND, 0)
+    val startMs = cal.timeInMillis
+    cal.add(Calendar.DAY_OF_YEAR, 1)
+    cachedStarfieldDayKey = CachedStarfieldDayKey(key, startMs, cal.timeInMillis)
+    return key
+}
+
+internal fun dailyStarfieldSeed(baseSeed: Int, dayKey: Long): Int {
+    var z = dayKey + baseSeed.toLong() * -7046029254386353131L + -7046029254386353131L
+    z = (z xor (z ushr 30)) * -4658895280553007687L
+    z = (z xor (z ushr 27)) * -7723592293110705685L
+    return (z xor (z ushr 31)).toInt()
+}
+
+internal fun dailyStarfieldShiftOffset(baseSeed: Int, layerIdx: Int, dayKey: Long, tileDp: Float): Float =
+    (((dailyStarfieldSeed(baseSeed + layerIdx, dayKey) ushr 8) and 0xFFFFFF) / 16777216f) * tileDp
+
+internal class DailyDeepStarField(
+    val dayKey: Long,
+    val farStars: Array<DeepStar>,
+    val midStars: Array<DeepStar>,
+    val galacticClouds: Array<VeilPatch>,
+    val dustRifts: Array<VeilPatch>,
+    val galacticStars: Array<GalacticStar>,
 )
 
 object StarDustField {
@@ -85,17 +130,28 @@ object StarDustField {
         Color(0xFFECEFF7),
     )
 
-    private val FAR_STARS: Array<DeepStar> = buildStars(
-        seed = 1097, count = 96, tileDp = FAR_TILE_DP,
-        minR = 0.34f, maxR = 0.82f, minA = 0.12f, maxA = 0.44f, palette = FAR_PALETTE,
+    @Volatile private var cachedField: DailyDeepStarField? = null
+
+    internal fun buildDailyField(dayKey: Long): DailyDeepStarField = DailyDeepStarField(
+        dayKey = dayKey,
+        farStars = buildStars(
+            seed = dailyStarfieldSeed(1097, dayKey), count = 96, tileDp = FAR_TILE_DP,
+            minR = 0.34f, maxR = 0.82f, minA = 0.12f, maxA = 0.44f, palette = FAR_PALETTE,
+        ),
+        midStars = buildStars(
+            seed = dailyStarfieldSeed(2473, dayKey), count = 52, tileDp = MID_TILE_DP,
+            minR = 0.52f, maxR = 1.10f, minA = 0.20f, maxA = 0.56f, palette = MID_PALETTE,
+        ),
+        galacticClouds = buildNebulaClouds(seed = dailyStarfieldSeed(3181, dayKey)),
+        dustRifts = buildDustRifts(seed = dailyStarfieldSeed(5113, dayKey)),
+        galacticStars = buildGalacticRiver(seed = dailyStarfieldSeed(4099, dayKey), count = 1350),
     )
-    private val MID_STARS: Array<DeepStar> = buildStars(
-        seed = 2473, count = 52, tileDp = MID_TILE_DP,
-        minR = 0.52f, maxR = 1.10f, minA = 0.20f, maxA = 0.56f, palette = MID_PALETTE,
-    )
-    private val GALACTIC_CLOUDS: Array<VeilPatch> = buildNebulaClouds(seed = 3181)
-    private val DUST_RIFTS: Array<VeilPatch> = buildDustRifts(seed = 5113)
-    private val GALACTIC_STARS: Array<GalacticStar> = buildGalacticRiver(seed = 4099, count = 1350)
+
+    private fun resolveDailyField(dayKey: Long = currentStarfieldDayKey()): DailyDeepStarField {
+        val current = cachedField
+        if (current != null && current.dayKey == dayKey) return current
+        return buildDailyField(dayKey).also { cachedField = it }
+    }
 
     fun DrawScope.drawDeepStarField(
         tabProgress: Float,
@@ -103,9 +159,10 @@ object StarDustField {
         timeSec: Float,
         reducedMotion: Boolean,
     ) {
-        drawTiledStars(FAR_STARS, FAR_TILE_DP, parallaxDp = 10f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
-        drawMilkyWayBand(tabProgress, density)
-        drawTiledStars(MID_STARS, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.09f)
+        val field = resolveDailyField()
+        drawTiledStars(field.farStars, FAR_TILE_DP, parallaxDp = 10f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.14f)
+        drawMilkyWayBand(field, tabProgress, density)
+        drawTiledStars(field.midStars, MID_TILE_DP, parallaxDp = 28f, tabProgress, density, timeSec, reducedMotion, shimmerAmp = 0.09f)
     }
 
     private fun spineV(uAlong: Float): Float =
@@ -114,7 +171,7 @@ object StarDustField {
     private fun widthProfile(uAlong: Float): Float =
         (1.18f - 0.55f * (uAlong * uAlong)).coerceIn(0.45f, 1.25f)
 
-    private fun DrawScope.drawMilkyWayBand(tabProgress: Float, density: Float) {
+    private fun DrawScope.drawMilkyWayBand(field: DailyDeepStarField, tabProgress: Float, density: Float) {
         val diag = hypot(size.width, size.height)
         val minDim = min(size.width, size.height)
         val bandHalfLen = diag * 0.72f + 120f * density
@@ -126,13 +183,13 @@ object StarDustField {
             translate(size.width * 0.5f + shiftX, size.height * 0.5f + shiftY)
             rotate(MILKY_WAY_ANGLE_DEG, pivot = Offset.Zero)
         }) {
-            for (cloud in GALACTIC_CLOUDS) {
+            for (cloud in field.galacticClouds) {
                 drawEllipticalPatch(cloud, bandHalfLen, minDim)
             }
-            for (rift in DUST_RIFTS) {
+            for (rift in field.dustRifts) {
                 drawEllipticalPatch(rift, bandHalfLen, minDim)
             }
-            for (star in GALACTIC_STARS) {
+            for (star in field.galacticStars) {
                 val x = star.uAlong * bandHalfLen
                 val y = star.vPerp * riverHalfW
                 drawCircle(star.color.copy(alpha = star.alpha), star.rDp * density, Offset(x, y))

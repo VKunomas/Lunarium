@@ -256,23 +256,66 @@ internal const val SPUTNIK_MIN_BEND_FRAC = 0.03f
 internal const val SPUTNIK_MAX_BEND_FRAC = 0.07f
 internal const val SPUTNIK_MAX_ABS_SLOPE = 0.05f
 internal const val SPUTNIK_TOP_BAR_CLEAR_FRAC = 0.145f
+internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 14.0f
+internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 38.0f
+internal const val SPUTNIK_MIN_INTERVAL_SEC = 55.0f
+internal const val SPUTNIK_MAX_INTERVAL_SEC = 120.0f
 
-internal fun sputnikPassAt(sessionSec: Float): SputnikPass? {
-    if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
-    val rel = sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC
-    val idx = (rel / RARE_EVENT_SLOT_SEC).toInt()
-    if (idx % 2 != 0) return null
-    val inSlot = rel - idx * RARE_EVENT_SLOT_SEC
-    val rng = Random(idx * 7919L + 104729L)
-    val dur = if (idx == 0) 8.2f + rng.nextFloat() * 0.9f else 13.5f + rng.nextFloat() * 1.8f
-    if (inSlot >= dur) return null
-    return SputnikPass(
-        passId = idx + 1, elapsed = inSlot, dur = dur,
-        yFrac = SPUTNIK_MIN_Y_FRAC + rng.nextFloat() * SPUTNIK_Y_SPAN_FRAC, dir = 1f,
-        bendFrac = (if (rng.nextFloat() < 0.5f) -1f else 1f) * (SPUTNIK_MIN_BEND_FRAC + rng.nextFloat() * (SPUTNIK_MAX_BEND_FRAC - SPUTNIK_MIN_BEND_FRAC)),
-        slope = (rng.nextFloat() - 0.5f) * (2f * SPUTNIK_MAX_ABS_SLOPE), rollSec = 15f + rng.nextFloat() * 7f,
-        rollPhase = rng.nextFloat() * (2f * PI.toFloat()),
-    )
+private fun sputnikSeed(a: Int, b: Int, c: Long): Long {
+    var z = (a.toLong() * 0x9E3779B97F4A7C15UL.toLong()) xor (b.toLong() * 0xBF58476D1CE4E5B9UL.toLong()) xor c
+    z = (z xor (z ushr 30)) * 0xBF58476D1CE4E5B9UL.toLong()
+    z = (z xor (z ushr 27)) * 0x94D049BB133111EBUL.toLong()
+    return z xor (z ushr 31)
+}
+
+internal fun sputnikPassStartSec(
+    passIndex: Int,
+    sessionSalt: Int = 0,
+    firstLaunchToday: Boolean = true,
+): Float {
+    val safeSalt = sessionSalt and 0x7FFF_FFFF
+    var t = if (firstLaunchToday) {
+        STARTUP_SPUTNIK_MORATORIUM_SEC
+    } else {
+        val r0 = Random(sputnikSeed(0, safeSalt, 0x2545F4914F6CDD1DL))
+        SPUTNIK_REPEAT_MIN_DELAY_SEC + r0.nextFloat() * (SPUTNIK_REPEAT_MAX_DELAY_SEC - SPUTNIK_REPEAT_MIN_DELAY_SEC)
+    }
+    for (i in 1..passIndex) {
+        val r = Random(sputnikSeed(i, safeSalt, 0x517CC1B727220A95L))
+        t += SPUTNIK_MIN_INTERVAL_SEC + r.nextFloat() * (SPUTNIK_MAX_INTERVAL_SEC - SPUTNIK_MIN_INTERVAL_SEC)
+    }
+    return t
+}
+
+internal fun sputnikPassAt(
+    sessionSec: Float,
+    sessionSalt: Int = 0,
+    firstLaunchToday: Boolean = true,
+): SputnikPass? {
+    if (sessionSec < 0f) return null
+    val safeSalt = sessionSalt and 0x7FFF_FFFF
+    var startSec = sputnikPassStartSec(0, safeSalt, firstLaunchToday)
+    if (sessionSec < startSec) return null
+    var passIndex = 0
+    while (passIndex < 200) {
+        val rng = Random(sputnikSeed(passIndex, safeSalt, 0x6A09E667F3BCC909L))
+        val dur = if (passIndex == 0) 8.2f + rng.nextFloat() * 0.9f else 13.5f + rng.nextFloat() * 1.8f
+        val inPass = sessionSec - startSec
+        if (inPass < dur) {
+            return SputnikPass(
+                passId = passIndex + 1, elapsed = inPass, dur = dur,
+                yFrac = SPUTNIK_MIN_Y_FRAC + rng.nextFloat() * SPUTNIK_Y_SPAN_FRAC, dir = 1f,
+                bendFrac = (if (rng.nextFloat() < 0.5f) -1f else 1f) * (SPUTNIK_MIN_BEND_FRAC + rng.nextFloat() * (SPUTNIK_MAX_BEND_FRAC - SPUTNIK_MIN_BEND_FRAC)),
+                slope = (rng.nextFloat() - 0.5f) * (2f * SPUTNIK_MAX_ABS_SLOPE), rollSec = 15f + rng.nextFloat() * 7f,
+                rollPhase = rng.nextFloat() * (2f * PI.toFloat()),
+            )
+        }
+        passIndex += 1
+        val gapRng = Random(sputnikSeed(passIndex, safeSalt, 0x517CC1B727220A95L))
+        startSec += SPUTNIK_MIN_INTERVAL_SEC + gapRng.nextFloat() * (SPUTNIK_MAX_INTERVAL_SEC - SPUTNIK_MIN_INTERVAL_SEC)
+        if (sessionSec < startSec) return null
+    }
+    return null
 }
 
 internal fun sputnikPosition(pass: SputnikPass, width: Float, height: Float, density: Float): Offset {
@@ -311,9 +354,9 @@ internal fun DrawScope.drawSputnikPass(
             )
         }
         drawSputnikAntennas(bodyR, rho, fade, front = false, aura = aura)
-        drawSputnikSphereBody(bodyR, rho, pass.elapsed, fade, aura)
+        drawSputnikSphereBody(bodyR, rho, pass.elapsed, fade, aura, pass.passId + tapPatternSeed)
         drawSputnikAntennas(bodyR, rho, fade, front = true, aura = aura)
-        if (aura > 0.25f) {
+        if (aura > 0.02f) {
             val autoCycle = (pass.elapsed % 2.6f) / 2.6f
             if (autoCycle < 0.36f) {
                 val pAuto = autoCycle / 0.36f
