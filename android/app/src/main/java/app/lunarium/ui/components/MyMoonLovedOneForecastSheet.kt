@@ -1,6 +1,5 @@
 package app.lunarium.ui.components
 
-import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -35,7 +34,6 @@ import app.lunarium.ui.passport.DailyVerdictCardExporter
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
-import java.util.Calendar
 
 private const val LOVED_ONE_MS_PER_DAY = 86_400_000L
 
@@ -70,6 +68,7 @@ fun MyMoonLovedOneForecastSheet(
     var showError by remember { mutableStateOf(false) }
     var savedToGallery by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf(false) }
+    var showBirthPicker by remember { mutableStateOf(false) }
 
     val synthesis = remember(evaluation?.noonMillis, todayMillis / LOVED_ONE_MS_PER_DAY) {
         evaluation?.let { PersonalTarotMath.computeDailySynthesis(it.noonMillis, todayMillis) }
@@ -100,16 +99,7 @@ fun MyMoonLovedOneForecastSheet(
     }
 
     fun openPicker() {
-        val cal = Calendar.getInstance()
-        val initY = evaluation?.year ?: 1995
-        val initM0 = (evaluation?.month1Based ?: (cal.get(Calendar.MONTH) + 1)) - 1
-        val initD = evaluation?.day ?: cal.get(Calendar.DAY_OF_MONTH)
-        DatePickerDialog(context, { _, y, m0, d ->
-            LunarCalendarMath.birthNoonMillis(y, m0 + 1, d)?.let { applyEvaluation(LunarCalendarMath.evaluateBirthDate(it, todayMillis)) }
-        }, initY, initM0, initD).apply {
-            datePicker.minDate = Calendar.getInstance().apply { set(1900, Calendar.JANUARY, 1, 0, 0, 0) }.timeInMillis
-            datePicker.maxDate = Calendar.getInstance().apply { set(2100, Calendar.DECEMBER, 31, 23, 59, 59) }.timeInMillis
-        }.show()
+        showBirthPicker = true
     }
 
     val palette = LocalMyMoonTextPalette.current
@@ -192,6 +182,17 @@ fun MyMoonLovedOneForecastSheet(
                 }
             }
         }
+    }
+    if (showBirthPicker) {
+        SmokyBirthDateDialog(
+            initialYmd = evaluation?.ymdStorage,
+            lang = lang,
+            title = if (isRu) "Дата рождения" else "Birth date",
+            onConfirm = { y, m, d ->
+                LunarCalendarMath.birthNoonMillis(y, m, d)?.let { applyEvaluation(LunarCalendarMath.evaluateBirthDate(it, todayMillis)) }
+            },
+            onDismiss = { showBirthPicker = false },
+        )
     }
 }
 

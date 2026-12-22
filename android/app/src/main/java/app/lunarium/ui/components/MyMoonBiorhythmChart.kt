@@ -22,7 +22,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.BiorhythmClassicAnalyzer
@@ -56,12 +55,9 @@ fun MyMoonBiorhythmChart(
     modifier: Modifier = Modifier,
     lang: AppLanguage = if (copy.physicalLabel.any { it in '\u0400'..'\u04FF' }) AppLanguage.RU else AppLanguage.EN,
 ) {
-    val isRu = lang == AppLanguage.RU
     val textMeasurer = rememberTextMeasurer()
     val classic = remember(snapshot) { BiorhythmClassicAnalyzer.analyze(snapshot) }
     val todayLabel = MyMoonK10gCopy.biorhythmTodayLabel(lang)
-    val leftTick = if (isRu) "-7д" else "-7d"
-    val rightTick = if (isRu) "+7д" else "+7d"
     val palette = LocalMyMoonTextPalette.current
     val dotFillColor = palette.elevatedCardSurface.copy(alpha = 1f)
 
@@ -77,14 +73,14 @@ fun MyMoonBiorhythmChart(
                 val plot = BioChartPlot(
                     left = 40.dp.toPx(),
                     right = size.width - 6.dp.toPx(),
-                    top = 24.dp.toPx(),
-                    bottom = size.height - 20.dp.toPx(),
-                    midY = (24.dp.toPx() + size.height - 20.dp.toPx()) * 0.5f,
+                    top = 12.dp.toPx(),
+                    bottom = size.height - 24.dp.toPx(),
+                    midY = (12.dp.toPx() + size.height - 24.dp.toPx()) * 0.5f,
                 )
                 if (plot.right <= plot.left || plot.bottom <= plot.top) return@Canvas
                 val midX = (plot.left + plot.right) * 0.5f
 
-                drawChartGridAndAxes(plot, midX, todayLabel, leftTick, rightTick, textMeasurer, palette)
+                drawChartGridAndAxes(plot, midX, todayLabel, textMeasurer, palette)
 
                 val curves = listOf(
                     snapshot.intellectualCurve to INTELLECTUAL_BLUE,
@@ -96,18 +92,7 @@ fun MyMoonBiorhythmChart(
                 curvePoints.forEach { (pts, col) -> drawWaveFillAndStroke(pts, plot, col) }
                 curves.zip(curvePoints).forEach { (curvePair, ptsPair) ->
                     drawZeroCrossingDots(curvePair.first, ptsPair.first, plot, ptsPair.second, dotFillColor)
-                }
-
-                val placedLabels = mutableListOf<Rect>()
-                val todayLayout = textMeasurer.measure(todayLabel, TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold))
-                placedLabels.add(
-                    Rect(
-                        midX - todayLayout.size.width * 0.5f - 8.dp.toPx(), 0f,
-                        midX + todayLayout.size.width * 0.5f + 8.dp.toPx(), todayLayout.size.height + 6.dp.toPx(),
-                    ),
-                )
-                curves.zip(curvePoints).forEach { (curvePair, ptsPair) ->
-                    drawPeakLowCallouts(curvePair.first, ptsPair.first, ptsPair.second, dotFillColor, plot, textMeasurer, placedLabels)
+                    drawPeakLowCallouts(curvePair.first, ptsPair.first, ptsPair.second, dotFillColor)
                 }
                 curvePoints.forEach { (pts, col) -> drawTodayGlowNode(pts, col, palette.primary) }
             }
@@ -125,8 +110,6 @@ private fun DrawScope.drawChartGridAndAxes(
     plot: BioChartPlot,
     midX: Float,
     todayLabel: String,
-    leftTick: String,
-    rightTick: String,
     textMeasurer: TextMeasurer,
     palette: MyMoonTextPalette,
 ) {
@@ -134,6 +117,16 @@ private fun DrawScope.drawChartGridAndAxes(
     drawLine(palette.divider.copy(alpha = 0.35f), Offset(plot.left, plot.top), Offset(plot.right, plot.top), 0.6.dp.toPx())
     drawLine(palette.secondary.copy(alpha = 0.52f), Offset(plot.left, plot.midY), Offset(plot.right, plot.midY), 1.15.dp.toPx(), pathEffect = zeroDash)
     drawLine(palette.divider.copy(alpha = 0.35f), Offset(plot.left, plot.bottom), Offset(plot.right, plot.bottom), 0.6.dp.toPx())
+
+    val plotW = plot.right - plot.left
+    val anchorDays = setOf(-7, -4, 0, 4, 7)
+    for (d in -7..7) {
+        val x = plot.left + ((d + 7) / 14f) * plotW
+        val isAnchor = d in anchorDays
+        val halfH = if (isAnchor) 4.5.dp.toPx() else 2.5.dp.toPx()
+        val tickColor = if (d == 0) LunariumColors.AccentGold.copy(alpha = 0.8f) else palette.secondary.copy(alpha = if (isAnchor) 0.62f else 0.36f)
+        drawLine(tickColor, Offset(x, plot.midY - halfH), Offset(x, plot.midY + halfH), if (isAnchor) 1.dp.toPx() else 0.75.dp.toPx())
+    }
 
     val glowLine = Brush.verticalGradient(listOf(Color.Transparent, LunariumColors.AccentGold.copy(alpha = 0.68f), Color.Transparent), plot.top - 4.dp.toPx(), plot.bottom + 4.dp.toPx())
     drawLine(glowLine, Offset(midX, plot.top - 4.dp.toPx()), Offset(midX, plot.bottom + 4.dp.toPx()), 2.4.dp.toPx())
@@ -147,19 +140,27 @@ private fun DrawScope.drawChartGridAndAxes(
         drawText(res, topLeft = Offset((plot.left - res.size.width - 5.dp.toPx()).coerceAtLeast(0f), y))
     }
 
-    val todayRes = textMeasurer.measure(todayLabel, TextStyle(color = LunariumColors.AccentGold, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold))
-    val pillW = todayRes.size.width + 12.dp.toPx()
-    val pillH = todayRes.size.height + 4.dp.toPx()
-    val pillX = (midX - pillW * 0.5f).coerceIn(plot.left, (size.width - pillW).coerceAtLeast(plot.left))
-    drawRoundRect(LunariumColors.AccentGold.copy(alpha = 0.14f), Offset(pillX, 0f), Size(pillW, pillH), CornerRadius(pillH * 0.5f, pillH * 0.5f))
-    drawText(todayRes, topLeft = Offset(pillX + 6.dp.toPx(), 2.dp.toPx()))
-
-    val tickStyle = TextStyle(color = palette.muted.copy(alpha = 0.78f), fontSize = 10.5.sp, fontFeatureSettings = "tnum")
-    val leftRes = textMeasurer.measure(leftTick, tickStyle)
-    val rightRes = textMeasurer.measure(rightTick, tickStyle)
-    val tickY = (size.height - leftRes.size.height).coerceAtLeast(plot.bottom + 4.dp.toPx())
-    drawText(leftRes, topLeft = Offset(plot.left, tickY))
-    drawText(rightRes, topLeft = Offset(plot.right - rightRes.size.width, tickY))
+    val tickStyle = TextStyle(color = palette.muted.copy(alpha = 0.82f), fontSize = 10.sp, fontFeatureSettings = "tnum")
+    val todayStyle = TextStyle(color = LunariumColors.AccentGold, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+    listOf(-7, -4, 0, 4, 7).forEach { d ->
+        val x = plot.left + ((d + 7) / 14f) * plotW
+        val label = when { d == 0 -> todayLabel; d > 0 -> "+$d"; else -> "$d" }
+        val res = textMeasurer.measure(label, if (d == 0) todayStyle else tickStyle)
+        val y = (size.height - res.size.height - 1.dp.toPx()).coerceAtLeast(plot.bottom + 5.dp.toPx())
+        if (d == 0) {
+            val pillW = res.size.width + 10.dp.toPx(); val pillH = res.size.height + 3.dp.toPx()
+            val pillX = (x - pillW * 0.5f).coerceIn(plot.left, (plot.right - pillW).coerceAtLeast(plot.left))
+            drawRoundRect(LunariumColors.AccentGold.copy(alpha = 0.14f), Offset(pillX, y - 1.5.dp.toPx()), Size(pillW, pillH), CornerRadius(pillH * 0.5f, pillH * 0.5f))
+            drawText(res, topLeft = Offset(pillX + 5.dp.toPx(), y))
+        } else {
+            val tx = when (d) {
+                -7 -> plot.left
+                7 -> (plot.right - res.size.width).coerceAtLeast(plot.left)
+                else -> (x - res.size.width * 0.5f).coerceIn(plot.left, (plot.right - res.size.width).coerceAtLeast(plot.left))
+            }
+            drawText(res, topLeft = Offset(tx, y))
+        }
+    }
 }
 
 private fun buildCurvePoints(curve: List<Float>, plot: BioChartPlot): List<Offset> {
@@ -216,30 +217,17 @@ private fun DrawScope.drawZeroCrossingDots(curve: List<Float>, points: List<Offs
 }
 
 private fun DrawScope.drawPeakLowCallouts(
-    curve: List<Float>, points: List<Offset>, color: Color, dotFillColor: Color, plot: BioChartPlot, textMeasurer: TextMeasurer, placedLabels: MutableList<Rect>,
+    curve: List<Float>, points: List<Offset>, color: Color, dotFillColor: Color,
 ) {
     if (curve.size < 2 || points.size != curve.size) return
     val peakIdx = curve.indices.maxByOrNull { curve[it] } ?: return
     val lowIdx = curve.indices.minByOrNull { curve[it] } ?: return
-    val style = TextStyle(color = color, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
-
-    listOf(peakIdx to true, lowIdx to false).forEach { (idx, isPeak) ->
+    val haloR = 6.dp.toPx()
+    listOf(peakIdx, lowIdx).distinct().forEach { idx ->
         val pt = points[idx]
+        drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.34f), Color.Transparent), pt, haloR), haloR, pt)
         drawCircle(color = dotFillColor, radius = 3.2.dp.toPx(), center = pt)
         drawCircle(color = color, radius = 2.8.dp.toPx(), center = pt, style = Stroke(1.4.dp.toPx()))
-        val pct = (curve[idx] * 100f).roundToInt().coerceIn(-100, 100)
-        val label = "${if (isPeak) "▲" else "▼"}${MyMoonK10gCopy.formatSignedPercent(pct)}"
-        val res = textMeasurer.measure(label, style)
-        val w = res.size.width.toFloat(); val h = res.size.height.toFloat()
-        val x = (pt.x - w * 0.5f).coerceIn(plot.left, (plot.right - w).coerceAtLeast(plot.left))
-        val prefY = if (isPeak) pt.y - h - 4.dp.toPx() else pt.y + 4.dp.toPx()
-        val altY = if (isPeak) pt.y + 4.dp.toPx() else pt.y - h - 4.dp.toPx()
-        val candidateY = listOf(prefY, altY).map { it.coerceIn(0f, (plot.bottom - h).coerceAtLeast(0f)) }
-            .firstOrNull { y -> placedLabels.none { it.overlaps(Rect(x - 2f, y - 1f, x + w + 2f, y + h + 1f)) } }
-        if (candidateY != null) {
-            placedLabels.add(Rect(x - 2f, candidateY - 1f, x + w + 2f, candidateY + h + 1f))
-            drawText(res, topLeft = Offset(x, candidateY))
-        }
     }
 }
 
@@ -263,11 +251,15 @@ private fun BiorhythmStatPill(
         color = palette.insetSurface, shape = RoundedCornerShape(10.dp),
         border = BorderStroke(0.65.dp, borderColor), modifier = modifier,
     ) {
-        Row(modifier = Modifier.padding(horizontal = 5.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-            Spacer(Modifier.size(3.dp))
-            Text(label, color = palette.muted, style = TextStyle(fontSize = 10.5.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Spacer(Modifier.size(3.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
+                Text(label, color = palette.muted, style = TextStyle(fontSize = 11.sp), maxLines = 1, softWrap = false)
+            }
             Text(
                 text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
                 color = if (isCritical) LunariumColors.AccentGold else palette.primary,

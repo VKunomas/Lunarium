@@ -126,21 +126,21 @@ class MyMoonK10gCopyTest {
     }
 
     @Test
-    fun allTwentyEightMythsEchoPromptsAndDailyImpulsesHaveFullRuEnCopy() {
+    fun allSixtyMythsEchoPromptsAndDailyImpulsesHaveFullRuEnCopy() {
         val entries = LunarMythCatalog.ENTRIES
-        assertEquals(28, entries.size)
-        assertEquals(28, entries.map { it.id }.distinct().size)
+        assertEquals(60, entries.size)
+        assertEquals(60, entries.map { it.id }.distinct().size)
         assertTrue(entries.all { it.phaseIndex in 0..7 })
-        assertTrue((0..7).all { phase -> entries.count { it.phaseIndex == phase } >= 3 })
+        assertTrue((0..7).all { phase -> entries.count { it.phaseIndex == phase } >= 7 })
         for (entry in entries) {
             assertNotNull("Unknown featureId ${entry.featureId}", LunarFeaturesCatalog.byId(entry.featureId))
         }
-        assertEquals("Все 28 мифов Луны", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.RU))
-        assertEquals("All 28 Lunar Myths", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.EN))
+        assertEquals("Коллекция мифов Луны", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.RU))
+        assertEquals("Lunar Myths Collection", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.EN))
 
         for (lang in AppLanguage.entries) {
             val titles = entries.map { MyMoonK10gCopy.mythTitle(it.id, lang) }
-            assertEquals(28, titles.distinct().size)
+            assertEquals(60, titles.distinct().size)
             for (entry in entries) {
                 val title = MyMoonK10gCopy.mythTitle(entry.id, lang)
                 val culture = MyMoonK10gCopy.mythCulture(entry.id, lang)

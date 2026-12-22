@@ -1,0 +1,118 @@
+package app.lunarium.ui.i18n
+
+internal object MyMoonK10gMythsEnPart4 {
+    val ENTRIES: Map<String, LunarMythLangCopy> = mapOf(
+        "myth_breton" to LunarMythLangCopy(
+            title = "Loar, Tide-Keeper of Armorica",
+            culture = "Brittany · Atlantic Sea Lore",
+            teaser = "Along granite Breton cliffs, sailors listen to Loar's calm pull and trust the patient rhythm of return.",
+            fullStory = "In old Breton ballads, the Moon is Loar, steady companion of fishing boats and quiet coastal harbors. When low tide bares dark kelp and stone, islanders see breath rather than loss — knowing the water will rise cleanly again once its quiet hour finishes.",
+            reflection = "Could a recent dip in momentum simply be low tide preparing your next steady rise?",
+        ),
+        "myth_hungarian" to LunarMythLangCopy(
+            title = "Hold and the Shepherd's Flute",
+            culture = "Hungary · Puszta Plain Songs",
+            teaser = "Across Hungary's wide plains, silver Hold bends near campfire embers to hear honest shepherd melodies.",
+            fullStory = "Herders on the open Puszta watched over flocks through clear summer nights under Hold's even glow. Folklore says the Moon favors unadorned music played without pretense, shining calmly upon anyone willing to rest honestly rather than disguise fatigue behind noise.",
+            reflection = "What honest, unadorned thought feels truer tonight than any complicated plan?",
+        ),
+        "myth_sami" to LunarMythLangCopy(
+            title = "Mánnu Above the White Tundra",
+            culture = "Sámi · Arctic Lapland Joiks",
+            teaser = "Across northern snowfields, Mánnu lights reindeer trails with quiet patience throughout polar dusk.",
+            fullStory = "For the Sámi keepers of the far north, Mánnu shines gently through long twilight seasons as a faithful sign of direction and measure. Traditional joik songs honor that unhurried silver arc guiding herds safely across open valleys — reminding travelers that endurance lives in calm pacing.",
+            reflection = "Where today would conserving energy for the long trail serve better than a quick sprint?",
+        ),
+        "myth_javanese" to LunarMythLangCopy(
+            title = "Dewi Ratih and the Dance of Shade",
+            culture = "Java · Indonesian Island Myth",
+            teaser = "Javanese myth remembers Dewi Ratih meeting fleeting shadow with grace until luminous calm returns.",
+            fullStory = "Across Java, radiant lunar goddess Dewi Ratih represents serenity moving gracefully between light and eclipse. During shadowed nights, gentle gamelan chimes rose not in anger against darkness, but to welcome the quiet renewal already waiting behind the passing rim.",
+            reflection = "Which passing shift becomes easier to meet once you welcome it with patience instead of tension?",
+        ),
+        "myth_filipino" to LunarMythLangCopy(
+            title = "Mayari, Goddess of Soft Light",
+            culture = "Philippines · Tagalog Mythology",
+            teaser = "Choosing gentle balance over rivalry, Mayari gifts the night cool silver that never dazzles tired eyes.",
+            fullStory = "Tagalog stories tell of Mayari and her brother Apolaki dividing day and night so neither sky would stay exhausted. Mayari's softer radiance bathes coastal palms and quiet coves in relief — proving that stepping back to share the sky creates harmony for everyone beneath it.",
+            reflection = "Where might stepping back gracefully create calmer harmony for you and someone else?",
+        ),
+        "myth_tongan" to LunarMythLangCopy(
+            title = "Māhina, Compass of Double Canoes",
+            culture = "Tonga · Polynesian Wayfinding",
+            teaser = "Tongan navigators read Māhina's tilt and silver halo as a quiet conversation between sky and ocean swell.",
+            fullStory = "Master wayfinders of Tonga charted open passages by watching how Māhina rose above shifting swells and cloud rings. The ocean never yielded to brute force; it opened to sailors patient enough to notice subtle shifts in wind, light, and horizon line.",
+            reflection = "What subtle signal of readiness or fatigue appears when you stop forcing the pace?",
+        ),
+        "myth_evenki" to LunarMythLangCopy(
+            title = "Bega Over the Siberian Taiga",
+            culture = "Evenki · Forest Taiga Lore",
+            teaser = "Above ancient cedars, Bega lights forest trails and teaches travelers to carry only what belongs on the road.",
+            fullStory = "Nomadic Evenki communities watched Bega turn cleanly through seasons of frost, thaw, and migrating birds. Each moon carried its own quiet lesson in proportion: step lightly, take only what sustains the hearth, and leave resting forests undisturbed behind you.",
+            reflection = "Which unnecessary obligation can you leave behind today so your road feels lighter?",
+        ),
+        "myth_swahili" to LunarMythLangCopy(
+            title = "Mwezi and the Monsoon Dhows",
+            culture = "Swahili Coast · East African Ports",
+            teaser = "In coastal harbors, captains of wooden dhows greet Mwezi to measure tides and open monsoon sails.",
+            fullStory = "Along the Swahili coast, harbor towns have timed voyages, markets, and rest by Mwezi's silver curve for generations. As dusk painted triangular sails gold, fishermen watched the pale ribbon across calm water — trusting its steady cue to steer safely home through changing winds.",
+            reflection = "Which dependable anchor keeps your heading true whenever outer winds begin to shift?",
+        ),
+        "myth_hopi" to LunarMythLangCopy(
+            title = "Müyaw Above the Hopi Mesas",
+            culture = "Hopi · Southwest Mesa Lore",
+            teaser = "High above desert mesas, Müyaw paces the gentle calendar of planted corn, quiet prayer, and coming rain.",
+            fullStory = "In Hopi tradition, lunar keeper Müyaw marks seasons with quiet humility: each moon holds a distinct duty — resting dry seeds through frost or sheltering tender shoots beneath summer clouds. Rushing a harvest never helps; trusting steady cycles keeps both earth and heart intact.",
+            reflection = "Which growing idea needs calm patience right now instead of constant checking?",
+        ),
+        "myth_mapuche" to LunarMythLangCopy(
+            title = "Küyen, Mother of Silver Rivers",
+            culture = "Mapuche · Andean & Patagonian Lore",
+            teaser = "In Mapuche songs, cool Küyen pours serenity into mountain streams, smoothing weary thoughts to rest.",
+            fullStory = "Across southern valleys, Mapuche elders honor Küyen as guardian of clear springs, ancient trees, and restorative dreams. Folk songs say rivers run quieter beneath full moonlight, carrying harsh afternoon words downstream until stillness returns to both bank and heart.",
+            reflection = "What heavy thought can you let drift coolly downstream before closing your eyes tonight?",
+        ),
+        "myth_malagasy" to LunarMythLangCopy(
+            title = "Volana and the Seven Winds",
+            culture = "Madagascar · Island Oral Lore",
+            teaser = "Above baobab silhouettes, Volana gathers seven quarreling winds and teaches each to take its gentle turn.",
+            fullStory = "Malagasy stories credit the Moon, Volana, with soothing seven restless breezes sweeping over the island. Seeing her serene light across open water, each wind agreed to keep its own hour — crisp breeze for dawn, calm hush for midnight — keeping ancient trees unbroken.",
+            reflection = "Which competing priorities will run smoothly once each simply gets its own turn?",
+        ),
+        "myth_khmer" to LunarMythLangCopy(
+            title = "Preah Khae & the Quiet River",
+            culture = "Cambodia (Khmer) · Water Festival",
+            teaser = "During Cambodia's water festival, glowing boats honor Preah Khae while gratitude settles over the river.",
+            fullStory = "Khmer lore links the full lunar cycle with reverence for the Tonle Sap and Mekong waters that sustain villages through the year. As palms reflect silver ripples, families share rice and floating lights, closing the past season cleanly before stepping into clearer waters.",
+            reflection = "What simple blessing from this past month deserves one honest moment of gratitude tonight?",
+        ),
+        "myth_czech" to LunarMythLangCopy(
+            title = "Měsíc and the Old Stone Mill",
+            culture = "Czech (Bohemia) · Valley Tales",
+            teaser = "Over Bohemian meadows, friendly Měsíc peers into quiet mills to bless honest labor with peaceful sleep.",
+            fullStory = "Old Czech tales imagine Měsíc as a courteous traveler pausing at sunlit-turned-silver windows of bakeries, workshops, and riverside mills. His quiet beam falls softly across tidied benches — reminding villagers that humble work finished with care earns deep, untroubled rest.",
+            reflection = "Which modest task finished neatly today lets you step warmly into genuine evening rest?",
+        ),
+        "myth_haida" to LunarMythLangCopy(
+            title = "K'ung, the Carved Moon Box",
+            culture = "Haida · Pacific Northwest Art",
+            teaser = "Coastal legends recall the luminous Moon held safely inside a carved cedar box before lighting misty shores.",
+            fullStory = "In Haida carving and oral lore, K'ung — the Moon — emerges from a finely crafted box to lift heavy mist from ocean straits and spruce forests. That luminous curve transformed shapeless fog into familiar coastlines, giving travelers calm bearings and warm rest beneath cedar eaves.",
+            reflection = "What simple habit clears mental fog fastest for you — deep sleep, fresh air, or a quiet page?",
+        ),
+        "myth_roman" to LunarMythLangCopy(
+            title = "Luna on the Quiet Aventine",
+            culture = "Ancient Rome · Aventine Sanctuary",
+            teaser = "High above Rome's busy forums, a modest temple to Luna kept calm watch over calendars and evening respite.",
+            fullStory = "Long before sprawling marble plazas, Romans built a quiet sanctuary to Luna upon the Aventine Hill to mark months and seasonal pauses. Her name itself echoes gentle shining: never competing with midday bustle, yet granting even an ambitious city the stillness it needs to endure.",
+            reflection = "Which quiet corner or pause serves as your own calm hill away from daily rush?",
+        ),
+        "myth_amis" to LunarMythLangCopy(
+            title = "Fuli & the Ocean Salt",
+            culture = "Amis (Taiwan) · Coastal Legends",
+            teaser = "Along Taiwan's eastern coast, Amis songs honor Fuli guiding gentle waves that leave bright salt on stone.",
+            fullStory = "In oral stories of the Amis people, lunar guardian Fuli watches steadily over reef waters while coastal families rest. Beneath full silver skies, steady surf replenishes sea salt along weathered rocks — teaching that enduring gifts arrive calmly, wave after patient wave.",
+            reflection = "What meaningful result in your life is arriving wave by wave if you resist rushing it?",
+        ),
+    )
+}

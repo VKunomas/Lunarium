@@ -1,6 +1,5 @@
 package app.lunarium.ui.components
 
-import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
@@ -48,7 +46,6 @@ import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import java.util.Calendar
 
 @Composable
 fun LunarCompatibilitySheet(
@@ -59,7 +56,6 @@ fun LunarCompatibilitySheet(
     copy: MyMoonK10Copy,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val isRu = strings.lang == AppLanguage.RU
@@ -69,6 +65,7 @@ fun LunarCompatibilitySheet(
     var partnerField by remember { mutableStateOf(TextFieldValue("")) }
     var partnerEvaluation by remember { mutableStateOf<BirthDateEvaluation?>(null) }
     var showError by remember { mutableStateOf(false) }
+    var showPartnerPicker by remember { mutableStateOf(false) }
 
     val compatibilityResult = remember(primaryEvaluation.noonMillis, partnerEvaluation) {
         partnerEvaluation?.let {
@@ -95,18 +92,7 @@ fun LunarCompatibilitySheet(
     }
 
     fun openPartnerPicker() {
-        val cal = Calendar.getInstance()
-        val initY = partnerEvaluation?.year ?: 1995
-        val initM0 = (partnerEvaluation?.month1Based ?: (cal.get(Calendar.MONTH) + 1)) - 1
-        val initD = partnerEvaluation?.day ?: cal.get(Calendar.DAY_OF_MONTH)
-        DatePickerDialog(context, { _, y, m0, d ->
-            LunarCalendarMath.birthNoonMillis(y, m0 + 1, d)?.let { noon ->
-                applyPartnerEvaluation(LunarCalendarMath.evaluateBirthDate(noon))
-            }
-        }, initY, initM0, initD).apply {
-            datePicker.minDate = Calendar.getInstance().apply { set(1900, Calendar.JANUARY, 1, 0, 0, 0) }.timeInMillis
-            datePicker.maxDate = Calendar.getInstance().apply { set(2100, Calendar.DECEMBER, 31, 23, 59, 59) }.timeInMillis
-        }.show()
+        showPartnerPicker = true
     }
 
     val palette = LocalMyMoonTextPalette.current
@@ -209,6 +195,19 @@ fun LunarCompatibilitySheet(
                 }
             }
         }
+    }
+    if (showPartnerPicker) {
+        SmokyBirthDateDialog(
+            initialYmd = partnerEvaluation?.ymdStorage,
+            lang = strings.lang,
+            title = if (isRu) "Дата рождения партнёра" else "Partner's birth date",
+            onConfirm = { y, m, d ->
+                LunarCalendarMath.birthNoonMillis(y, m, d)?.let { noon ->
+                    applyPartnerEvaluation(LunarCalendarMath.evaluateBirthDate(noon))
+                }
+            },
+            onDismiss = { showPartnerPicker = false },
+        )
     }
 }
 

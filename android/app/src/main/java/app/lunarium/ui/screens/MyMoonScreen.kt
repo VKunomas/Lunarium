@@ -1,6 +1,5 @@
 package app.lunarium.ui.screens
 
-import android.app.DatePickerDialog
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -28,6 +27,7 @@ import app.lunarium.ui.i18n.*
 import app.lunarium.ui.passport.LunarPassportSheet
 import app.lunarium.ui.sky.excludeFromSkyTaps
 import app.lunarium.ui.sky.isSystemReducedMotion
+import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import app.lunarium.ui.theme.myMoonPaletteFor
@@ -113,6 +113,7 @@ fun MyMoonScreen(
     var showCalibrationSheet by remember { mutableStateOf(false) }
     var contextualTarotCalibration by remember { mutableStateOf<LunarCalibrationSnapshot?>(null) }
     var showFooterSanctuary by remember { mutableStateOf(false) }
+    var showBirthPicker by remember { mutableStateOf(false) }
     var seenTarotSanctuaryCue by remember { mutableStateOf(AmbientCuePrefs.isSeen(prefs, AmbientCueId.TAROT_SANCTUARY)) }
 
     LaunchedEffect(journalCount, journalRefreshTick) { journalEntries = LunarJournalStore.load(context) }
@@ -148,12 +149,7 @@ fun MyMoonScreen(
     }
 
     fun openPicker() {
-        val cal = Calendar.getInstance()
-        val initY = evaluation?.year ?: 1995; val initM0 = (evaluation?.month1Based ?: (cal.get(Calendar.MONTH) + 1)) - 1; val initD = evaluation?.day ?: cal.get(Calendar.DAY_OF_MONTH)
-        DatePickerDialog(context, { _, y, m0, d -> LunarCalendarMath.birthNoonMillis(y, m0 + 1, d)?.let { applyResult(LunarCalendarMath.evaluateBirthDate(it)) } }, initY, initM0, initD).apply {
-            datePicker.minDate = Calendar.getInstance().apply { set(1900, Calendar.JANUARY, 1, 0, 0, 0) }.timeInMillis
-            datePicker.maxDate = Calendar.getInstance().apply { set(2100, Calendar.DECEMBER, 31, 23, 59, 59) }.timeInMillis
-        }.show()
+        showBirthPicker = true
     }
 
     CompositionLocalProvider(
@@ -243,8 +239,11 @@ fun MyMoonScreen(
             }
             tarotBlock(); bioBlock(); breathingBlock()
 
-            Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_echo")) {
-                MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy)
+            val echoHourNow = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+            if (echoHourNow >= 19) {
+                Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_echo")) {
+                    MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy)
+                }
             }
             Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_pattern")) {
                 MyMoonLunarPatternCard(journalEntries, strings.lang, gender, strings, calibrationHistory = calibrationHistory, pureAstronomy = pureAstronomy)
@@ -267,14 +266,16 @@ fun MyMoonScreen(
             )
 
             if (showCalibrationSheet) {
-                LunarCalibrationSheet(
-                    synthesis, todayYmd, strings.lang, guidanceVoice, gender, pureAstronomy, strings, activeCalibration,
-                    onSaveSnapshot = { snap -> calibrationHistory = calibrationStore.save(snap); activeCalibration = snap },
-                    onResetSnapshot = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
-                    onLaunchBreathing = { mode -> showCalibrationSheet = false; onOpenBreathing(mode) },
-                    onOpenTarotWithCalibration = { snap -> showCalibrationSheet = false; contextualTarotCalibration = snap },
-                    onDismiss = { showCalibrationSheet = false },
-                )
+                CompositionLocalProvider(LocalMyMoonTextPalette provides DarkLeatherTextPalette) {
+                    LunarCalibrationSheet(
+                        synthesis, todayYmd, strings.lang, guidanceVoice, gender, pureAstronomy, strings, activeCalibration,
+                        onSaveSnapshot = { snap -> calibrationHistory = calibrationStore.save(snap); activeCalibration = snap },
+                        onResetSnapshot = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
+                        onLaunchBreathing = { mode -> showCalibrationSheet = false; onOpenBreathing(mode) },
+                        onOpenTarotWithCalibration = { snap -> showCalibrationSheet = false; contextualTarotCalibration = snap },
+                        onDismiss = { showCalibrationSheet = false },
+                    )
+                }
             }
             if (contextualTarotCalibration != null && !pureAstronomy) {
                 LunarTarotSanctuarySheet(
@@ -301,6 +302,17 @@ fun MyMoonScreen(
             }
         }
     }
+        if (showBirthPicker) {
+            SmokyBirthDateDialog(
+                initialYmd = evaluation?.ymdStorage ?: birthYmd,
+                lang = strings.lang,
+                title = if (isRu) "Дата рождения" else "Birth date",
+                onConfirm = { y, m, d ->
+                    LunarCalendarMath.birthNoonMillis(y, m, d)?.let { applyResult(LunarCalendarMath.evaluateBirthDate(it)) }
+                },
+                onDismiss = { showBirthPicker = false },
+            )
+        }
     }
 }
 

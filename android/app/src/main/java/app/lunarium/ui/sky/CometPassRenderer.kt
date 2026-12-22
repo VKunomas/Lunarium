@@ -30,24 +30,34 @@ internal fun cometPassFade(progress: Float): Float {
 
 internal fun cometPassAt(
     sessionSec: Float, unlockedAurora: Boolean = false, sessionSalt: Int = 0, moonPhase: Double? = null,
+    firstLaunchToday: Boolean = true,
 ): CometPass? {
     if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
     val rel = sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC
     val cycleSec = 6f * RARE_EVENT_SLOT_SEC
     val cycleIdx = (rel / cycleSec).toInt()
-    val inCycle = rel - cycleIdx * cycleSec
+    val cycleStartSec = STARTUP_SPUTNIK_MORATORIUM_SEC + cycleIdx * cycleSec
+    val cycleEndSec = cycleStartSec + cycleSec
 
     val salt = sessionSalt and 0x7FFF_FFFF
     val rng = Random(cycleIdx * 12997L + salt * 7919L + 31337L)
-    val startOffset = if (cycleIdx == 0) 9.5f + rng.nextFloat() * 3.0f else 16.0f + rng.nextFloat() * 5.2f
-    val dur = 28f + rng.nextFloat() * 8.0f
-    val inPass = inCycle - startOffset
+    val nominalStartSec = if (cycleIdx == 0) {
+        COMET_FIRST_START_MIN_SEC + rng.nextFloat() * (COMET_FIRST_START_MAX_SEC - COMET_FIRST_START_MIN_SEC)
+    } else {
+        cycleStartSec + 16.0f + rng.nextFloat() * 5.2f
+    }
+    val dur = COMET_DURATION_MIN_SEC + rng.nextFloat() * (COMET_DURATION_MAX_SEC - COMET_DURATION_MIN_SEC)
+    val sputnikWindows = collectSputnikWindowsInRange(
+        cycleStartSec - COMET_SPUTNIK_SAFETY_GAP_SEC, cycleEndSec + COMET_SPUTNIK_SAFETY_GAP_SEC,
+        salt, firstLaunchToday,
+    )
+    val window = resolveNonOverlappingCometWindow(nominalStartSec, dur, cycleEndSec, sputnikWindows) ?: return null
+    val inPass = sessionSec - window.startSec
     if (inPass < 0f || inPass >= dur) return null
 
     val normMoon = moonPhase?.let { ((it % 1.0) + 1.0) % 1.0 }
     val dir = when {
-        normMoon != null && normMoon in 0.08..0.42 -> 1f
-        normMoon != null && normMoon in 0.58..0.92 -> -1f
+        normMoon != null -> if (normMoon < 0.5) 1f else -1f
         else -> if (((cycleIdx + salt) and 1) == 0) -1f else 1f
     }
     val bandHash = { idx: Int -> ((((idx * 1103515245L + salt * 12345L) ushr 16) and 0x7FFFL) % 6L).toInt() }
@@ -72,7 +82,7 @@ internal fun cometPassAt(
     }
     val slope = dir * diveSign * tan(angleDeg * (PI.toFloat() / 180f))
     val bendFrac = (if (((cycleIdx + (salt ushr 4)) and 1) == 0) 1f else -1f) * (0.006f + rng.nextFloat() * 0.012f)
-    val scale = 0.58f + rng.nextFloat() * 0.47f
+    val scale = if (cycleIdx == 0) 0.90f + rng.nextFloat() * 0.15f else 0.58f + rng.nextFloat() * 0.47f
     val passId = cycleIdx + 1
     val profile = cometProfileForPass(passId, salt)
     val palShift = salt + (salt ushr 4)
@@ -80,6 +90,7 @@ internal fun cometPassAt(
         else PASS_COMET_PALETTES[(cycleIdx + palShift) % PASS_COMET_PALETTES.size]
 
     val sizeFactor = 0.86f + 0.24f * ((scale - 0.58f) / 0.47f)
+    val premiereLenMul = if (cycleIdx == 0) 1.18f else 1f
     val baseIon = 232f + rng.nextFloat() * 48f
     val baseDust = 212f + rng.nextFloat() * 42f
     val fanBase = profile.fanBaseMinDp + rng.nextFloat() * profile.fanBaseJitterDp
@@ -87,11 +98,11 @@ internal fun cometPassAt(
     return CometPass(
         passId = passId, elapsed = inPass, dur = dur, yFrac = yFrac, dir = dir,
         slope = slope, bendFrac = bendFrac, scale = scale, shape = profile.shape, palette = palette,
-        ionLenDp = (baseIon * profile.ionLenMul * sizeFactor).coerceIn(100f, 410f),
-        dustLenDp = (baseDust * profile.dustLenMul * sizeFactor).coerceIn(90f, 355f),
+        ionLenDp = (baseIon * profile.ionLenMul * sizeFactor * premiereLenMul).coerceIn(100f, 410f),
+        dustLenDp = (baseDust * profile.dustLenMul * sizeFactor * premiereLenMul).coerceIn(90f, 355f),
         dustFanWidthDp = (fanBase * sizeFactor).coerceIn(15f, 70f),
         dustAngleRad = profile.dustAngleRad,
-        particleCount = 22 + rng.nextInt(10),
+        particleCount = 22 + rng.nextInt(10) + if (cycleIdx == 0) 6 else 0,
         gossamerBoost = unlockedAurora,
     )
 }
@@ -181,14 +192,16 @@ internal fun DrawScope.drawCometPass(
     val (colors, splitBlend) = resolveCometColorsAndSplit(pass, paletteOverride, tapBlend, sessionSalt)
     val flare = flareBoost.coerceIn(0f, 1f)
     val shimmer = if (pass.gossamerBoost) 1.12f + 0.10f * sin(pass.elapsed * 2.1f) else 1f
-    val boost = ((1f + 0.24f * flare + 0.08f * (sparkIntensity.coerceIn(1f, 1.5f) - 1f) * tapBlend) * shimmer).coerceAtMost(1.36f)
+    val premiereBoost = if (pass.passId == 1) 1.32f else 1f
+    val boost = ((1f + 0.24f * flare + 0.08f * (sparkIntensity.coerceIn(1f, 1.5f) - 1f) * tapBlend) * shimmer * premiereBoost).coerceAtMost(1.52f)
+    val comaFade = if (pass.passId == 1) (fade * 1.24f).coerceAtMost(1.24f) else fade
     val (p, angRad) = cometHeadAndHeading(pass, size.width, size.height, density)
     val curve = cometTrailCurve(pass, density, flare)
     withTransform({ translate(p.x, p.y); rotate(angRad * (180f / PI.toFloat()), pivot = Offset.Zero) }) {
         drawDustMist(pass, profile, curve, fade * boost, colors, splitBlend)
         drawIonMist(pass, profile, curve, fade * boost, colors, splitBlend)
         drawCometDustMotes(pass, profile, curve, fade * boost, colors)
-        drawCometComa(pass, profile, fade, flare, colors, splitBlend)
+        drawCometComa(pass, profile, comaFade, flare, colors, splitBlend)
         if (sparkProgress in 0f..1f) drawCometSparkles(pass, curve, fade, sparkProgress, sparkSeed, colors, sparkIntensity, splitActive = splitBlend > 0.05f)
     }
 }
@@ -282,7 +295,7 @@ private fun DrawScope.drawIonMist(
     alphaMul: Float, colors: CometColorSet, colorBlend: Float,
 ) {
     val hasAnyIon = profile.ionOuterAlpha > 0f || profile.ionCoreAlpha > 0f ||
-        profile.secondaryProngAlpha > 0f || profile.wingAlpha > 0f || profile.antiTailAlpha > 0f
+        profile.secondaryProngAlpha > 0f || profile.wingAlpha > 0f
     if (!hasAnyIon) return
     val cb = colorBlend.coerceIn(0f, 1f)
     val mistAlphaMul = alphaMul * (1f + 0.35f * cb)
@@ -330,13 +343,6 @@ private fun DrawScope.drawIonMist(
         val wingCol = lerp(ionOuterCol, colors.dustInner, cb)
         drawRayPuffs(wingLen, profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
         drawRayPuffs(wingLen, -profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
-    }
-    if (profile.antiTailAlpha > 0f && profile.antiTailLenMul > 0f) {
-        val antiLen = curve.ionLen * profile.antiTailLenMul
-        val antiCol = lerp(ionOuterCol, colors.dustOuter, cb)
-        val antiCore = lerp(colors.comaCore, colors.dustInner, cb * 0.85f)
-        drawRayPuffs(antiLen, 0f, 10, 1.8f, -0.7f, pass.scale, antiCol, profile.antiTailAlpha * 0.70f * mistAlphaMul, forward = true)
-        drawRayPuffs(antiLen * 0.90f, 0f, 10, 1.0f, -0.4f, pass.scale, antiCore, profile.antiTailAlpha * mistAlphaMul, forward = true)
     }
 }
 

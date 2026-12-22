@@ -21,7 +21,8 @@ class CometProfilesTest {
             assertTrue("${p.profileId} ionOuterAlpha out of safe range", p.ionOuterAlpha in 0f..0.14f)
             assertTrue("${p.profileId} ionCoreAlpha out of safe range", p.ionCoreAlpha in 0f..0.16f)
             assertTrue("${p.profileId} secondaryProngAlpha out of safe range", p.secondaryProngAlpha in 0f..0.12f)
-            assertTrue("${p.profileId} antiTailAlpha out of safe range", p.antiTailAlpha in 0f..0.13f)
+            assertEquals("${p.profileId} antiTailAlpha must be disabled", 0f, p.antiTailAlpha, 1e-6f)
+            assertEquals("${p.profileId} antiTailLenMul must be disabled", 0f, p.antiTailLenMul, 1e-6f)
             assertTrue("${p.profileId} wingAlpha out of safe range", p.wingAlpha in 0f..0.10f)
             assertTrue("${p.profileId} comaPeakAlpha out of safe range", p.comaPeakAlpha in 0.40f..0.54f)
             assertTrue(
@@ -108,9 +109,10 @@ class CometProfilesTest {
         assertTrue(amber.dustCtrlYFactor > dustPlume.dustCtrlYFactor)
         assertTrue(amber.dustWarmBias > 0.7f)
 
-        // Sunward anti-tail: forward spike enabled, clean tail with zero heavy dust cloud.
+        // Sunward anti-tail: forward spike disabled so tail always trails behind & away from Sun.
         assertEquals(0f, antiTail.dustOuterAlpha, 1e-6f)
-        assertTrue(antiTail.antiTailAlpha > 0.08f && antiTail.antiTailLenMul > 0.15f)
+        assertEquals(0f, antiTail.antiTailAlpha, 1e-6f)
+        assertEquals(0f, antiTail.antiTailLenMul, 1e-6f)
 
         // Twin parallel ribbons: visible gap between two side-by-side streams, zero dust cloud.
         assertEquals(0f, parallel.dustOuterAlpha, 1e-6f)
@@ -147,7 +149,7 @@ class CometProfilesTest {
             val firstPassPalettes = mutableSetOf<CometPalette>()
             for (ep in 0 until 10) {
                 val salt = SkySessionClock.sessionSalt
-                val first = (100..220).firstNotNullOf { cometPassAt(it * 0.1f, unlockedAurora = false, sessionSalt = salt) }
+                val first = (130..150).firstNotNullOf { cometPassAt(it * 0.1f, unlockedAurora = false, sessionSalt = salt) }
                 assertEquals(1, first.passId)
                 firstPassShapes.add(first.shape)
                 firstPassFamilies.add(cometProfileFor(first.shape).family)
@@ -336,6 +338,26 @@ class CometProfilesTest {
             assertTrue(SkySessionClock.unlockedAuroraForPass(passId = 2, currentUnlocked = true))
         } finally {
             SkySessionClock.cometResumeEpoch = prevEpoch
+        }
+    }
+
+    @Test
+    fun cometDirectionMatchesSunSideForEveryLunarPhaseAndTailTrailsBehind() {
+        val sampleSec = (130..150).firstNotNullOf { tick ->
+            val t = tick * 0.1f
+            if (cometPassAt(t, sessionSalt = 7) != null) t else null
+        }
+        val phases = (0..99).map { it / 100.0 } + listOf(-0.25, -0.01, 1.0, 1.25, 1.75)
+        for (salt in intArrayOf(0, 7, 42, 137)) {
+            for (phase in phases) {
+                val norm = ((phase % 1.0) + 1.0) % 1.0
+                val expectedDir = if (norm < 0.5) 1f else -1f
+                val pass = cometPassAt(sampleSec, sessionSalt = salt, moonPhase = phase) ?: continue
+                assertEquals("salt=$salt phase=$phase (norm=$norm) wrong dir", expectedDir, pass.dir, 1e-6f)
+                val curve = cometTrailCurve(pass, density = 3f)
+                assertTrue("ion tail must trail behind head (-X)", curve.ionEndX < 0f && curve.ionCtrlX < 0f)
+                assertTrue("dust tail must trail behind head (-X)", curve.dustEndX < 0f && curve.dustCtrlX < 0f)
+            }
         }
     }
 }

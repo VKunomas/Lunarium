@@ -46,7 +46,7 @@ internal fun computeCalmTwinkleBreath(u: Float): Float {
 private class TwinkleSlot(var seedIdx: Int = 0, var startSec: Float = 0f, var durSec: Float = 9f)
 
 internal const val METEOR_REVERSE_PROBABILITY = 0.18f
-internal const val METEOR_PAIR_PROBABILITY = 0.18f
+internal const val METEOR_PAIR_PROBABILITY = 0.12f
 internal const val METEOR_FOREGROUND_MOON_PROBABILITY = 0.12f
 internal const val METEOR_PAIR_MIN_DELAY_SEC = 0.30f
 internal const val METEOR_PAIR_MAX_DELAY_SEC = 0.85f
@@ -60,7 +60,7 @@ internal data class PendingMeteorSpawn(
 )
 
 internal fun buildMeteorBurstSpawns(nowSec: Float, rng: Random = Random.Default): List<PendingMeteorSpawn> {
-    val n = 3 + rng.nextInt(3)
+    val n = 1 + if (rng.nextFloat() < 0.30f) 1 else 0
     val bands = listOf(0.45f to 0.85f, 0.85f to 1.25f, 1.25f to 1.7f, 1.7f to 2.25f, 2.2f to 2.7f)
     val spawns = mutableListOf<PendingMeteorSpawn>()
     var delay = 0f
@@ -147,7 +147,7 @@ private class SkyEngine {
         }
         if (sessionSec >= STARTUP_METEOR_MORATORIUM_SEC && nowSec >= nextBurstSec) {
             pendingBurst.addAll(buildMeteorBurstSpawns(nowSec, Random.Default))
-            nextBurstSec = nowSec + 3.0f + Random.nextFloat() * 3.2f
+            nextBurstSec = nowSec + 5.5f + Random.nextFloat() * 5.5f
         }
         val spIt = pendingBurst.iterator()
         while (spIt.hasNext()) {
@@ -206,7 +206,7 @@ fun StarSkyCanvas(
     var activeSputnikPassId by remember { mutableIntStateOf(-1) }
     val hapticsEnabled by LunariumHaptics.enabledState
 
-    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context) }
+    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context); while (true) { moonPhase = MoonCalculator.info(System.currentTimeMillis()).phase; delay(30_000L) } }
     LaunchedEffect(moonPhase) { SkySessionClock.activeMoonPhase = moonPhase }
     DisposableEffect(Unit) { onDispose { SkySessionClock.activeForegroundMeteors = emptyList() } }
 
@@ -276,7 +276,7 @@ fun StarSkyCanvas(
 
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) return@LaunchedEffect
-        var lastNs = 0L; var passClockOffsetSec = 0f; var wasPassSuppressed = false
+        var lastNs = 0L; var passClockOffsetSec = 0f; var wasWelcomeSuppressed = false
         val canPulse = { currentResumed && view.hasWindowFocus() && !currentSuppress && !reducedMotion }
         while (true) {
             withFrameNanos { ns ->
@@ -289,13 +289,19 @@ fun StarSkyCanvas(
                     SkySessionClock.resetPassInteractions(); SkyCometTapState.reset(); SkySputnikEffectState.reset()
                     engine.resetMoratorium(timeSec); hapticGate.resetForNewSession()
                 }
-                val passSuppressed = SkyParallaxBridge.passesSuppressed
+                val passSuppressed = SkyParallaxBridge.passesSuppressed; val welcomeSuppressed = SkyParallaxBridge.suppressForWelcome
                 if (passSuppressed != passesSuppressedState) passesSuppressedState = passSuppressed
-                if (passSuppressed) wasPassSuppressed = true else if (wasPassSuppressed) { wasPassSuppressed = false; passClockOffsetSec = activeSec; SkySessionClock.advanceCometSession() }
+                if (welcomeSuppressed) wasWelcomeSuppressed = true else if (wasWelcomeSuppressed) { wasWelcomeSuppressed = false; passClockOffsetSec = activeSec; SkySessionClock.advanceCometSession(); hapticGate.resetForNewSession() }
                 val passSec = if (passSuppressed) 0f else (activeSec - passClockOffsetSec).coerceAtLeast(0f)
                 SkySessionClock.sessionSec = passSec; engine.step(dt, timeSec, activeSec)
                 SkySessionClock.activeForegroundMeteors = if (!passSuppressed) engine.meteors.filter { it.foregroundOfMoon } else emptyList()
                 val pass = if (passSuppressed) null else currentSessionSputnik(passSec)
+                if (!passSuppressed && pass != null && pass.passId == 1) {
+                    if (pass.progress >= 0.34f && SkySessionClock.premiereWaveFiredForEpoch != SkySessionClock.cometResumeEpoch) {
+                        SkySessionClock.premiereWaveFiredForEpoch = SkySessionClock.cometResumeEpoch
+                        if (SkySessionClock.sputnikTapPassId != 1) { SkySputnikEffectState.ringPassId = 1; SkySputnikEffectState.ringCount = 1; SkySputnikEffectState.lastRingTapSec = timeSec; SkySputnikEffectState.activePattern = SputnikSignalPattern.TWIN_LOBES; SkySputnikEffectState.patternSeed += 1; SkySessionClock.sputnikGoldenTapTimeSec = timeSec; SkySessionClock.sputnikGoldenPassId = 1; if (currentFlybyAllowed && LunariumHaptics.enabled && windowFocused && !currentSuppress) LunariumHaptics.tickSoftTap(view) }
+                    }; if (pass.progress >= 0.08f && SkySessionClock.isFirstLaunchToday) SkySessionClock.consumeFirstLaunchPremiere()
+                }
                 val satProg = pass?.progress ?: 0f; val satFade = if (pass != null) sputnikPassFade(satProg) else 0f
                 val sputnikVisible = pass != null && satFade > 0.15f
                 val nextPassId = pass?.takeIf { sputnikVisible }?.passId ?: -1
@@ -318,7 +324,7 @@ fun StarSkyCanvas(
     Canvas(modifier = modifier.fillMaxSize()) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
         val scrub = SkyParallaxBridge.scrubShift
-        val backdropScrub = (4.5 * tanh(scrub.toDouble() / 4.5)).toFloat()
+        val backdropScrub = (6.5 * tanh(scrub.toDouble() / 6.5)).toFloat()
         val zoom = skyZoom.coerceIn(1f, 1.25f)
         scale(scaleX = zoom, scaleY = zoom, pivot = center) {
             drawExpressiveSkyBackdrop(tabProgress + backdropScrub * 1.45f, tilt, timeSec, reducedMotion, blueSpaceBackdrop)
@@ -327,14 +333,14 @@ fun StarSkyCanvas(
             if (!reducedMotion) {
                 drawMeteors(engine.meteors, foregroundOnly = if (!drawSputnik) false else null)
                 if (!SkyParallaxBridge.passesSuppressed) {
-                    currentSessionComet(SkySessionClock.sessionSec, moonPhase)?.let { comet ->
+                    val sputnikPass = if (drawSputnik) currentSessionSputnik() else null; if (sputnikPass == null && currentSessionSputnik() == null) currentSessionComet(SkySessionClock.sessionSec, moonPhase)?.let { comet ->
                         drawCometPass(
                             comet, SkyCometTapState.flareBoostFor(comet.passId, timeSec), SkyCometTapState.paletteFor(comet.passId, timeSec),
                             SkyCometTapState.sparkProgressFor(comet.passId, timeSec), SkyCometTapState.sparkSeedFor(comet.passId),
                             SkyCometTapState.colorBlendFor(comet.passId, timeSec), SkyCometTapState.sparkIntensityFor(comet.passId, timeSec), SkySessionClock.sessionSalt,
                         )
                     }
-                    if (drawSputnik) currentSessionSputnik()?.let {
+                    sputnikPass?.let {
                         drawSputnikPass(
                             it, sputnikLabelLayout, currentSputnikGoldenAura(it.passId), currentSputnikPulse(it.passId),
                             SkySputnikEffectState.effectiveRingCount(it.passId, timeSec), SkySputnikEffectState.effectiveRingFade(it.passId, timeSec),

@@ -4,7 +4,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-def testBuildLetter = (project.findProperty("testBuildLetter") ?: "ai").toString().trim()
+def testBuildLetter = (project.findProperty("testBuildLetter") ?: "i").toString().trim()
 def ksPath = System.getenv('MOON_KEYSTORE_PATH')
 def ksPass = System.getenv('MOON_KEYSTORE_PASSWORD')
 def ksAlias = System.getenv('MOON_KEY_ALIAS')
@@ -19,8 +19,8 @@ android {
         applicationId "app.lunarium"
         minSdk 24
         targetSdk 35
-        versionCode 9
-        versionName "1.0.8"
+        versionCode 10
+        versionName "1.0.9"
     }
 
     signingConfigs {

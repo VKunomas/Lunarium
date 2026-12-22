@@ -200,13 +200,24 @@ fun MoonDiskCanvas(
             }
             if (bloom > 0.005f) {
                 val diskRadius = size.minDimension * diskHalf
-                val bloomRadius = diskRadius * (1.16f + 0.52f * bloom)
+                val outerVeilRadius = diskRadius * (1.42f + 0.48f * bloom)
+                val bloomRadius = diskRadius * (1.26f + 0.38f * bloom)
                 val (innerCol, outerCol, maxA) = when (perceptionMode) {
-                    PerceptionMode.SCIENCE -> Triple(Color(0xFFD6E7FF), Color(0xFFA6C8F7), 0.30f)
-                    PerceptionMode.RHYTHM -> Triple(Color(0xFFF8DD92), Color(0xFFE9C46A), 0.43f)
-                    PerceptionMode.MYSTIC -> Triple(Color(0xFFFFE5A3), Color(0xFFD9953B), 0.50f)
+                    PerceptionMode.SCIENCE -> Triple(Color(0xFFD6E7FF), Color(0xFFA6C8F7), 0.19f)
+                    PerceptionMode.RHYTHM -> Triple(Color(0xFFF3E4BE), Color(0xFFD6BA7E), 0.27f)
+                    PerceptionMode.MYSTIC -> Triple(Color(0xFFF6E4B4), Color(0xFFD2A45A), 0.32f)
                 }
-                drawCoronaStops(bloomRadius, (diskRadius / bloomRadius).coerceIn(0.54f, 0.88f), innerCol, outerCol, maxA * bloom)
+                val veilA = when (perceptionMode) {
+                    PerceptionMode.SCIENCE -> 0.08f; PerceptionMode.RHYTHM -> 0.12f; PerceptionMode.MYSTIC -> 0.14f
+                } * bloom
+                drawRadialStops(
+                    outerVeilRadius,
+                    0f to outerCol.copy(alpha = veilA),
+                    0.42f to outerCol.copy(alpha = veilA * 0.76f),
+                    0.64f to outerCol.copy(alpha = veilA * 0.42f),
+                    0.84f to outerCol.copy(alpha = veilA * 0.14f),
+                )
+                drawCoronaStops(bloomRadius, (diskRadius / bloomRadius).coerceIn(0.42f, 0.80f), innerCol, outerCol, maxA * bloom)
             }
         }
 
@@ -229,10 +240,10 @@ fun MoonDiskCanvas(
                 val illumF = illum.toFloat().coerceIn(0f, 1f)
                 val fullSheen = ((illumF - 0.92f) / 0.08f).coerceIn(0f, 1f)
                 val crescentGain = (illumF / 0.06f).coerceIn(0.14f, 1f)
-                val sunAlpha = (0.42f * crescentGain) * (1f - fullSheen) + 0.30f * fullSheen
-                val midAlpha = (0.22f * crescentGain * (0.35f + 0.65f * illumF)) * (1f - fullSheen) + 0.24f * fullSheen
-                val termAlpha = (0.10f + 0.06f * crescentGain * illumF) * (1f - fullSheen) + 0.20f * fullSheen
-                val darkAlpha = 0.13f * (1f - fullSheen) + 0.18f * fullSheen
+                val sunAlpha = (0.36f * crescentGain) * (1f - fullSheen) + 0.27f * fullSheen
+                val midAlpha = (0.20f * crescentGain * (0.35f + 0.65f * illumF)) * (1f - fullSheen) + 0.22f * fullSheen
+                val termAlpha = (0.10f + 0.05f * crescentGain * illumF) * (1f - fullSheen) + 0.18f * fullSheen
+                val darkAlpha = 0.11f * (1f - fullSheen) + 0.15f * fullSheen
                 val latTilt = sin(subsolarLatDeg * PI / 180.0).toFloat() * 0.30f
                 val sunEdge = Offset(center.x + litSide * rimRadius, center.y - latTilt * rimRadius)
                 val darkEdge = Offset(center.x - litSide * rimRadius, center.y + latTilt * rimRadius)
@@ -259,19 +270,6 @@ fun MoonDiskCanvas(
                     center = center,
                     style = Stroke(width = strokePx),
                 )
-                if (bloom > 0.005f) {
-                    val (breathColor, breathAlpha) = when (perceptionMode) {
-                        PerceptionMode.SCIENCE -> Color(0xFFD6E7FF) to 0.36f
-                        PerceptionMode.RHYTHM -> Color(0xFFF8DD92) to 0.43f
-                        PerceptionMode.MYSTIC -> Color(0xFFFFE5A3) to 0.46f
-                    }
-                    drawCircle(
-                        color = breathColor.copy(alpha = (breathAlpha * 0.70f * bloom).coerceIn(0f, 0.34f)),
-                        radius = strokeRadius,
-                        center = center,
-                        style = Stroke(width = 1.8.dp.toPx() + 1.8.dp.toPx() * bloom),
-                    )
-                }
             }
         }
     }
@@ -292,14 +290,14 @@ private fun DrawScope.drawCoronaStops(
     outerColor: Color,
     alpha: Float,
 ) {
-    val midStop = (diskEdgeStop + (1f - diskEdgeStop) * 0.34f).coerceAtMost(0.90f)
-    val tailStop = (diskEdgeStop + (1f - diskEdgeStop) * 0.68f).coerceAtMost(0.96f)
+    val midStop = (diskEdgeStop + (1f - diskEdgeStop) * 0.36f).coerceAtMost(0.90f)
+    val tailStop = (diskEdgeStop + (1f - diskEdgeStop) * 0.70f).coerceAtMost(0.96f)
     drawRadialStops(
         radius,
-        0f to innerColor.copy(alpha = alpha * 0.82f),
-        diskEdgeStop * 0.92f to innerColor.copy(alpha = alpha * 0.72f),
-        diskEdgeStop to innerColor.copy(alpha = alpha * 0.54f),
-        midStop to outerColor.copy(alpha = alpha * 0.28f),
-        tailStop to outerColor.copy(alpha = alpha * 0.10f),
+        0f to innerColor.copy(alpha = alpha * 0.80f),
+        diskEdgeStop * 0.88f to innerColor.copy(alpha = alpha * 0.68f),
+        diskEdgeStop to innerColor.copy(alpha = alpha * 0.48f),
+        midStop to outerColor.copy(alpha = alpha * 0.24f),
+        tailStop to outerColor.copy(alpha = alpha * 0.07f),
     )
 }

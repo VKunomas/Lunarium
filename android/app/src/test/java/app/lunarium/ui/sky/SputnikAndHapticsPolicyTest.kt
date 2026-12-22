@@ -9,34 +9,34 @@ import org.junit.Test
 
 class SputnikAndHapticsPolicyTest {
     @Test
-    fun moratoriumSuppressesMeteorsBefore2_5sAndSputnikBefore5_5s() {
+    fun moratoriumSuppressesMeteorsBefore2_5sAndSputnikBefore2_0s() {
         assertEquals(2.5f, STARTUP_METEOR_MORATORIUM_SEC, 1e-6f)
-        assertEquals(5.5f, STARTUP_SPUTNIK_MORATORIUM_SEC, 1e-6f)
+        assertEquals(2.0f, STARTUP_SPUTNIK_MORATORIUM_SEC, 1e-6f)
 
         val policy = SkySessionPolicy()
         assertFalse(policy.isMeteorBurstAllowed)
         assertFalse(policy.isSputnikAllowed)
 
-        policy.step(2.4f, isResumed = true, isWindowFocused = true)
+        policy.step(1.9f, isResumed = true, isWindowFocused = true)
         assertFalse(policy.isMeteorBurstAllowed)
         assertFalse(policy.isSputnikAllowed)
         assertNull(sputnikPassAt(policy.sessionSec))
 
-        policy.step(0.2f, isResumed = true, isWindowFocused = true)
+        policy.step(0.7f, isResumed = true, isWindowFocused = true)
         assertTrue(policy.isMeteorBurstAllowed)
-        assertFalse(policy.isSputnikAllowed)
-        assertNull(sputnikPassAt(policy.sessionSec))
-        assertNull(sputnikPassAt(5.49f))
+        assertTrue(policy.isSputnikAllowed)
+        assertNotNull(sputnikPassAt(policy.sessionSec))
+        assertNull(sputnikPassAt(1.99f))
     }
 
     @Test
-    fun sputnikStartsCleanlyAt5_5sWithSlowerAxialSpin() {
-        val firstPass = sputnikPassAt(5.5f)
+    fun sputnikStartsCleanlyAt2_0sWithSlowerAxialSpin() {
+        val firstPass = sputnikPassAt(2.0f)
         assertNotNull(firstPass)
         firstPass!!
         assertEquals(1, firstPass.passId)
         assertEquals(0f, firstPass.elapsed, 1e-6f)
-        assertEquals(0f, firstPass.progress, 1e-6f)
+        assertEquals(0f, firstPass.progress, 1e-6f); assertTrue(SPUTNIK_REPEAT_MIN_DELAY_SEC == 18.0f && SPUTNIK_REPEAT_MAX_DELAY_SEC == 42.0f && SPUTNIK_MIN_INTERVAL_SEC == 41.0f && SPUTNIK_MAX_INTERVAL_SEC == 49.0f)
         assertTrue("rollSec=${firstPass.rollSec} should be >= 14f", firstPass.rollSec >= 14f)
 
         for (idx in 0..5) {
@@ -121,9 +121,9 @@ class SputnikAndHapticsPolicyTest {
             assertEquals(1f, s!!.dir, 1e-6f)
         }
 
-        val firstCometStart = (120..200).firstOrNull { cometPassAt(it * 0.1f) != null }?.let { it * 0.1f }
-        assertNotNull("Expected first comet within 12-20s", firstCometStart)
-        assertTrue("First comet started at $firstCometStart", firstCometStart!! in 12f..20f)
+        val firstCometStart = (130..150).firstOrNull { cometPassAt(it * 0.1f) != null }?.let { it * 0.1f }
+        assertNotNull("Expected first comet within 13-15s", firstCometStart)
+        assertTrue("First comet started at $firstCometStart", firstCometStart!! in 13f..15f)
 
         val cometStarts = mutableListOf<Float>()
         val dirs = mutableSetOf<Float>()
@@ -166,14 +166,14 @@ class SputnikAndHapticsPolicyTest {
                 dirs.add(c.dir)
                 shapes.add(c.shape)
                 palettes.add(c.palette)
-                assertTrue("dur=${c.dur} out of 28..36s", c.dur in 28f..36f)
+                assertTrue("dur=${c.dur} out of 20..24s", c.dur in 20f..24f)
                 assertTrue("yFrac=${c.yFrac} out of 0.08..0.78", c.yFrac in 0.08f..0.78f)
                 assertTrue("angleDeg=$angleDeg out of 3..7.5", angleDeg in 2.99f..7.51f)
                 assertTrue("scale=${c.scale} out of 0.58..1.05", c.scale in 0.58f..1.05f)
                 assertTrue("ionLenDp=${c.ionLenDp} out of 100..410", c.ionLenDp in 100f..410f)
                 assertTrue("dustLenDp=${c.dustLenDp} out of 90..355", c.dustLenDp in 90f..355f)
                 assertTrue("fanWidth=${c.dustFanWidthDp} out of 15..70", c.dustFanWidthDp in 15f..70f)
-                assertTrue("particles=${c.particleCount} out of 22..31", c.particleCount in 22..31)
+                assertTrue("particles=${c.particleCount} out of premiere/base bounds", c.particleCount in if (c.passId == 1) 28..37 else 22..31)
             }
             if (cUnlocked != null) {
                 assertTrue(cUnlocked.gossamerBoost)
@@ -191,7 +191,7 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("Expected >= 5 comet passes in 1000s, got ${cometStarts.size}", cometStarts.size >= 5)
         for (i in 1 until cometStarts.size) {
             val gap = cometStarts[i] - cometStarts[i - 1]
-            assertTrue("Comet recurrence gap=$gap outside 150..210s", gap in 150f..210f)
+            assertTrue("Comet recurrence gap=$gap outside 120..240s", gap in 120f..240f)
         }
         val sampleComet = cometPassAt(firstCometStart)!!
         val x25 = cometHeadPosition(sampleComet.copy(elapsed = sampleComet.dur * 0.25f), 1080f, 2400f, 3f).x
@@ -203,7 +203,7 @@ class SputnikAndHapticsPolicyTest {
 
     @Test
     fun sputnikPositionTracksProgressSmoothlyAcrossCanvas() {
-        val pass = sputnikPassAt(5.5f)!!
+        val pass = sputnikPassAt(2.0f)!!
         val start = sputnikPosition(pass.copy(elapsed = 0f), 1080f, 2400f, 3f)
         val mid = sputnikPosition(pass.copy(elapsed = pass.dur * 0.5f), 1080f, 2400f, 3f)
         val end = sputnikPosition(pass.copy(elapsed = pass.dur), 1080f, 2400f, 3f)
@@ -344,7 +344,7 @@ class SputnikAndHapticsPolicyTest {
         assertFalse(shouldPlaySputnikFlybyHaptics(0, true, false, true, true, false, activeSputnikPassId = 1))
         assertFalse(shouldPlaySputnikFlybyHaptics(0, true, false, true, false, false, activeSputnikPassId = -1))
 
-        // Moratorium clearing after lifecycle reset increments epoch and unlocks pass 1 cleanly at 5.5s.
+        // Moratorium clearing after lifecycle reset increments epoch and unlocks pass 1 cleanly at 2.0s.
         val policy = SkySessionPolicy()
         policy.step(6.0f, isResumed = true, isWindowFocused = true)
         assertTrue(policy.isSputnikAllowed)
@@ -352,7 +352,7 @@ class SputnikAndHapticsPolicyTest {
         assertTrue(policy.onLifecycleOrFocusChanged(isResumed = true, isWindowFocused = true))
         assertEquals(1, policy.epoch)
         assertFalse(policy.isSputnikAllowed)
-        policy.step(5.5f, isResumed = true, isWindowFocused = true)
+        policy.step(2.0f, isResumed = true, isWindowFocused = true)
         assertTrue(policy.isSputnikAllowed)
         assertNotNull(sputnikPassAt(policy.sessionSec))
 

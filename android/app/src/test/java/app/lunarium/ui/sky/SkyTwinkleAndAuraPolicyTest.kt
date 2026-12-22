@@ -85,7 +85,7 @@ class SkyTwinkleAndAuraPolicyTest {
 
     @Test
     fun cometTapAnchorOffsetsCoverHeadAndTrail() {
-        val sample = cometPassAt(20f) ?: cometPassAt(15f) ?: error("Expected active comet pass")
+        val sample = cometPassAt(30f) ?: cometPassAt(35f) ?: error("Expected active comet pass")
         val anchors = cometTapAnchorOffsets(sample.copy(elapsed = sample.dur * 0.5f), 1080f, 2400f, 3f)
         assertEquals(4, anchors.size)
         val head = cometHeadPosition(sample.copy(elapsed = sample.dur * 0.5f), 1080f, 2400f, 3f)
@@ -293,27 +293,61 @@ class SkyTwinkleAndAuraPolicyTest {
         val welcome = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC, sessionSalt = 7, firstLaunchToday = true)
         assertTrue(welcome != null && welcome.passId == 1 && abs(welcome.elapsed) < 1e-5f)
 
-        // Repeat launches on the same day: never fires before 14s, always fires in 14..38s, varies with salt.
+        // Repeat launches on the same day: never fires before 18s, always fires in 18..42s, varies with salt.
         val repeatStarts = mutableSetOf<Float>()
         for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
             assertEquals(null, sputnikPassAt(2.5f, sessionSalt = salt, firstLaunchToday = false))
-            assertEquals(null, sputnikPassAt(5.5f, sessionSalt = salt, firstLaunchToday = false))
-            assertEquals(null, sputnikPassAt(13.99f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(10.0f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(17.99f, sessionSalt = salt, firstLaunchToday = false))
             val start = sputnikPassStartSec(0, sessionSalt = salt, firstLaunchToday = false)
-            assertTrue("repeat start=$start out of 14..38s", start in 14.0f..38.0f)
+            assertTrue("repeat start=$start out of 18..42s", start in 18.0f..42.0f)
             assertTrue(sputnikPassAt(start + 0.1f, sessionSalt = salt, firstLaunchToday = false)?.passId == 1)
             repeatStarts.add(start)
         }
         assertTrue("Expected salt-varied repeat start delays, got $repeatStarts", repeatStarts.size >= 5)
 
-        // Subsequent passes: cumulative irregular intervals in 55..120s, non-equal and salt-dependent.
+        // Subsequent passes: cumulative irregular intervals in 41..49s (Pass #2 starts 43..51s), non-equal and salt-dependent.
         val gapsSalt7 = (1..8).map { i ->
             val g = sputnikPassStartSec(i, 7, true) - sputnikPassStartSec(i - 1, 7, true)
-            assertTrue("gap[$i]=$g out of 55..120s", g in 55.0f..120.0f)
+            assertTrue("gap[$i]=$g out of 41..49s", g in 41.0f..49.0f)
             g
         }
-        assertTrue("Expected organic gap spread >= 15s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 15f)
+        assertTrue("Expected organic gap spread >= 3s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 3f)
         val gapsSalt42 = (1..8).map { i -> sputnikPassStartSec(i, 42, true) - sputnikPassStartSec(i - 1, 42, true) }
         assertNotEquals("Expected different irregular schedules across salts", gapsSalt7, gapsSalt42)
+
+        // Premiere consumption at early progress (0.08f) keeps current pass intact and blocks replay next session.
+        val prevSalt = SkySessionClock.sessionSalt
+        val prevEpoch = SkySessionClock.cometResumeEpoch
+        val prevFirst = SkySessionClock.isFirstLaunchToday
+        val prevSessionFirst = SkySessionClock.sessionFirstLaunchToday
+        val prevWaveEpoch = SkySessionClock.premiereWaveFiredForEpoch
+        try {
+            SkySessionClock.sessionSalt = 7
+            SkySessionClock.forceFirstLaunchPremiere()
+            assertTrue(SkySessionClock.isFirstLaunchToday)
+            assertTrue(SkySessionClock.sessionFirstLaunchToday)
+            assertEquals(-1, SkySessionClock.premiereWaveFiredForEpoch)
+            val start1 = sputnikPassStartSec(0, 7, firstLaunchToday = true)
+            val dur1 = sputnikPassDurationSec(0, 7)
+            assertEquals(1, currentSessionSputnik(start1 + dur1 * 0.08f)?.passId)
+            SkySessionClock.premiereWaveFiredForEpoch = SkySessionClock.cometResumeEpoch
+            SkySessionClock.consumeFirstLaunchPremiere()
+            assertFalse(SkySessionClock.isFirstLaunchToday)
+            assertTrue(SkySessionClock.sessionFirstLaunchToday)
+            assertEquals(1, currentSessionSputnik(start1 + dur1 * 0.98f)?.passId)
+            SkySessionClock.advanceCometSession()
+            assertFalse(SkySessionClock.sessionFirstLaunchToday)
+            assertEquals(null, currentSessionSputnik(STARTUP_SPUTNIK_MORATORIUM_SEC))
+            SkySessionClock.forceFirstLaunchPremiere()
+            assertTrue(SkySessionClock.isFirstLaunchToday)
+            assertEquals(-1, SkySessionClock.premiereWaveFiredForEpoch)
+        } finally {
+            SkySessionClock.sessionSalt = prevSalt
+            SkySessionClock.cometResumeEpoch = prevEpoch
+            SkySessionClock.isFirstLaunchToday = prevFirst
+            SkySessionClock.sessionFirstLaunchToday = prevSessionFirst
+            SkySessionClock.premiereWaveFiredForEpoch = prevWaveEpoch
+        }
     }
 }

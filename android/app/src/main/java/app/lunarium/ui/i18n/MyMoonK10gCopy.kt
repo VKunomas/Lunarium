@@ -17,7 +17,7 @@ import app.lunarium.domain.astronomy.ProfileGender
 
 /**
  * Full RU/EN copy facade for K-10g.1 (3 voices, 4 intraday windows, 2-tier calibration,
- * classic biorhythms, 3-level breathing vibration, 1-2 daily impulses, and 28 lunar myths).
+ * classic biorhythms, 3-level breathing vibration, 1-2 daily impulses, and 60 lunar myths).
  */
 object MyMoonK10gCopy {
     private fun pick(lang: AppLanguage, ru: String, en: String): String = if (lang == AppLanguage.RU) ru else en
@@ -169,7 +169,7 @@ object MyMoonK10gCopy {
     fun mythTeaser(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.teaser(entryId, lang)
     fun mythFullStory(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.fullStory(entryId, lang)
     fun mythReflectionPrompt(entryId: String, lang: AppLanguage): String = MyMoonK10gMythCopy.reflectionPrompt(entryId, lang)
-    fun mythBrowseAllTitle(lang: AppLanguage): String = pick(lang, "Все 28 мифов Луны", "All 28 Lunar Myths")
+    fun mythBrowseAllTitle(lang: AppLanguage): String = pick(lang, "Коллекция мифов Луны", "Lunar Myths Collection")
     fun telescopeBridgeKicker(lang: AppLanguage): String = pick(lang, "Ориентир дня на Луне", "Featured Lunar Landmark")
     fun telescopeBridgeCta(lang: AppLanguage): String = pick(lang, "Показать в телескопе", "Show in Telescope")
 

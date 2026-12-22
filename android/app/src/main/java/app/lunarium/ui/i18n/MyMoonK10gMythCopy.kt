@@ -10,10 +10,16 @@ internal data class LunarMythLangCopy(
 
 internal object MyMoonK10gMythCopy {
     private val RU_ENTRIES: Map<String, LunarMythLangCopy> by lazy {
-        MyMoonK10gMythsRuPart1.ENTRIES + MyMoonK10gMythsRuPart2.ENTRIES
+        MyMoonK10gMythsRuPart1.ENTRIES +
+            MyMoonK10gMythsRuPart2.ENTRIES +
+            MyMoonK10gMythsRuPart3.ENTRIES +
+            MyMoonK10gMythsRuPart4.ENTRIES
     }
     private val EN_ENTRIES: Map<String, LunarMythLangCopy> by lazy {
-        MyMoonK10gMythsEnPart1.ENTRIES + MyMoonK10gMythsEnPart2.ENTRIES
+        MyMoonK10gMythsEnPart1.ENTRIES +
+            MyMoonK10gMythsEnPart2.ENTRIES +
+            MyMoonK10gMythsEnPart3.ENTRIES +
+            MyMoonK10gMythsEnPart4.ENTRIES
     }
 
     private fun entry(entryId: String, lang: AppLanguage): LunarMythLangCopy? =

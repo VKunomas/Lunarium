@@ -35,8 +35,9 @@ class MeteorVarietyTest {
         val bursts = 800
         for (b in 0 until bursts) {
             val spawns = buildMeteorBurstSpawns(nowSec = 10f, rng = rng)
-            assertTrue("Burst must contain at least 3 meteors", spawns.size >= 3)
+            assertTrue("Burst must contain at least 1 meteor", spawns.isNotEmpty())
             val primaries = spawns.filter { it.brightCap == null }
+            assertTrue("Burst must hold 1..2 primary meteors (no packs), got ${primaries.size}", primaries.size in 1..2)
             val companions = spawns.filter { it.brightCap != null }
             totalPrimaries += primaries.size
             totalPairs += companions.size
@@ -53,7 +54,7 @@ class MeteorVarietyTest {
             }
         }
         val pairRatio = totalPairs.toFloat() / totalPrimaries
-        assertTrue("Expected pair ratio ~15-20%, got $pairRatio", pairRatio in 0.14f..0.22f)
+        assertTrue("Expected pair ratio ~12%, got $pairRatio", pairRatio in 0.09f..0.15f)
     }
 
     @Test
@@ -81,7 +82,7 @@ class MeteorVarietyTest {
         val fgRatio = foregroundCount.toFloat() / nonGlowCount
         assertTrue("Expected foreground-of-Moon ratio ~10-15% of non-glow meteors, got $fgRatio", fgRatio in 0.09f..0.16f)
         assertEquals(0.18f, METEOR_REVERSE_PROBABILITY, 1e-6f)
-        assertEquals(0.18f, METEOR_PAIR_PROBABILITY, 1e-6f)
+        assertEquals(0.12f, METEOR_PAIR_PROBABILITY, 1e-6f)
         assertEquals(0.12f, METEOR_FOREGROUND_MOON_PROBABILITY, 1e-6f)
     }
 }

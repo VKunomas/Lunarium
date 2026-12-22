@@ -52,11 +52,11 @@ internal fun DrawScope.drawBreathingNightSky(
     if (ultraDim) {
         drawRect(Color(0xFF000000))
     } else {
-        drawRect(Brush.radialGradient(listOf(Color(0xFF111C3B), Color(0xFF070C1B), Color(0xFF03050C)), center, minDim * 0.98f))
+        drawRect(Brush.radialGradient(listOf(Color(0xFF120F18), Color(0xFF08070E), Color(0xFF030306)), center, minDim * 0.98f))
         val mistA = Offset(size.width * 0.28f, size.height * 0.24f)
         val mistB = Offset(size.width * 0.74f, size.height * 0.76f)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF2B4382).copy(alpha = 0.11f), Color.Transparent), mistA, minDim * 0.55f), minDim * 0.55f, mistA)
-        drawCircle(Brush.radialGradient(listOf(Color(0xFF7D673A).copy(alpha = 0.06f), Color.Transparent), mistB, minDim * 0.48f), minDim * 0.48f, mistB)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF8C6F3E).copy(alpha = 0.10f), Color.Transparent), mistA, minDim * 0.55f), minDim * 0.55f, mistA)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFC4A46A).copy(alpha = 0.07f), Color.Transparent), mistB, minDim * 0.48f), minDim * 0.48f, mistB)
     }
     val twinkleClock = if (!reducedMotion && isRunning) frame.cycleIndex * 6.283f + frame.segmentFraction * 3.1416f else 0f
     val skyExpand = if (reducedMotion) 1f else 1f + level * 0.016f
@@ -79,7 +79,7 @@ internal fun DrawScope.drawLiveLunarCore(
     val corona = if (ultraDim) Color(0xFF5D5340) else Color(0xFFDFC88E)
     drawCircle(
         Brush.radialGradient(
-            listOf(corona.copy(alpha = (if (ultraDim) 0.08f else 0.18f) + level * 0.12f), Color(0xFF425996).copy(alpha = if (ultraDim) 0.03f else 0.10f), Color.Transparent),
+            listOf(corona.copy(alpha = (if (ultraDim) 0.08f else 0.18f) + level * 0.12f), Color(0xFF8C6F3E).copy(alpha = if (ultraDim) 0.03f else 0.10f), Color.Transparent),
             center, coreR * 1.48f,
         ),
         coreR * 1.48f, center,
@@ -97,7 +97,7 @@ internal fun DrawScope.drawLiveLunarCore(
         }
         drawCircle(
             Brush.radialGradient(
-                listOf(Color(0xFF050814).copy(alpha = if (ultraDim) 0.72f else 0.52f), Color(0xFF070C1D).copy(alpha = if (ultraDim) 0.52f else 0.30f), Color(0xFF091024).copy(alpha = if (ultraDim) 0.36f else 0.12f)),
+                listOf(Color(0xFF060509).copy(alpha = if (ultraDim) 0.72f else 0.52f), Color(0xFF0A0810).copy(alpha = if (ultraDim) 0.52f else 0.30f), Color(0xFF100C14).copy(alpha = if (ultraDim) 0.36f else 0.12f)),
                 center, coreR,
             ),
             coreR, center,
@@ -111,7 +111,7 @@ internal fun DrawScope.drawLunarLotusTheme(
     level: Float, ultraDim: Boolean, reducedMotion: Boolean,
 ) {
     val gold = if (ultraDim) Color(0xFF8C7954) else LunariumColors.AccentGold
-    val indigo = if (ultraDim) Color(0xFF344163) else Color(0xFF5D76B8)
+    val indigo = if (ultraDim) Color(0xFF3A3548) else Color(0xFF7A6A8C)
     val auraR = outerExtent * (1.35f + level * 0.22f)
     drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = (if (ultraDim) 0.08f else 0.16f) + level * 0.10f), indigo.copy(alpha = if (ultraDim) 0.04f else 0.11f), Color.Transparent), center, auraR), auraR, center)
     drawCircle(lerpColor(indigo, gold, level).copy(alpha = if (ultraDim) 0.09f else 0.16f + level * 0.08f), outerExtent * 1.04f, center, style = Stroke(width = 0.9.dp.toPx()))

@@ -20,6 +20,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -28,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import kotlin.math.roundToInt
 import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.LunarCalendarMath
@@ -44,10 +47,11 @@ import app.lunarium.ui.i18n.*
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, HAPTICS, ABOUT }
+private enum class SettingsSectionId { PERSONAL, NOTIFICATIONS, WIDGETS, HAPTICS, ABOUT }
 
 @Composable
 fun SettingsDialog(
@@ -71,6 +75,8 @@ fun SettingsDialog(
     perceptionMode: PerceptionMode = if (userProfile.pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
     onPerceptionModeChange: (PerceptionMode) -> Unit = { onTogglePureAstronomy(it.isPureAstronomy) },
     onReplayWelcome: () -> Unit = {},
+    openNotificationsInitially: Boolean = false,
+    openWidgetsInitially: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -95,17 +101,34 @@ fun SettingsDialog(
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
 
     val scrollState = rememberScrollState()
-    var expandedSection by remember { mutableStateOf<SettingsSectionId?>(null) }
+    val initSection = when { openWidgetsInitially -> SettingsSectionId.WIDGETS; openNotificationsInitially -> SettingsSectionId.NOTIFICATIONS; else -> null }
+    var expandedSection by remember(openWidgetsInitially, openNotificationsInitially) { mutableStateOf(initSection) }
+    var installedWidgetCount by remember(context) { mutableIntStateOf(installedPreviewWidgetCount(context)) }
+    var viewportHeightPx by remember { mutableIntStateOf(0) }
+    var notifCardY by remember { mutableIntStateOf(-1) }
+    var notifCardH by remember { mutableIntStateOf(0) }
+    var widgetsCardY by remember { mutableIntStateOf(-1) }
+    var widgetsCardH by remember { mutableIntStateOf(0) }
+    LaunchedEffect(initSection) {
+        if (initSection != SettingsSectionId.WIDGETS && initSection != SettingsSectionId.NOTIFICATIONS) return@LaunchedEffect
+        val ready = withTimeoutOrNull(450L) {
+            snapshotFlow {
+                val y = if (initSection == SettingsSectionId.WIDGETS) widgetsCardY else notifCardY
+                val h = if (initSection == SettingsSectionId.WIDGETS) widgetsCardH else notifCardH
+                viewportHeightPx > 0 && h > 0 && y >= 0 && scrollState.maxValue > 0
+            }.first { it }
+        } ?: return@LaunchedEffect
+        if (!ready) return@LaunchedEffect
+        delay(80L)
+        val cy = if (initSection == SettingsSectionId.WIDGETS) widgetsCardY else notifCardY
+        val ch = if (initSection == SettingsSectionId.WIDGETS) widgetsCardH else notifCardH
+        val target = (cy + ch / 2 - viewportHeightPx / 2).coerceIn(0, scrollState.maxValue)
+        scrollState.animateScrollTo(target, animationSpec = tween(if (reducedMotion) 0 else 360))
+    }
     LaunchedEffect(expandedSection) {
         if (expandedSection == SettingsSectionId.ABOUT) {
-            withTimeoutOrNull(320L) {
-                snapshotFlow { scrollState.maxValue }.collect { max ->
-                    if (max > scrollState.value) scrollState.scrollTo(max)
-                }
-            }
-            if (scrollState.value < scrollState.maxValue) {
-                scrollState.animateScrollTo(scrollState.maxValue, animationSpec = tween(140))
-            }
+            withTimeoutOrNull(320L) { snapshotFlow { scrollState.maxValue }.collect { max -> if (max > scrollState.value) scrollState.scrollTo(max) } }
+            if (scrollState.value < scrollState.maxValue) scrollState.animateScrollTo(scrollState.maxValue, animationSpec = tween(140))
         }
     }
     var fullEnabled by remember { mutableStateOf(initialCfg.fullMoonEnabled) }
@@ -138,20 +161,12 @@ fun SettingsDialog(
     }
 
     fun applyPersonalChange(
-        lunarReturn: Boolean,
-        dailyPersonal: Boolean,
-        hour: Int,
-        secondEnabled: Boolean = dailySecondEnabled,
-        secondHour: Int = dailySecondHour,
+        lunarReturn: Boolean, dailyPersonal: Boolean, hour: Int,
+        secondEnabled: Boolean = dailySecondEnabled, secondHour: Int = dailySecondHour,
     ) {
-        lunarReturnEnabled = lunarReturn
-        dailyPersonalEnabled = dailyPersonal
-        dailyPersonalHour = hour.coerceIn(0, 23)
-        dailySecondEnabled = secondEnabled
-        dailySecondHour = secondHour.coerceIn(0, 23)
-        LunarReminderPrefs.savePersonalConfig(
-            context, lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, dailySecondHour,
-        )
+        lunarReturnEnabled = lunarReturn; dailyPersonalEnabled = dailyPersonal
+        dailyPersonalHour = hour.coerceIn(0, 23); dailySecondEnabled = secondEnabled; dailySecondHour = secondHour.coerceIn(0, 23)
+        LunarReminderPrefs.savePersonalConfig(context, lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, dailySecondHour)
         LunarAlarmScheduler.reschedule(context)
     }
 
@@ -206,43 +221,38 @@ fun SettingsDialog(
     val notifSummary = if (nextReminder != null) {
         "${notifCopy.categoryLabel(nextReminder.category)} · ${notifCopy.formatLead(nextReminder.leadHours, lang)}"
     } else notifCopy.remindersOff
+    val widgetsSummary = if (installedWidgetCount > 0) (if (isRu) "$installedWidgetCount из 2 на экране" else "$installedWidgetCount of 2 on home screen") else (if (isRu) "2 виджета · офлайн" else "2 widgets · offline")
     val hapticsSummary = if (isRu) (if (hapticsEnabled) "Отклик включён" else "Отклик выключен") else (if (hapticsEnabled) "Haptics On" else "Haptics Off")
     val appVersion = app.lunarium.BuildConfig.VERSION_NAME
     val aboutSummary = "${strings.brand} · v$appVersion"
 
+    val settingsTheme = rememberAnimatedSettingsTheme(perceptionMode, reducedMotion)
+    CompositionLocalProvider(LocalSettingsTheme provides settingsTheme) {
     LunariumDimmerOverlay(targetState = if (overlayVisible) Unit else null) {
-        Box(
-            modifier = Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = requestDismiss),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = requestDismiss), contentAlignment = Alignment.Center) {
             Surface(
-                color = LunariumColors.SurfaceElevated,
-                shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, LunariumColors.Border),
+                color = settingsTheme.glass, shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, settingsTheme.border),
                 modifier = Modifier.fillMaxWidth().safeDrawingPadding().imePadding().padding(horizontal = 12.dp, vertical = 14.dp)
                     .clickable(remember { MutableInteractionSource() }, null, onClick = {}),
             ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().settingsTopGlow(settingsTheme.glow)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(strings.settingsTitle, color = LunariumColors.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     LunariumModalActionPair(topic = ModalHelpTopic.SETTINGS, lang = strings.lang, onClose = requestDismiss)
                 }
                 Column(
-                    modifier = Modifier.weight(1f, fill = false).verticalScroll(scrollState).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
+                    modifier = Modifier.weight(1f, fill = false).onGloballyPositioned { viewportHeightPx = it.size.height }
+                        .verticalScroll(scrollState).padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    SettingsPerceptionModeCard(perceptionMode, lang, onPerceptionModeChange, onReplayWelcome)
+                    SettingsPerceptionModeCard(perceptionMode, lang, onPerceptionModeChange, onReplayWelcome, accent = settingsTheme.accent, border = settingsTheme.border)
                 SettingsAccordionCard(
-                    title = if (isRu) "Персональное" else "Personal",
-                    summary = personalSummary,
-                    expanded = expandedSection == SettingsSectionId.PERSONAL,
-                    onToggle = { toggleSection(SettingsSectionId.PERSONAL) },
-                    accentDot = isPersonalIncomplete && personalBadge == null,
-                    badgeText = personalBadge,
+                    title = if (isRu) "Персональное" else "Personal", summary = personalSummary,
+                    expanded = expandedSection == SettingsSectionId.PERSONAL, onToggle = { toggleSection(SettingsSectionId.PERSONAL) },
+                    accentDot = isPersonalIncomplete && personalBadge == null, badgeText = personalBadge,
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(strings.langLabel, color = LunariumColors.Text, fontSize = 14.sp)
@@ -251,21 +261,19 @@ fun SettingsDialog(
                             SettingsPillChip("EN", lang == AppLanguage.EN) { onSelectLang(AppLanguage.EN) }
                         }
                     }
-                    PersonalProfileSection(
-                        name = userProfile.name, birthYmd = userProfile.birthYmd, selectedCity = selectedCity, lang = lang,
-                        onNameChange = onNameChange, onBirthYmdChange = onBirthYmdChange,
-                        onOpenCityPicker = onOpenCityPicker, onClearCity = onClearCity,
-                        defaultVerdictLens = userProfile.defaultVerdictLens, gender = userProfile.gender,
-                        onDefaultLensChange = onDefaultLensChange, onGenderChange = onGenderChange,
-                        guidanceVoice = userProfile.guidanceVoice, onGuidanceVoiceChange = onGuidanceVoiceChange,
-                    )
+                PersonalProfileSection(
+                    name = userProfile.name, birthYmd = userProfile.birthYmd, selectedCity = selectedCity, lang = lang,
+                    onNameChange = onNameChange, onBirthYmdChange = onBirthYmdChange, onOpenCityPicker = onOpenCityPicker, onClearCity = onClearCity,
+                    defaultVerdictLens = userProfile.defaultVerdictLens, gender = userProfile.gender, onDefaultLensChange = onDefaultLensChange,
+                    onGenderChange = onGenderChange, guidanceVoice = userProfile.guidanceVoice, onGuidanceVoiceChange = onGuidanceVoiceChange,
+                )
                 }
 
                 SettingsAccordionCard(
-                    title = if (isRu) "Уведомления" else "Notifications",
-                    summary = notifSummary,
+                    title = if (isRu) "Уведомления" else "Notifications", summary = notifSummary,
                     expanded = expandedSection == SettingsSectionId.NOTIFICATIONS,
                     onToggle = { toggleSection(SettingsSectionId.NOTIFICATIONS) },
+                    modifier = Modifier.onGloballyPositioned { notifCardY = it.positionInParent().y.roundToInt(); notifCardH = it.size.height },
                 ) {
                     SettingsSwitchRow(notifCopy.masterLabel, notifCopy.masterSubtitle, masterEnabled) { checked ->
                         if (checked) requestEnableWithPermission { applyReminderChange(true, true, true, leadHours) }
@@ -302,8 +310,8 @@ fun SettingsDialog(
                                 keyboardActions = KeyboardActions(onDone = { applyCustomLead() }),
                                 colors = OutlinedTextFieldDefaults.colors(
                                     focusedTextColor = LunariumColors.Text, unfocusedTextColor = LunariumColors.Text,
-                                    focusedBorderColor = LunariumColors.AccentGold, unfocusedBorderColor = LunariumColors.Border,
-                                    focusedContainerColor = LunariumColors.Bg, unfocusedContainerColor = LunariumColors.Bg, cursorColor = LunariumColors.AccentGold,
+                                    focusedBorderColor = settingsTheme.accent, unfocusedBorderColor = settingsTheme.border,
+                                    focusedContainerColor = settingsTheme.trackBg, unfocusedContainerColor = settingsTheme.trackBg, cursorColor = settingsTheme.accent,
                                 ),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f),
@@ -313,45 +321,39 @@ fun SettingsDialog(
                             OutlinedButton(
                                 onClick = { applyCustomLead() },
                                 enabled = (customInput.toIntOrNull() ?: 0) > 0,
-                                border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.65f)),
+                                border = BorderStroke(1.dp, settingsTheme.accent.copy(alpha = 0.65f)),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            ) { Text(notifCopy.customApplyLabel, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                            ) { Text(notifCopy.customApplyLabel, color = settingsTheme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                         }
                     }
-                    HorizontalDivider(color = LunariumColors.Border)
+                    HorizontalDivider(color = settingsTheme.border)
                     SettingsImpulseControls(
-                        lang = lang,
-                        hasBirthDate = hasBirthDate,
-                        myMoonCopy = myMoonCopy,
-                        lunarReturnEnabled = lunarReturnEnabled,
-                        dailyPersonalEnabled = dailyPersonalEnabled,
-                        dailyPersonalHour = dailyPersonalHour,
-                        dailySecondImpulseEnabled = dailySecondEnabled,
-                        dailySecondImpulseHour = dailySecondHour,
-                        onToggleLunarReturn = { checked ->
-                            if (checked) requestEnableWithPermission { applyPersonalChange(true, dailyPersonalEnabled, dailyPersonalHour) }
-                            else applyPersonalChange(false, dailyPersonalEnabled, dailyPersonalHour)
-                        },
-                        onToggleDailyPersonal = { checked ->
-                            if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, true, dailyPersonalHour) }
-                            else applyPersonalChange(lunarReturnEnabled, false, dailyPersonalHour)
-                        },
+                        lang = lang, hasBirthDate = hasBirthDate, myMoonCopy = myMoonCopy,
+                        lunarReturnEnabled = lunarReturnEnabled, dailyPersonalEnabled = dailyPersonalEnabled, dailyPersonalHour = dailyPersonalHour,
+                        dailySecondImpulseEnabled = dailySecondEnabled, dailySecondImpulseHour = dailySecondHour,
+                        onToggleLunarReturn = { checked -> if (checked) requestEnableWithPermission { applyPersonalChange(true, dailyPersonalEnabled, dailyPersonalHour) } else applyPersonalChange(false, dailyPersonalEnabled, dailyPersonalHour) },
+                        onToggleDailyPersonal = { checked -> if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, true, dailyPersonalHour) } else applyPersonalChange(lunarReturnEnabled, false, dailyPersonalHour) },
                         onSelectFirstHour = { h -> applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, h) },
-                        onToggleSecondImpulse = { checked ->
-                            if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, true, dailySecondHour) }
-                            else applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, false, dailySecondHour)
-                        },
+                        onToggleSecondImpulse = { checked -> if (checked) requestEnableWithPermission { applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, true, dailySecondHour) } else applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, false, dailySecondHour) },
                         onSelectSecondHour = { h -> applyPersonalChange(lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, h) },
                     )
-                    Text(nextSummary, color = if (nextReminder != null) LunariumColors.AccentGold else LunariumColors.Muted, fontSize = 12.sp)
+                    Text(nextSummary, color = if (nextReminder != null) settingsTheme.accent else LunariumColors.Muted, fontSize = 12.sp)
                     if (permissionDeniedHint) Text(notifCopy.permissionHint, color = LunariumColors.ScrubGold, fontSize = 11.sp, lineHeight = 15.sp)
+                    Text(offlinePrivacyCaption(lang), color = LunariumColors.Muted.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 15.sp)
                 }
 
                 SettingsAccordionCard(
-                    title = if (isRu) "Оформление и отклик" else "Haptics & Display",
-                    summary = hapticsSummary,
-                    expanded = expandedSection == SettingsSectionId.HAPTICS,
-                    onToggle = { toggleSection(SettingsSectionId.HAPTICS) },
+                    title = if (isRu) "Виджеты" else "Widgets", summary = widgetsSummary,
+                    expanded = expandedSection == SettingsSectionId.WIDGETS,
+                    onToggle = { toggleSection(SettingsSectionId.WIDGETS) },
+                    modifier = Modifier.onGloballyPositioned { widgetsCardY = it.positionInParent().y.roundToInt(); widgetsCardH = it.size.height },
+                ) {
+                    SettingsWidgetsSection(strings = strings, lang = lang, onInstalledCountChange = { installedWidgetCount = it })
+                }
+
+                SettingsAccordionCard(
+                    title = if (isRu) "Оформление и отклик" else "Haptics & Display", summary = hapticsSummary,
+                    expanded = expandedSection == SettingsSectionId.HAPTICS, onToggle = { toggleSection(SettingsSectionId.HAPTICS) },
                 ) {
                     SettingsSwitchRow(strings.hapticsLabel, strings.hapticsSubtitle, hapticsEnabled) { checked ->
                         onToggleHaptics(checked)
@@ -366,10 +368,8 @@ fun SettingsDialog(
                 }
 
                 SettingsAccordionCard(
-                    title = if (isRu) "О приложении" else "About",
-                    summary = aboutSummary,
-                    expanded = expandedSection == SettingsSectionId.ABOUT,
-                    onToggle = { toggleSection(SettingsSectionId.ABOUT) },
+                    title = if (isRu) "О приложении" else "About", summary = aboutSummary,
+                    expanded = expandedSection == SettingsSectionId.ABOUT, onToggle = { toggleSection(SettingsSectionId.ABOUT) },
                     autoBringIntoView = false,
                 ) {
                     AboutAppSection(strings = strings, version = appVersion, isRu = isRu)
@@ -377,6 +377,7 @@ fun SettingsDialog(
                 }
             }
         }
+    }
     }
     }
 }

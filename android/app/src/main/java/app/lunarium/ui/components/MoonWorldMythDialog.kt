@@ -63,6 +63,9 @@ internal fun MythReaderDialog(
         val idx = entries.indexOfFirst { it.id == initialMyth.id }
         if (idx > 0) listState.scrollToItem(idx)
     }
+    LaunchedEffect(selectedIdx) {
+        listState.animateScrollToItem(selectedIdx)
+    }
 
     LunariumDimmerDialog(onDismiss = onDismiss) { requestDismiss ->
         Surface(
@@ -95,12 +98,6 @@ internal fun MythReaderDialog(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Text(
-                            text = "${selectedIdx + 1}/${entries.size}",
-                            color = LunariumColors.AccentGold,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
                     }
                     LunariumModalActionPair(topic = ModalHelpTopic.MYTH_READER, lang = lang, onClose = requestDismiss)
                 }
@@ -109,8 +106,11 @@ internal fun MythReaderDialog(
                     contentPadding = PaddingValues(horizontal = 18.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    itemsIndexed(entries, key = { _, e -> e.id }) { index, entry ->
+                    itemsIndexed(entries, key = { _, e -> e.id }) { _, entry ->
                         val selected = entry.id == selectedId
+                        val cultureChip = remember(entry.id, lang) {
+                            MyMoonK10gCopy.mythCulture(entry.id, lang).substringBefore(" ·").trim()
+                        }
                         Surface(
                             onClick = {
                                 LunariumHaptics.tickSoftTap(view)
@@ -124,13 +124,13 @@ internal fun MythReaderDialog(
                             ),
                         ) {
                             Text(
-                                text = "${index + 1}. ${MyMoonK10gCopy.mythTitle(entry.id, lang)}",
+                                text = cultureChip,
                                 color = if (selected) LunariumColors.Text else LunariumColors.Muted,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             )
                         }
                     }

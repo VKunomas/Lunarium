@@ -236,7 +236,7 @@ internal val COMET_PROFILE_CATALOG: List<CometProfileSpec> = listOf(
         ionWidenDp = 3.2f, ionSplayRad = 0f,
         secondaryProngLenMul = 0f, secondaryProngAlpha = 0f, secondaryProngAngleOffsetRad = 0f,
         hasInnerDustCore = false, comaOuterScale = 0.98f, comaPeakAlpha = 0.49f, dustWarmBias = 0f,
-        antiTailLenMul = 0.28f, antiTailAlpha = 0.126f,
+        antiTailLenMul = 0f, antiTailAlpha = 0f,
     ),
     CometProfileSpec(
         shape = CometShape.TWIN_PARALLEL_RIBBONS,

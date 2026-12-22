@@ -26,6 +26,7 @@ import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.ui.theme.myMoonBronzeModalGlow
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -62,13 +63,13 @@ fun MyMoonBiorhythmDetailSheet(
     }
 
     val palette = LocalMyMoonTextPalette.current
-    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.90f) { requestDismiss ->
+    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.78f) { requestDismiss ->
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Surface(
                     color = palette.elevatedCardSurface, shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, palette.outerHeroBorder), modifier = Modifier.fillMaxSize(),
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(modifier = Modifier.fillMaxSize().myMoonBronzeModalGlow()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,

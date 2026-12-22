@@ -16,20 +16,26 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.*
 import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.components.MoonTimeResonanceDial
+import app.lunarium.ui.components.SecretsMasteryFlags
 import app.lunarium.ui.components.horizontalScrub
 import app.lunarium.ui.haptics.*
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.moon.MoonDiskCanvas
+import app.lunarium.ui.sky.BIRTH_GLIDE_DURATION_MS
+import app.lunarium.ui.sky.BIRTH_GLIDE_EXTRA_SYNODIC_DAYS
 import app.lunarium.ui.sky.SkyParallaxBridge
+import app.lunarium.ui.sky.birthGlideAsymmetricEase
 import app.lunarium.ui.sky.excludeFromSkyTaps
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.random.Random
@@ -69,24 +75,26 @@ fun MoonTodayScreen(
         if (welcomeGlideToken <= 0 || welcomeGlideFromBirthYmd.isNullOrBlank() || reducedMotion) 0.0
         else PersonalResonanceMath.birthNoonMillis(welcomeGlideFromBirthYmd)?.let { noon ->
             val phase = MoonCalculator.info(noon).phase
-            PersonalResonanceMath.findPeakOffsetsInRange(phase, nowMillis, -31.2, -1.5).lastOrNull() ?: -14.0
+            (PersonalResonanceMath.findPeakOffsetsInRange(phase, nowMillis, -31.2, -1.5).lastOrNull() ?: -14.0) - BIRTH_GLIDE_EXTRA_SYNODIC_DAYS
         } ?: 0.0
     }
+    val hasInitialGlide = welcomeGlideToken > 0 && initialBirthOffset != 0.0
     var appliedGlideToken by remember { mutableIntStateOf(welcomeGlideToken) }
     var offsetDays by remember { mutableDoubleStateOf(initialBirthOffset) }
-    if (welcomeGlideToken != appliedGlideToken) {
-        appliedGlideToken = welcomeGlideToken
-        if (welcomeGlideToken > 0 && initialBirthOffset != 0.0) offsetDays = initialBirthOffset
-    }
     var isDragging by remember { mutableStateOf(false) }
     var isReturning by remember { mutableStateOf(false) }
     var returnJob by remember { mutableStateOf<Job?>(null) }
     var glideJob by remember { mutableStateOf<Job?>(null) }
-    var glideStage by remember { mutableStateOf(BirthGlideStage.NONE) }
-    var glideHoldProgress by remember { mutableFloatStateOf(0f) }
-    var glidePillVisible by remember { mutableStateOf(false) }
-    var skipGlideHold by remember { mutableStateOf(false) }
-    var arrivalBloom by remember { mutableFloatStateOf(0f) }
+    var glideStage by remember { mutableStateOf(if (hasInitialGlide) BirthGlideStage.GLIDING else BirthGlideStage.NONE) }
+    var glideProgress by remember { mutableFloatStateOf(0f) }
+    var arrivalBloom by remember { mutableFloatStateOf(if (hasInitialGlide) 1f else 0f) }
+    if (welcomeGlideToken != appliedGlideToken) {
+        appliedGlideToken = welcomeGlideToken
+        if (hasInitialGlide) {
+            offsetDays = initialBirthOffset; arrivalBloom = 1f
+            glideStage = BirthGlideStage.GLIDING; glideProgress = 0f
+        }
+    }
     var launchBreath by remember { mutableFloatStateOf(0f) }
     var lastSeenPulseSeq by remember { mutableIntStateOf(WelcomeHeartbeatBridge.pulseSeq.value) }
     val pulseSeq by WelcomeHeartbeatBridge.pulseSeq.collectAsState()
@@ -94,8 +102,17 @@ fun MoonTodayScreen(
     var passCooldownJob by remember { mutableStateOf<Job?>(null) }
     var prevDragOffset by remember { mutableDoubleStateOf(0.0) }
     var lastResonancePeak by remember { mutableStateOf<Double?>(null) }
+    var scrubFlagged by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { while (true) { delay(30_000L); nowMillis = System.currentTimeMillis() } }
+    LaunchedEffect(Unit) {
+        var deepNightFlagged = false
+        while (true) {
+            if (!deepNightFlagged && Calendar.getInstance().get(Calendar.HOUR_OF_DAY) in 0..4) {
+                deepNightFlagged = true; SecretsMasteryFlags.markDeepNightSeen(context)
+            }
+            delay(30_000L); nowMillis = System.currentTimeMillis()
+        }
+    }
 
     val shownMillis = nowMillis + (offsetDays * MoonEphemerisTables.MS_PER_DAY).roundToLong()
     val info = MoonCalculator.info(shownMillis)
@@ -117,7 +134,7 @@ fun MoonTodayScreen(
     fun cancelReturn(startCooldownIfGliding: Boolean = true) {
         val wasGliding = glideJob != null || glideStage != BirthGlideStage.NONE
         returnJob?.cancel(); returnJob = null; glideJob?.cancel(); glideJob = null
-        glideStage = BirthGlideStage.NONE; glideHoldProgress = 0f; glidePillVisible = false; skipGlideHold = false
+        glideStage = BirthGlideStage.NONE; glideProgress = 0f
         arrivalBloom = 0f; isReturning = false
         if (wasGliding) onCinematicChromeAlphaChange(1f)
         if (startCooldownIfGliding && wasGliding) schedulePassCooldown(2200L)
@@ -175,39 +192,27 @@ fun MoonTodayScreen(
         }
         cancelReturn(startCooldownIfGliding = false); passCooldownJob?.cancel(); passCooldownJob = null
         suppressAmbientPasses = true; isReturning = true
+        SecretsMasteryFlags.markBirthFlightReplayed(context)
         onCinematicChromeAlphaChange(0f)
         glideJob = scope.launch {
             var completedNaturally = false
             try {
-                glideStage = BirthGlideStage.HOLD; glideHoldProgress = 0f; glidePillVisible = true; skipGlideHold = false
-                arrivalBloom = 0f; offsetDays = startOffset; onCinematicChromeAlphaChange(0f)
-                val preBloomMs = withFrameMillis { it }
-                while (!skipGlideHold && (withFrameMillis { it } - preBloomMs) < 350L) { }
-                val stillnessStartMs = withFrameMillis { it }
-                while (!skipGlideHold) {
-                    val elapsedStill = (withFrameMillis { it } - stillnessStartMs).coerceAtLeast(0L)
-                    val u = if (elapsedStill < 550L) (elapsedStill / 550f).coerceIn(0f, 1f) else (1f - ((elapsedStill - 550L) / 1100f).coerceIn(0f, 1f))
-                    arrivalBloom = u * u * (3f - 2f * u)
-                    if (elapsedStill >= 1650L) break
-                }
-                arrivalBloom = 0f
-                val holdStartMs = withFrameMillis { it }
-                while (!skipGlideHold) {
-                    val p = ((withFrameMillis { it } - holdStartMs).coerceAtLeast(0L).toFloat() / 2600f).coerceIn(0f, 1f)
-                    glideHoldProgress = p; if (p >= 1f) break
-                }
-                glideStage = BirthGlideStage.GLIDING
+                glideStage = BirthGlideStage.GLIDING; glideProgress = 0f
+                arrivalBloom = 1f; offsetDays = startOffset; onCinematicChromeAlphaChange(0f)
                 val glideStartBase = SkyParallaxBridge.baseShift
                 SkyParallaxBridge.scrubShift = glideStartBase
                 val startMs = withFrameMillis { it }
                 while (true) {
                     val elapsed = (withFrameMillis { it } - startMs).coerceAtLeast(0L)
-                    val t = (elapsed.toDouble() / 3200.0).coerceIn(0.0, 1.0)
-                    val eased = MoonLighting.cubicEaseInOut(t)
+                    val t = (elapsed.toDouble() / BIRTH_GLIDE_DURATION_MS).coerceIn(0.0, 1.0)
+                    glideProgress = t.toFloat()
+                    val eased = birthGlideAsymmetricEase(t)
                     offsetDays = startOffset * (1.0 - eased)
-                    SkyParallaxBridge.scrubShift = glideStartBase + ((offsetDays - startOffset) * 0.10).toFloat().coerceIn(-2.4f, 2.4f)
-                    val chromeAlpha = if (t < 0.48) 0f else {
-                        val u = ((t - 0.48) / 0.52).toFloat().coerceIn(0f, 1f)
+                    val slowTail = (0.5 * (1.0 + cos(PI * t))).coerceAtLeast(0.0).toFloat().pow(0.70f)
+                    arrivalBloom = slowTail.coerceIn(0f, 1f)
+                    SkyParallaxBridge.scrubShift = glideStartBase + (eased * 4.2).toFloat()
+                    val chromeAlpha = if (t < 0.62) 0f else {
+                        val u = ((t - 0.62) / 0.38).toFloat().coerceIn(0f, 1f)
                         u * u * (3f - 2f * u)
                     }
                     onCinematicChromeAlphaChange(chromeAlpha)
@@ -217,9 +222,9 @@ fun MoonTodayScreen(
                 SkyParallaxBridge.baseShift = SkyParallaxBridge.scrubShift
                 completedNaturally = true
             } finally {
-                glideStage = BirthGlideStage.NONE; glideHoldProgress = 0f; glidePillVisible = false; skipGlideHold = false
+                glideStage = BirthGlideStage.NONE; glideProgress = 0f
                 arrivalBloom = 0f; isReturning = false; glideJob = null; onCinematicChromeAlphaChange(1f)
-                if (completedNaturally) schedulePassCooldown(2200L)
+                if (completedNaturally) suppressAmbientPasses = false
                 onWelcomeGlideConsumed()
             }
         }
@@ -259,7 +264,10 @@ fun MoonTodayScreen(
         }
     }
 
-    val onDragDelta: (Double) -> Unit = { d -> offsetDays = (offsetDays + d).coerceIn(-365.0, 365.0) }
+    val onDragDelta: (Double) -> Unit = { d ->
+        if (!scrubFlagged && abs(d) > 1e-4) { scrubFlagged = true; SecretsMasteryFlags.markMoonScrubbed(context) }
+        offsetDays = (offsetDays + d).coerceIn(-365.0, 365.0)
+    }
     val onDragStart: () -> Unit = {
         cancelReturn()
         isDragging = true
@@ -278,6 +286,8 @@ fun MoonTodayScreen(
     val activeBirthYmd = welcomeGlideFromBirthYmd ?: birthYmd
     val animateMoonIdle = !reducedMotion && !pauseIdleForHandoff
     val visibleGlideStage = if (welcomeCoversStage) BirthGlideStage.NONE else glideStage
+    val titleProgress = if (glideProgress <= 0.22f) 0f else 0.28f + ((glideProgress - 0.22f) / 0.16f).coerceIn(0f, 1f) * 0.18f
+    val moonPersonalResonance = if (glideStage == BirthGlideStage.GLIDING || glideStage == BirthGlideStage.HOLD) 0f else personalResonance
     val effectiveArrivalBloom = maxOf(arrivalBloom, launchBreath * 0.55f)
 
     BoxWithConstraints(
@@ -288,21 +298,19 @@ fun MoonTodayScreen(
         Box(Modifier.fillMaxSize()) {
             if (isLandscape) {
                 Row(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    CosmosStage(info, subsolarLatDeg, diskSize, personalResonance, auraGain, perceptionMode, effectiveArrivalBloom, isDragging, reducedMotion, animateMoonIdle, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, onMoonStageGeometry, Modifier.weight(1.1f).fillMaxHeight())
+                    CosmosStage(info, subsolarLatDeg, diskSize, moonPersonalResonance, auraGain, perceptionMode, effectiveArrivalBloom, isDragging, reducedMotion, animateMoonIdle, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, onMoonStageGeometry, Modifier.weight(1.1f).fillMaxHeight())
                     Box(Modifier.weight(0.9f).fillMaxHeight()) {
                         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                             MoonTimeResonanceDial(nowMillis, shownMillis, info, offsetDays, isDragging, isReturning, strings, birthPhase, auraGain, perceptionMode, resonanceSnapshot, peakOffsets, onOpenMyMoon, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, modifier = dialModifier)
                         }
-                        BirthMoonTopTitle(visibleGlideStage, activeBirthYmd, cinematicChromeAlpha, strings, Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
-                        BirthMoonReturnPill(visibleGlideStage, glideHoldProgress, glidePillVisible && !welcomeCoversStage, strings.lang, { LunariumHaptics.tickSoftTap(view); skipGlideHold = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
+                        BirthMoonTopTitle(visibleGlideStage, activeBirthYmd, titleProgress, strings, Modifier.align(Alignment.TopCenter).padding(top = 4.dp))
                     }
                 }
             } else {
                 Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.weight(1f).fillMaxWidth()) {
-                        CosmosStage(info, subsolarLatDeg, diskSize, personalResonance, auraGain, perceptionMode, effectiveArrivalBloom, isDragging, reducedMotion, animateMoonIdle, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, onMoonStageGeometry, Modifier.fillMaxSize())
-                        BirthMoonTopTitle(visibleGlideStage, activeBirthYmd, cinematicChromeAlpha, strings, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
-                        BirthMoonReturnPill(visibleGlideStage, glideHoldProgress, glidePillVisible && !welcomeCoversStage, strings.lang, { LunariumHaptics.tickSoftTap(view); skipGlideHold = true }, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+                        CosmosStage(info, subsolarLatDeg, diskSize, moonPersonalResonance, auraGain, perceptionMode, effectiveArrivalBloom, isDragging, reducedMotion, animateMoonIdle, strings, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, onMoonStageGeometry, Modifier.fillMaxSize())
+                        BirthMoonTopTitle(visibleGlideStage, activeBirthYmd, titleProgress, strings, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
                     }
                     Spacer(Modifier.height(4.dp))
                     MoonTimeResonanceDial(nowMillis, shownMillis, info, offsetDays, isDragging, isReturning, strings, birthPhase, auraGain, perceptionMode, resonanceSnapshot, peakOffsets, onOpenMyMoon, onDragStart, onDragDelta, onDragEnd, onScrubActiveChange, modifier = dialModifier)

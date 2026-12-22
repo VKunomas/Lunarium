@@ -55,7 +55,7 @@ fun LunariumApp(
     LaunchedEffect(Unit) {
         if (!observatoryLaunchRecorded) {
             observatoryLaunchRecorded = true
-            val (count, tapped) = UserProfilePrefs.recordObservatoryIconLaunch(context)
+            val (count, tapped) = UserProfilePrefs.recordObservatoryIconLaunch(context); app.lunarium.notifications.LunarReminderPrefs.recordAppVisit(context)
             observatoryAccentMode = if (reducedMotion) OnboardingAccentMode.NONE else evaluateOnboardingAccent(count, tapped)
         }
     }
@@ -68,7 +68,7 @@ fun LunariumApp(
     var overlayEpochMillis by remember { mutableStateOf<Long?>(null) }
     var lastOverlayMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var exploreOverlay by remember { mutableStateOf<ExploreOverlayState?>(null) }
-    var showSettings by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }; var openSettingsTarget by remember { mutableStateOf(SettingsInitialSection.NONE) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showSecrets by remember { mutableStateOf(false) }
     var activeMyMoonSheet by remember { mutableStateOf<MyMoonSheetKind?>(null) }
@@ -103,7 +103,7 @@ fun LunariumApp(
     var overlayResetEpoch by remember { mutableIntStateOf(0) }
 
     fun dismissTransientOverlays() {
-        overlayEpochMillis = null; exploreOverlay = null; showSettings = false; showCityPicker = false; showSecrets = false; activeMyMoonSheet = null
+        overlayEpochMillis = null; exploreOverlay = null; showSettings = false; openSettingsTarget = SettingsInitialSection.NONE; showCityPicker = false; showSecrets = false; activeMyMoonSheet = null
     }
 
     fun openObservatoryOverlay(kind: ExploreOverlayKind, millis: Long, featureId: String? = null) {
@@ -208,7 +208,7 @@ fun LunariumApp(
 
     LaunchedEffect(showWelcomeOverlay) {
         if (showWelcomeOverlay) { welcomeWasVisible = true; SkyParallaxBridge.suppressForWelcome = true }
-        else if (welcomeWasVisible) { delay(3_000L); welcomeWasVisible = false; SkyParallaxBridge.suppressForWelcome = false }
+        else if (welcomeWasVisible) { delay(1_000L); welcomeWasVisible = false; SkyParallaxBridge.suppressForWelcome = false }
     }
     DisposableEffect(Unit) { onDispose { SkyParallaxBridge.suppressForWelcome = false } }
     var didInitSettle by remember { mutableStateOf(false) }
@@ -249,7 +249,7 @@ fun LunariumApp(
                         onOpenSkyAtlas = { openObservatoryOverlay(ExploreOverlayKind.SKY_ATLAS, moonShownMillis) },
                         onOpenTelescope = { openObservatoryOverlay(ExploreOverlayKind.TELESCOPE, moonShownMillis) },
                         onOpenMoonDance = { openObservatoryOverlay(ExploreOverlayKind.MOON_DANCE, moonShownMillis) },
-                        onOpenSettings = { showSettings = true },
+                        onOpenSettings = { openSettingsTarget = SettingsInitialSection.NONE; showSettings = true },
                     )
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (showWelcomeOverlay) 0f else 1f }.blockTouchesWhen(showWelcomeOverlay)) {
@@ -343,7 +343,7 @@ fun LunariumApp(
                     context = context, prefs = prefs, lang = lang, strings = strings,
                     hapticsEnabled = hapticsEnabled, reducedMotion = reducedMotion,
                     userProfile = userProfile, cities = cities, selectedCity = selectedCity,
-                    exploreOverlay = exploreOverlay, showSettings = showSettings,
+                    exploreOverlay = exploreOverlay, showSettings = showSettings, openSettingsNotifications = openSettingsTarget == SettingsInitialSection.NOTIFICATIONS, openSettingsWidgets = openSettingsTarget == SettingsInitialSection.WIDGETS,
                     showCityPicker = showCityPicker, overlayEpochMillis = overlayEpochMillis,
                     lastOverlayMillis = lastOverlayMillis, showSecrets = showSecrets,
                     activeMyMoonSheet = activeMyMoonSheet, activeMyMoonEval = activeMyMoonEval,
@@ -355,17 +355,18 @@ fun LunariumApp(
                     onClearExploreOverlay = { exploreOverlay = null },
                     onShowCityPicker = { showCityPicker = true },
                     onDismissCityPicker = { showCityPicker = false },
-                    onDismissSettings = { showSettings = false },
+                    onDismissSettings = { showSettings = false; openSettingsTarget = SettingsInitialSection.NONE }, onOpenNotificationSettings = { openSettingsTarget = SettingsInitialSection.NOTIFICATIONS; showSettings = true }, onOpenWidgetSettings = { openSettingsTarget = SettingsInitialSection.WIDGETS; showSettings = true },
                     onDismissCalendarOverlay = { overlayEpochMillis = null },
                     onDismissSecrets = { showSecrets = false },
                     onDismissMyMoonSheet = { activeMyMoonSheet = null },
                     onJournalChanged = { count -> journalCount = count; journalRefreshTick++ },
                     showWelcome = showWelcomeOverlay,
                     welcomeCompletedViaSkip = welcomeCompletedViaSkip,
+                    isAppResumed = isResumed, isWelcomeGlideActive = welcomeGlideToken > 0, isScrubbingMoon = isScrubbingMoon,
                     tab1MoonCenterPx = tab1MoonCenterPx,
                     tab1MoonDiskSizeDp = tab1MoonDiskSizeDp,
                     onCompleteWelcome = { birthYmd ->
-                        welcomeCompletedViaSkip = false
+                        welcomeCompletedViaSkip = false; SkySessionClock.forceFirstLaunchPremiere()
                         UserProfilePrefs.saveBirthYmd(context, birthYmd)
                         userProfile = UserProfilePrefs.saveWelcomeCompleted(context, true)
                         LunarAlarmScheduler.reschedule(context)
@@ -387,7 +388,8 @@ fun LunariumApp(
                     },
                     onReplayWelcome = {
                         dismissTransientOverlays()
-                        SkyParallaxBridge.suppressForWelcome = true; showWelcomeOverlay = true
+                        app.lunarium.notifications.LunarReminderPrefs.clearNotificationPermissionPrompted(context); app.lunarium.notifications.LunarReminderPrefs.clearWidgetPromptShown(context); NotificationPromptSessionState.reset(); NotificationPromptSessionState.forceWidgetPreviewAfterReplay = true
+                        SkySessionClock.forceFirstLaunchPremiere(); SkyParallaxBridge.suppressForWelcome = true; showWelcomeOverlay = true
                     },
                 )
             }

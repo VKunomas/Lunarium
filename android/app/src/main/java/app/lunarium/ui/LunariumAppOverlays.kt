@@ -42,14 +42,15 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.screens.MyMoonModalHost
 import app.lunarium.ui.screens.MyMoonSheetKind
+import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
-import app.lunarium.ui.theme.myMoonPaletteFor
 import app.lunarium.ui.welcome.WelcomeFlowOverlay
 import app.lunarium.widget.LunariumWidgetUpdater
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 internal enum class ExploreOverlayKind { SKY_ATLAS, TELESCOPE, MOON_DANCE }
+internal enum class SettingsInitialSection { NONE, WIDGETS, NOTIFICATIONS }
 
 internal data class ExploreOverlayState(
     val kind: ExploreOverlayKind,
@@ -70,6 +71,8 @@ internal fun LunariumAppOverlays(
     selectedCity: OfflineCity?,
     exploreOverlay: ExploreOverlayState?,
     showSettings: Boolean,
+    openSettingsNotifications: Boolean = false,
+    openSettingsWidgets: Boolean = false,
     showCityPicker: Boolean,
     overlayEpochMillis: Long?,
     lastOverlayMillis: Long,
@@ -93,11 +96,16 @@ internal fun LunariumAppOverlays(
     onJournalChanged: (Int) -> Unit,
     showWelcome: Boolean,
     welcomeCompletedViaSkip: Boolean,
+    isAppResumed: Boolean = true,
+    isWelcomeGlideActive: Boolean = false,
+    isScrubbingMoon: Boolean = false,
     tab1MoonCenterPx: Offset?,
     tab1MoonDiskSizeDp: Dp?,
     onCompleteWelcome: (String) -> Unit,
     onSkipWelcome: () -> Unit,
     onReplayWelcome: () -> Unit,
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenWidgetSettings: () -> Unit = {},
 ) {
     ObservatoryHallsOverlay(
         exploreOverlay = exploreOverlay,
@@ -148,6 +156,8 @@ internal fun LunariumAppOverlays(
                 LunariumWidgetUpdater.updateAll(context)
             },
             onDismiss = onDismissSettings,
+            openNotificationsInitially = openSettingsNotifications,
+            openWidgetsInitially = openSettingsWidgets,
         )
     }
 
@@ -177,7 +187,7 @@ internal fun LunariumAppOverlays(
         onDismiss = onDismissSecrets,
     )
 
-    CompositionLocalProvider(LocalMyMoonTextPalette provides myMoonPaletteFor(userProfile.perceptionMode)) {
+    CompositionLocalProvider(LocalMyMoonTextPalette provides DarkLeatherTextPalette) {
         MyMoonModalHost(
             activeSheet = activeMyMoonSheet,
             evaluation = activeMyMoonEval,
@@ -192,6 +202,7 @@ internal fun LunariumAppOverlays(
             breathingMode = selectedBreathingMode,
             hapticsEnabled = hapticsEnabled,
             reducedMotion = reducedMotion,
+            perceptionMode = userProfile.perceptionMode,
             onEntriesChanged = onJournalChanged,
             onDismiss = onDismissMyMoonSheet,
         )
@@ -220,7 +231,13 @@ internal fun LunariumAppOverlays(
         lang = lang,
         birthYmd = userProfile.birthYmd,
         showWelcome = showWelcome,
+        reducedMotion = reducedMotion,
+        isAppResumed = isAppResumed,
+        isWelcomeGlideActive = isWelcomeGlideActive,
+        isScrubbing = isScrubbingMoon,
         suppressForModal = showSettings || showCityPicker || showSecrets || overlayEpochMillis != null || activeMyMoonSheet != null || exploreOverlay != null,
+        onOpenNotificationSettings = onOpenNotificationSettings,
+        onOpenWidgetSettings = onOpenWidgetSettings,
     )
 }
 

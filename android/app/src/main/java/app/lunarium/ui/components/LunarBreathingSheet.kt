@@ -2,6 +2,7 @@ package app.lunarium.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -40,6 +41,18 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.floor
 import kotlin.math.roundToInt
+
+private val BreathingBronzeSurface = Color(0xEB241913)
+private val BreathingBronzeBorder = Color(0x66E6C282)
+
+/** Warm espresso-bronze leather/glass frame for header and footer bars; near-invisible in OLED ultra-dim. */
+private fun Modifier.breathingBronzeBar(ultraDim: Boolean): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    return this.clip(shape)
+        .background(if (ultraDim) Color(0x33140F0B) else BreathingBronzeSurface)
+        .border(1.dp, if (ultraDim) BreathingBronzeBorder.copy(alpha = 0.30f) else BreathingBronzeBorder, shape)
+        .padding(horizontal = 14.dp, vertical = 12.dp)
+}
 
 /**
  * Full-screen 4-mode nocturnal Breathing Studio with live Moon phase, 3 visual themes,
@@ -161,7 +174,7 @@ fun LunarBreathingSheet(
                 modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().breathingBronzeBar(oledDim), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                             Text(copy.breathingStudioTitle, color = goldAccent, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
@@ -180,7 +193,7 @@ fun LunarBreathingSheet(
                     }
                 }
 
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().breathingBronzeBar(oledDim), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (showCheckIn) {
                         BreathingPostCheckInCard(
                             copy.breathingDoneTitle, copy.breathingCheckInPrompt, copy.breathingCheckInChips, checkInSavedLabel, goldAccent, textPrimary, textMuted,
@@ -226,7 +239,7 @@ private fun VibrationLevelBar(label: String, selected: BreathingVibrationLevel, 
                 Surface(
                     color = if (active) gold.copy(alpha = if (ultraDim) 0.12f else 0.18f) else palette.insetSurface.copy(alpha = if (ultraDim) 0.45f else 0.90f),
                     shape = RoundedCornerShape(999.dp),
-                    border = BorderStroke(0.8.dp, if (active) gold.copy(alpha = 0.75f) else palette.innerBorder.copy(alpha = if (ultraDim) 0.45f else 1f)),
+                    border = BorderStroke(0.8.dp, if (active) gold.copy(alpha = 0.75f) else if (ultraDim) palette.innerBorder.copy(alpha = 0.45f) else BreathingBronzeBorder),
                     modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onSelect(lvl) },
                 ) { Text(labelOf(lvl), color = if (active) gold else muted, fontSize = 11.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) }
             }
@@ -254,7 +267,7 @@ private fun <T> BreathingPillRow(itemsList: List<T>, selectedItem: T, ultraDim: 
             Surface(
                 color = if (selected) gold.copy(alpha = if (ultraDim) 0.11f else 0.18f) else palette.insetSurface.copy(alpha = if (ultraDim) 0.45f else 0.90f),
                 shape = RoundedCornerShape(999.dp),
-                border = BorderStroke(if (compact) 0.85.dp else 1.dp, if (selected) gold else palette.innerBorder.copy(alpha = if (ultraDim) 0.45f else 1f)),
+                border = BorderStroke(if (compact) 0.85.dp else 1.dp, if (selected) gold else if (ultraDim) palette.innerBorder.copy(alpha = 0.45f) else BreathingBronzeBorder),
                 modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.RadioButton) { onSelect(item) },
             ) {
                 Text(

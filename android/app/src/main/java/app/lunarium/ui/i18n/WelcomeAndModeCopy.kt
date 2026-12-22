@@ -41,7 +41,7 @@ private val RU_WELCOME_MODE_STRINGS = WelcomeAndModeStrings(
     trustWhisper = "100%\u00A0офлайн · Ваше личное пространство\nДанные остаются только на\u00A0этом устройстве",
     beat2PrimaryCta = "Открыть мой Космос",
     perceptionSectionTitle = "Диалог с Луной",
-    perceptionSectionSubtitle = "Выберите язык общения с приложением",
+    perceptionSectionSubtitle = "Тон и глубина общения — фактами, ритмом или образом",
     replayTitle = "Показать приветствие снова",
     replaySubtitle = "Заново пройти настройку Луны рождения",
     monthsShort = listOf("Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек"),
@@ -65,7 +65,7 @@ private val EN_WELCOME_MODE_STRINGS = WelcomeAndModeStrings(
     trustWhisper = "100%\u00A0offline · your private space\nData stays strictly on\u00A0this\u00A0device",
     beat2PrimaryCta = "Open My Cosmos",
     perceptionSectionTitle = "Lunar Dialogue",
-    perceptionSectionSubtitle = "Choose how the app speaks with you",
+    perceptionSectionSubtitle = "Tone and depth — facts, rhythm, or imagery",
     replayTitle = "Show welcome again",
     replaySubtitle = "Replay the birth-Moon welcome screen",
     monthsShort = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
@@ -81,13 +81,13 @@ fun perceptionModeLabel(mode: PerceptionMode, lang: AppLanguage): String =
     if (lang == AppLanguage.RU) {
         when (mode) {
             PerceptionMode.SCIENCE -> "Наука"
-            PerceptionMode.RHYTHM -> "Ритм"
+            PerceptionMode.RHYTHM -> "Пульс"
             PerceptionMode.MYSTIC -> "Мистика"
         }
     } else {
         when (mode) {
             PerceptionMode.SCIENCE -> "Science"
-            PerceptionMode.RHYTHM -> "Rhythm"
+            PerceptionMode.RHYTHM -> "Pulse"
             PerceptionMode.MYSTIC -> "Mystic"
         }
     }

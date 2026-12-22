@@ -59,8 +59,10 @@ fun SettingsAccordionCard(
     accentDot: Boolean = false,
     badgeText: String? = null,
     autoBringIntoView: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val theme = LocalSettingsTheme.current
     val view = LocalView.current
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
     var prevExpanded by remember { mutableStateOf(expanded) }
@@ -79,13 +81,13 @@ fun SettingsAccordionCard(
     )
 
     Surface(
-        color = LunariumColors.SurfaceGlass,
+        color = theme.cardGlass,
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (expanded) LunariumColors.AccentGold.copy(alpha = 0.45f) else LunariumColors.Border,
+            color = if (expanded) theme.accent.copy(alpha = 0.45f) else theme.border,
         ),
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(bringIntoViewRequester),
+        modifier = modifier.fillMaxWidth().bringIntoViewRequester(bringIntoViewRequester),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Row(
@@ -120,9 +122,9 @@ fun SettingsAccordionCard(
                         )
                         if (!badgeText.isNullOrBlank()) {
                             Surface(
-                                color = LunariumColors.AccentGold.copy(alpha = 0.14f),
+                                color = theme.accent.copy(alpha = 0.14f),
                                 shape = CircleShape,
-                                border = BorderStroke(0.8.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
+                                border = BorderStroke(0.8.dp, theme.accent.copy(alpha = 0.45f)),
                                 modifier = Modifier.height(LUNARIUM_BADGE_HEIGHT),
                             ) {
                                 Box(
@@ -131,7 +133,7 @@ fun SettingsAccordionCard(
                                 ) {
                                     Text(
                                         text = badgeText,
-                                        color = LunariumColors.AccentGold,
+                                        color = theme.accent,
                                         fontSize = 10.5.sp,
                                         lineHeight = 12.sp,
                                         fontWeight = FontWeight.Medium,
@@ -146,7 +148,7 @@ fun SettingsAccordionCard(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(LunariumColors.AccentGold),
+                                    .background(theme.accent),
                             )
                         }
                     }
@@ -163,7 +165,7 @@ fun SettingsAccordionCard(
                 Icon(
                     imageVector = LunariumIcons.ChevronRight,
                     contentDescription = null,
-                    tint = LunariumColors.AccentGold,
+                    tint = theme.accent,
                     modifier = Modifier
                         .size(16.dp)
                         .graphicsLayer { rotationZ = chevronRotation },
@@ -181,7 +183,7 @@ fun SettingsAccordionCard(
                         .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    HorizontalDivider(color = LunariumColors.Border)
+                    HorizontalDivider(color = theme.border)
                     content()
                 }
             }
@@ -189,15 +191,16 @@ fun SettingsAccordionCard(
     }
 }
 
-private val MatteChipSelectedBg = Color(0x1FFFFFFF)
-
 @Composable
-internal fun goldSwitchColors() = SwitchDefaults.colors(
-    checkedThumbColor = LunariumColors.AccentGold,
-    checkedTrackColor = LunariumColors.AccentGold.copy(alpha = 0.28f),
-    uncheckedThumbColor = LunariumColors.Muted,
-    uncheckedTrackColor = Color(0x22161E30),
-)
+internal fun goldSwitchColors(): androidx.compose.material3.SwitchColors {
+    val theme = LocalSettingsTheme.current
+    return SwitchDefaults.colors(
+        checkedThumbColor = theme.accent,
+        checkedTrackColor = theme.accent.copy(alpha = 0.28f),
+        uncheckedThumbColor = LunariumColors.Muted,
+        uncheckedTrackColor = theme.uncheckedTrack,
+    )
+}
 
 @Composable
 internal fun SettingsSwitchRow(
@@ -220,10 +223,11 @@ internal fun SettingsSwitchRow(
 
 @Composable
 internal fun SettingsGridChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val theme = LocalSettingsTheme.current
     Surface(
         onClick = onClick, shape = RoundedCornerShape(12.dp),
-        color = if (selected) MatteChipSelectedBg else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.55f) else LunariumColors.Border),
+        color = if (selected) theme.accent.copy(alpha = 0.16f) else Color.Transparent,
+        border = BorderStroke(1.dp, if (selected) theme.accent.copy(alpha = 0.55f) else theme.border),
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
@@ -234,10 +238,11 @@ internal fun SettingsGridChip(label: String, selected: Boolean, modifier: Modifi
 
 @Composable
 internal fun SettingsPillChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val theme = LocalSettingsTheme.current
     Surface(
         onClick = onClick, shape = CircleShape,
-        color = if (selected) MatteChipSelectedBg else Color.Transparent,
-        border = BorderStroke(1.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.55f) else LunariumColors.Border),
+        color = if (selected) theme.accent.copy(alpha = 0.16f) else Color.Transparent,
+        border = BorderStroke(1.dp, if (selected) theme.accent.copy(alpha = 0.55f) else theme.border),
     ) {
         Text(label, color = if (selected) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp))
     }
@@ -268,6 +273,7 @@ internal fun AboutAppSection(strings: LunariumStrings, version: String, isRu: Bo
 
 @Composable
 private fun AboutLinkButton(label: String, url: String, modifier: Modifier = Modifier) {
+    val theme = LocalSettingsTheme.current
     val context = LocalContext.current
     val view = LocalView.current
     OutlinedButton(
@@ -277,9 +283,9 @@ private fun AboutLinkButton(label: String, url: String, modifier: Modifier = Mod
         },
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.65f)),
+        border = BorderStroke(1.dp, theme.accent.copy(alpha = 0.65f)),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(label, color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -33,6 +33,8 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.welcomeAndModeCopyFor
 import app.lunarium.ui.theme.LunariumColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.*
@@ -146,7 +148,7 @@ fun HybridBirthDatePicker(
         Spacer(Modifier.height(10.dp))
 
         if (mode == PickerMode.WHEELS) {
-            Surface(color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth().height(WHEEL_ITEM_HEIGHT * 3)) {
+            Surface(color = Color(0x5216161E), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, LunariumColors.Border), modifier = Modifier.fillMaxWidth().height(WHEEL_ITEM_HEIGHT * 3)) {
                 Box(Modifier.fillMaxSize()) {
                     Box(Modifier.align(Alignment.Center).fillMaxWidth().height(WHEEL_ITEM_HEIGHT).background(LunariumColors.AccentGold.copy(alpha = 0.08f))) {
                         HorizontalDivider(Modifier.align(Alignment.TopCenter), color = LunariumColors.AccentGold.copy(alpha = 0.42f))
@@ -170,7 +172,7 @@ fun HybridBirthDatePicker(
                 }
             }
         } else {
-            Surface(color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (manualInvalid) LunariumColors.ScrubGold.copy(alpha = 0.65f) else LunariumColors.Border), modifier = Modifier.fillMaxWidth().height(WHEEL_ITEM_HEIGHT * 3)) {
+            Surface(color = Color(0x5216161E), shape = RoundedCornerShape(16.dp), border = BorderStroke(1.dp, if (manualInvalid) LunariumColors.ScrubGold.copy(alpha = 0.65f) else LunariumColors.Border), modifier = Modifier.fillMaxWidth().height(WHEEL_ITEM_HEIGHT * 3)) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -313,7 +315,7 @@ private fun DigitSlotField(
 
 @Composable
 private fun PickerModeSegmentedToggle(mode: PickerMode, wheelsLabel: String, manualLabel: String, onModeChange: (PickerMode) -> Unit) {
-    Surface(color = LunariumColors.SurfaceGlass, shape = RoundedCornerShape(999.dp), border = BorderStroke(1.dp, LunariumColors.Border)) {
+    Surface(color = Color(0x4214141C), shape = RoundedCornerShape(999.dp), border = BorderStroke(1.dp, LunariumColors.Border)) {
         Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             listOf(PickerMode.WHEELS to wheelsLabel, PickerMode.MANUAL to manualLabel).forEach { (item, label) ->
                 val selected = mode == item
@@ -345,8 +347,11 @@ private fun WheelColumn(items: List<String>, selectedIndex: Int, contentDescript
         }
     }
     LaunchedEffect(listState, items.size) {
-        snapshotFlow { centeredItemIndex(listState) }.distinctUntilChanged().collect { idx ->
-            if (idx != null && idx in items.indices && idx != currentSelected) currentOnSelect(idx)
+        snapshotFlow { centeredItemIndex(listState) }.distinctUntilChanged().collectLatest { idx ->
+            if (idx != null && idx in items.indices && idx != currentSelected) {
+                delay(150L)
+                currentOnSelect(idx)
+            }
         }
     }
 

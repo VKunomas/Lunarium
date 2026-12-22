@@ -25,7 +25,7 @@ const val METEOR_HAPTIC_COOLDOWN_MS = 10_000L
 const val SPUTNIK_MID_ARC_START = 0.45f
 const val SPUTNIK_MID_ARC_END = 0.62f
 const val STARTUP_METEOR_MORATORIUM_SEC = 2.5f
-const val STARTUP_SPUTNIK_MORATORIUM_SEC = 5.5f
+const val STARTUP_SPUTNIK_MORATORIUM_SEC = 2.0f
 internal const val RARE_EVENT_SLOT_SEC = 29f
 
 fun canFireAmbientHaptic(
@@ -256,10 +256,9 @@ internal const val SPUTNIK_MIN_BEND_FRAC = 0.03f
 internal const val SPUTNIK_MAX_BEND_FRAC = 0.07f
 internal const val SPUTNIK_MAX_ABS_SLOPE = 0.05f
 internal const val SPUTNIK_TOP_BAR_CLEAR_FRAC = 0.145f
-internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 14.0f
-internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 38.0f
-internal const val SPUTNIK_MIN_INTERVAL_SEC = 55.0f
-internal const val SPUTNIK_MAX_INTERVAL_SEC = 120.0f
+internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 18.0f
+internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 42.0f
+internal const val SPUTNIK_MIN_INTERVAL_SEC = 41.0f; internal const val SPUTNIK_MAX_INTERVAL_SEC = 49.0f
 
 private fun sputnikSeed(a: Int, b: Int, c: Long): Long {
     var z = (a.toLong() * 0x9E3779B97F4A7C15UL.toLong()) xor (b.toLong() * 0xBF58476D1CE4E5B9UL.toLong()) xor c
@@ -287,6 +286,10 @@ internal fun sputnikPassStartSec(
     return t
 }
 
+internal fun sputnikPassDurationSec(passIndex: Int, sessionSalt: Int = 0): Float {
+    val rng = Random(sputnikSeed(passIndex, sessionSalt and 0x7FFF_FFFF, 0x6A09E667F3BCC909L))
+    return if (passIndex == 0) 8.2f + rng.nextFloat() * 0.9f else 13.5f + rng.nextFloat() * 1.8f
+}
 internal fun sputnikPassAt(
     sessionSec: Float,
     sessionSalt: Int = 0,
@@ -299,7 +302,7 @@ internal fun sputnikPassAt(
     var passIndex = 0
     while (passIndex < 200) {
         val rng = Random(sputnikSeed(passIndex, safeSalt, 0x6A09E667F3BCC909L))
-        val dur = if (passIndex == 0) 8.2f + rng.nextFloat() * 0.9f else 13.5f + rng.nextFloat() * 1.8f
+        val dur = sputnikPassDurationSec(passIndex, safeSalt); rng.nextFloat()
         val inPass = sessionSec - startSec
         if (inPass < dur) {
             return SputnikPass(

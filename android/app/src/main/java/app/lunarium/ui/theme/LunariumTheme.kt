@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -135,18 +136,30 @@ val DarkLeatherTextPalette = MyMoonTextPalette(
     primary = Color(0xFFEDE6D8),
     secondary = Color(0xFFD6CCBA),
     muted = Color(0xFFBEB09C),
-    outerHeroBorder = Color(0x9CE6C282),
+    outerHeroBorder = Color(0x7CEAC88A),
     outerCardBorder = Color(0x8CE6C282),
     innerBorder = Color(0x4ADAB676),
     divider = Color(0x36D4B278),
-    cardSurface = Color(0xDF33241B),
-    elevatedCardSurface = Color(0xEB241913),
-    insetSurface = Color(0x661D140F),
+    cardSurface = Color(0xBA3B2C22),
+    elevatedCardSurface = Color(0xDE382920),
+    insetSurface = Color(0x7831241B),
     badgeBg = Color(0x26D9B272),
     badgeText = Color(0xFFF0D7A0),
-    topRimGlow = Color(0x5CEAD096),
+    topRimGlow = Color(0x72F0D498),
     sectionHeaderGold = Color(0xFFE6C88C),
 )
+
+/** Warm luminous top radial glow and champagne-gold rim highlight for smoky-bronze modals. */
+fun Modifier.myMoonBronzeModalGlow(): Modifier = drawBehind {
+    if (size.width <= 2f || size.height <= 2f) return@drawBehind
+    val glow = Brush.radialGradient(
+        0f to Color(0x3CECC988), 0.44f to Color(0x18D09A5E), 1f to Color.Transparent,
+        center = Offset(size.width * 0.5f, 0f), radius = size.width * 0.92f,
+    )
+    drawRect(brush = glow)
+    val rim = Brush.horizontalGradient(listOf(Color.Transparent, Color(0x72F0D498), Color.Transparent))
+    drawLine(brush = rim, start = Offset(0f, 0.5.dp.toPx()), end = Offset(size.width, 0.5.dp.toPx()), strokeWidth = 1.dp.toPx())
+}
 
 /** Unified Dark Embossed Leather material specification calibrated for both OLED and IPS displays. */
 @Immutable

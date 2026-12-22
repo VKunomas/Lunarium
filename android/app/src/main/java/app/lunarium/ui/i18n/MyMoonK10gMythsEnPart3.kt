@@ -1,0 +1,118 @@
+package app.lunarium.ui.i18n
+
+internal object MyMoonK10gMythsEnPart3 {
+    val ENTRIES: Map<String, LunarMythLangCopy> = mapOf(
+        "myth_vietnamese" to LunarMythLangCopy(
+            title = "Chú Cuội and the Banyan Tree",
+            culture = "Vietnam · Mid-Autumn Lantern Lore",
+            teaser = "Clinging to the roots of a healing banyan tree, Chú Cuội drifted to the Moon and watches autumn lanterns below.",
+            fullStory = "Vietnamese folklore recalls kind woodcutter Chú Cuội, who tended a miraculous banyan tree whose leaves cured every ill. When the tree floated skyward, he held tight to its branches and remained upon the Moon. Each autumn children carry paper lanterns beneath the full disk so he knows he is warmly remembered on earth.",
+            reflection = "What fragile habit or bond in your life deserves steady tending like the roots of a living tree?",
+        ),
+        "myth_armenian" to LunarMythLangCopy(
+            title = "Lusin's Silver Vessel",
+            culture = "Armenia · Ararat Highland Tales",
+            teaser = "Armenian lore frames moonlight as quiet agreement: gentle Lusin keeps the night cool so earth can rest.",
+            fullStory = "In traditional Armenian storytelling, brother Lusin and sister Arev agreed to share the sky without rivalry — daytime warmth belonged to her, cool silver stillness to him. Across high stone plateaus, Lusin lights narrow trails with calm steadiness, reminding travelers that gentleness holds its own quiet strength.",
+            reflection = "Where today would a calm boundary between action and rest protect your clearest focus?",
+        ),
+        "myth_navajo" to LunarMythLangCopy(
+            title = "Tłʼééhonaaʼéí, Night-Bearer",
+            culture = "Navajo (Diné) · High-Desert Lore",
+            teaser = "Walking the dark trail with a shell-white disk, the Night-Bearer dusts canyon mesas in cool serenity.",
+            fullStory = "In Diné cosmology, lunar carrier Tłʼééhonaaʼéí moves gracefully across the night sky holding a radiant disk of white shell and crystal. Elders speak of hózhó — walking in quiet harmony where step, word, and thought settle into one balanced path. Night arrives precisely so that inner balance can be restored.",
+            reflection = "What small gesture tonight helps your pace, words, and thoughts settle back into balance?",
+        ),
+        "myth_basque" to LunarMythLangCopy(
+            title = "Ilargi, Light of the Ancestors",
+            culture = "Basque · Pyrenean Folklore",
+            teaser = "The Basque word Ilargi honors moonlight as the quiet glow keeping watch over memory and green valleys.",
+            fullStory = "Across the valleys of the Basque Country, the Moon is tenderly called Ilargi — soft light falling over stone roofs and quiet pastures. Old stories linked her unhurried beams with remembrance and peace rather than fear of darkness, turning every dusk into a moment of quiet gratitude for those who walked ahead.",
+            reflection = "Whose steady example or quiet advice still illuminates the way you choose today?",
+        ),
+        "myth_yakut" to LunarMythLangCopy(
+            title = "Yy, Daughter of the White Sky",
+            culture = "Yakut (Sakha) · Olonkho Epic",
+            teaser = "Above vast northern frost, Yy turns crisp snowfields into a silver path toward the warmth of the hearth.",
+            fullStory = "In the Sakha Olonkho epic, lunar light Yy glides over larch forests guarding winter trails and the hush of the taiga. When frost rings clear and stillness deepens, elders say the Moon listens calmly to the earth and keeps hearth-fire hope alive until spring. Steadiness needs no shouting to endure.",
+            reflection = "What inner source of warmth keeps you steady when outside days feel cold or demanding?",
+        ),
+        "myth_ainu" to LunarMythLangCopy(
+            title = "Kunnechu Kamuy & the Night Stream",
+            culture = "Ainu · Hokkaido Songs",
+            teaser = "Night spirit Kunnechu Kamuy glides above forest brooks so weary wildlife may drink cool stillness.",
+            fullStory = "Ainu oral songs praise lunar deity Kunnechu Kamuy as attentive guardian of wooded slopes, salmon rivers, and safe sleep. While pines pause beneath gathering dew, silver light sweeps over quiet water to verify that every creature has found shelter — honoring the earth's need to rest before sunrise.",
+            reflection = "Which slice of your day is quietly asking for uninterrupted, restorative stillness?",
+        ),
+        "myth_ethiopian" to LunarMythLangCopy(
+            title = "Werqe Above the Highlands",
+            culture = "Ethiopia · Highland Traditions",
+            teaser = "Over dramatic Ethiopian mesas, each fresh crescent arrives as a gentle marker of shared rhythm and goodwill.",
+            fullStory = "For centuries, highland communities marked harvests, gatherings, and rest by the slim lunar arc appearing above dark gorges. Greeting the young crescent with wishes for peace at home and clear spring water turned timekeeping into a simple blessing of neighborly care and patient repetition.",
+            reflection = "What simple wish for peace can you carry quietly into the week opening ahead?",
+        ),
+        "myth_burmese" to LunarMythLangCopy(
+            title = "Silver Looms of Tazaungdaing",
+            culture = "Myanmar · Festival of Lights",
+            teaser = "Under the bright full Moon of Tazaungdaing, weavers share quiet craft through the night until dawn.",
+            fullStory = "In Myanmar's cool November full Moon, thousands of soft lamps glow while communities gather at temples to weave fine saffron robes before morning light arrives. Moonlight becomes an invitation not to frantic haste, but to serene, generous focus where patience itself shapes something lasting.",
+            reflection = "Which task today would feel lighter if approached with calm craftsmanship instead of rushing?",
+        ),
+        "myth_polish" to LunarMythLangCopy(
+            title = "Pan Twardowski on the Moon",
+            culture = "Poland · Krakow Folklore",
+            teaser = "In old Krakow tales, clever nobleman Twardowski watches city lanterns from the quiet edge of the Moon.",
+            fullStory = "Polish legend chuckles over Pan Twardowski, who by a twist of clever bargains found himself perched high upon the lunar disk. Yet he never lost his good humor: leaning over the silver rim toward the Vistula river, he reminds listeners to smile lightly at past missteps and cherish home.",
+            reflection = "Which small misstep from this week can you greet with gentle humor instead of lingering annoyance?",
+        ),
+        "myth_bulgarian" to LunarMythLangCopy(
+            title = "Mesechko and the Quiet Horo",
+            culture = "Bulgaria · Balkan Folk Ballads",
+            teaser = "In Bulgarian songs, gentle Mesechko lights forest clearings where circle dances steady the wind and heart.",
+            fullStory = "Across the Balkan slopes, folk songs greeted Mesechko gliding above pine ridges and quiet courtyard windows. Storytellers believed evening light softened sharp disagreements and brought voices back into shared rhythm — like a slow circular horo dance linking everyone beneath one sky.",
+            reflection = "What simple physical rhythm — a walk, stretch, or steady breath — would ease your thoughts tonight?",
+        ),
+        "myth_berber" to LunarMythLangCopy(
+            title = "Ayyur, Lantern of the Atlas",
+            culture = "Berber (Amazigh) · Maghreb Lore",
+            teaser = "Known as Ayyur among Amazigh families, the Moon keeps watch over cedar ridges and cool courtyard terraces.",
+            fullStory = "In North African Amazigh tradition, Ayyur guides shepherds and weavers through cycles of rain, rest, and harvest. When the silver arc rises over the High Atlas, families sit on quiet terraces where woven wool patterns echo constellations overhead — treasuring unhurried speech and measured hospitality.",
+            reflection = "What unhurried evening ritual brings your space the strongest feeling of calm grounding?",
+        ),
+        "myth_hittite" to LunarMythLangCopy(
+            title = "Kasku Who Fell from Heaven",
+            culture = "Hittite · Anatolian Tablets",
+            teaser = "Anatolian clay tablets tell of lunar deity Kasku tumbling down in a storm until calm speech guided him home.",
+            fullStory = "Ancient Hittite myth recalls Kasku, god of the Moon, startled out of the sky into a bustling town square amid thunder. Rather than meeting commotion with panic, wisdom deities spoke gently until calm returned and Kasku ascended again — a reminder that sudden disruption softens fastest before steady composure.",
+            reflection = "What unexpected wrinkle today will unwind fastest if you meet it with a steady voice?",
+        ),
+        "myth_romanian" to LunarMythLangCopy(
+            title = "Carpathian Mirror of the Moon",
+            culture = "Romania · Carpathian Ballads",
+            teaser = "High above Carpathian firs, the Moon holds a serene mirror guiding night travelers back to clear paths.",
+            fullStory = "Romanian folklore pictures the lunar disk as a cool silver mirror keeping its own road apart from the blazing Sun. By respecting separate hours for daylight action and evening reflection, travelers avoid needless exhaustion and rediscover clarity waiting patiently in the dark.",
+            reflection = "Which two priorities today belong in separate hours rather than competing for the same moment?",
+        ),
+        "myth_guarani" to LunarMythLangCopy(
+            title = "Jasy, Keeper of the Forest",
+            culture = "Guaraní · South American Lore",
+            teaser = "Stepping quietly through emerald canopy, Jasy rewarded humble kindness with the calming gift of yerba mate.",
+            fullStory = "In Guaraní tradition, lunar spirit Jasy once wandered the forest in mortal form to see life up close. Touched by an elder who offered shelter without asking questions, she left behind the mate leaf — a symbol of unhurried companionship shared around warm evening embers.",
+            reflection = "With whom would you genuinely enjoy sharing a calm cup and an unhurried conversation soon?",
+        ),
+        "myth_zulu" to LunarMythLangCopy(
+            title = "Unyanga and the Quiet Drums",
+            culture = "Zulu · Southern African Lore",
+            teaser = "Zulu tradition honors Unyanga as keeper of evening dew, knowing when drums should hush so soil can recover.",
+            fullStory = "In southern African lunar custom, Unyanga guided seasons of planting and rest; at the dark new Moon, communities observed a quiet day of stillness rather than pushing new ventures. Honoring that pause meant welcoming the newborn crescent with renewed clarity and steady energy.",
+            reflection = "Where could one deliberate evening of quiet rest refresh your momentum this month?",
+        ),
+        "myth_thai" to LunarMythLangCopy(
+            title = "Loy Krathong Lights on Water",
+            culture = "Thailand · Full-Moon River Custom",
+            teaser = "Beneath the twelfth full Moon, tiny floating baskets carry candles and let old grudges drift downstream.",
+            fullStory = "On Thailand's luminous Loy Krathong night, thousands of leaf boats bearing candles and blossoms glide across moonlight on still rivers. Each release pairs gratitude for the year's water with a gentle decision to let lingering irritation float away, leaving lighter hands for the days ahead.",
+            reflection = "Which small resentment can you symbolically release tonight like a candle drifting down quiet water?",
+        ),
+    )
+}

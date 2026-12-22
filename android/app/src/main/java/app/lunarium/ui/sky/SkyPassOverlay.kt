@@ -73,7 +73,7 @@ internal object SkySessionClock {
     private const val PREFS_NAME = "lunarium_prefs"
     private const val KEY_SPUTNIK_LAST_DAY = "sputnik_last_launch_day"
     var sessionSalt by mutableIntStateOf(Random.nextInt(1, 10_000)); var cometResumeEpoch by mutableIntStateOf(0)
-    var isFirstLaunchToday by mutableStateOf(true)
+    var isFirstLaunchToday by mutableStateOf(true); var sessionFirstLaunchToday by mutableStateOf(true); var premiereWaveFiredForEpoch by mutableIntStateOf(-1)
     private var dailyLaunchInitialized = false
     private var auroraLockKey: Long = Long.MIN_VALUE; private var auroraLockValue: Boolean = false
     var sessionSec by mutableFloatStateOf(0f); var frameTimeSec by mutableFloatStateOf(0f)
@@ -87,8 +87,11 @@ internal object SkySessionClock {
         val today = String.format(java.util.Locale.US, "%04d-%02d-%02d", cal.get(java.util.Calendar.YEAR), cal.get(java.util.Calendar.MONTH) + 1, cal.get(java.util.Calendar.DAY_OF_MONTH))
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         isFirstLaunchToday = prefs.getString(KEY_SPUTNIK_LAST_DAY, null) != today
+        sessionFirstLaunchToday = isFirstLaunchToday
         prefs.edit().putString(KEY_SPUTNIK_LAST_DAY, today).apply(); dailyLaunchInitialized = true
     }
+    fun forceFirstLaunchPremiere() { isFirstLaunchToday = true; sessionFirstLaunchToday = true; dailyLaunchInitialized = true; premiereWaveFiredForEpoch = -1 }
+    fun consumeFirstLaunchPremiere() { isFirstLaunchToday = false }
 
     fun unlockedAuroraForPass(passId: Int, currentUnlocked: Boolean): Boolean {
         val key = (cometResumeEpoch.toLong() shl 32) or (passId.toLong() and 0xFFFF_FFFFL)
@@ -97,7 +100,7 @@ internal object SkySessionClock {
     }
 
     fun advanceCometSession() {
-        cometResumeEpoch += 1; auroraLockKey = Long.MIN_VALUE
+        cometResumeEpoch += 1; auroraLockKey = Long.MIN_VALUE; sessionFirstLaunchToday = isFirstLaunchToday
         val next = (sessionSalt + 1) and 0x7FFF_FFFF; sessionSalt = if (next == 0) 1 else next
     }
 
@@ -277,15 +280,16 @@ internal fun triggerSputnikCatch(
 }
 
 internal fun currentSessionSputnik(sessionSec: Float = SkySessionClock.sessionSec): SputnikPass? =
-    sputnikPassAt(sessionSec, SkySessionClock.sessionSalt, SkySessionClock.isFirstLaunchToday)
+    sputnikPassAt(sessionSec, SkySessionClock.sessionSalt, SkySessionClock.sessionFirstLaunchToday)
 
 internal fun currentSessionComet(
     sessionSec: Float = SkySessionClock.sessionSec,
     moonPhase: Double = SkySessionClock.activeMoonPhase,
 ): CometPass? {
-    val probe = cometPassAt(sessionSec, false, SkySessionClock.sessionSalt, moonPhase) ?: return null
+    if (currentSessionSputnik(sessionSec) != null) return null
+    val probe = cometPassAt(sessionSec, false, SkySessionClock.sessionSalt, moonPhase, SkySessionClock.sessionFirstLaunchToday) ?: return null
     return if (SkySessionClock.unlockedAuroraForPass(probe.passId, SkyRewards.cometCatches >= 1)) {
-        cometPassAt(sessionSec, true, SkySessionClock.sessionSalt, moonPhase)
+        cometPassAt(sessionSec, true, SkySessionClock.sessionSalt, moonPhase, SkySessionClock.sessionFirstLaunchToday)
     } else probe
 }
 

@@ -1,12 +1,35 @@
 package app.lunarium.notifications
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.LunarReminderConfig
 import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.widget.FullMoonCountdownWidgetReceiver
+import app.lunarium.widget.TodayPhaseWidgetReceiver
+import app.lunarium.widget.WeekAheadWidgetReceiver
+import java.util.Calendar
+import java.util.Locale
 import java.util.TimeZone
+
+data class AppVisitState(
+    val visitCount: Int,
+    val firstVisitYmd: String,
+)
+
+fun formatLocalYmd(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): String {
+    val cal = Calendar.getInstance(timeZone).apply { timeInMillis = epochMillis }
+    return String.format(
+        Locale.US,
+        "%04d-%02d-%02d",
+        cal.get(Calendar.YEAR),
+        cal.get(Calendar.MONTH) + 1,
+        cal.get(Calendar.DAY_OF_MONTH),
+    )
+}
 
 object LunarReminderPrefs {
     private const val PREFS_NAME = "lunarium_prefs"
@@ -22,6 +45,9 @@ object LunarReminderPrefs {
     private const val KEY_DAILY_SECOND_IMPULSE = "notify_daily_second_impulse"
     private const val KEY_DAILY_SECOND_IMPULSE_HOUR = "notify_daily_second_impulse_hour"
     private const val KEY_NOTIFICATION_PERMISSION_PROMPTED = "notification_permission_prompted"
+    private const val KEY_WIDGET_PROMPT_SHOWN = "widget_prompt_shown"
+    private const val KEY_APP_VISIT_COUNT = "app_visit_count"
+    private const val KEY_FIRST_VISIT_YMD = "first_visit_ymd"
 
     internal const val DEFAULT_FULL_MOON_ENABLED = true
     internal const val DEFAULT_NEW_MOON_ENABLED = true
@@ -124,6 +150,50 @@ object LunarReminderPrefs {
     fun markNotificationPermissionPrompted(context: Context) {
         prefs(context).edit().putBoolean(KEY_NOTIFICATION_PERMISSION_PROMPTED, true).apply()
     }
+
+    fun clearNotificationPermissionPrompted(context: Context) {
+        prefs(context).edit().remove(KEY_NOTIFICATION_PERMISSION_PROMPTED).apply()
+    }
+
+    fun wasWidgetPromptShown(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_WIDGET_PROMPT_SHOWN, false)
+
+    fun markWidgetPromptShown(context: Context) {
+        prefs(context).edit().putBoolean(KEY_WIDGET_PROMPT_SHOWN, true).apply()
+    }
+
+    fun clearWidgetPromptShown(context: Context) {
+        prefs(context).edit().remove(KEY_WIDGET_PROMPT_SHOWN).apply()
+    }
+
+    fun getAppVisitCount(context: Context): Int =
+        prefs(context).getInt(KEY_APP_VISIT_COUNT, 0).coerceAtLeast(0)
+
+    fun getFirstVisitYmd(context: Context): String? =
+        prefs(context).getString(KEY_FIRST_VISIT_YMD, null)?.takeIf { it.isNotBlank() }
+
+    fun recordAppVisit(
+        context: Context,
+        todayYmd: String = formatLocalYmd(System.currentTimeMillis()),
+    ): AppVisitState {
+        val sp = prefs(context)
+        val firstYmd = sp.getString(KEY_FIRST_VISIT_YMD, null)?.takeIf { it.isNotBlank() } ?: todayYmd
+        val nextCount = sp.getInt(KEY_APP_VISIT_COUNT, 0).coerceAtLeast(0) + 1
+        sp.edit()
+            .putString(KEY_FIRST_VISIT_YMD, firstYmd)
+            .putInt(KEY_APP_VISIT_COUNT, nextCount)
+            .apply()
+        return AppVisitState(visitCount = nextCount, firstVisitYmd = firstYmd)
+    }
+
+    fun isAnyLunariumWidgetInstalled(context: Context): Boolean = runCatching {
+        val mgr = AppWidgetManager.getInstance(context.applicationContext) ?: return@runCatching false
+        listOf(
+            TodayPhaseWidgetReceiver::class.java,
+            WeekAheadWidgetReceiver::class.java,
+            FullMoonCountdownWidgetReceiver::class.java,
+        ).any { cls -> mgr.getAppWidgetIds(ComponentName(context.applicationContext, cls)).isNotEmpty() }
+    }.getOrDefault(false)
 
     fun getLastFiredEventKey(context: Context): String? =
         prefs(context).getString(KEY_LAST_FIRED, null)

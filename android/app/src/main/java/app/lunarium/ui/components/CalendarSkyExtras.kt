@@ -90,9 +90,10 @@ fun buildMonthSkyMarkers(
             it.copy(hasEclipse = true, hasBloodMoon = it.hasBloodMoon || isLunar)
         }
     }
+    val showerPrefix = if (lang == AppLanguage.RU) "Метеорный поток" else "Meteor shower"
     for (s in MeteorShowerCatalog.showersForYear(year, startMs, timeZone)) {
         if (s.peakMillis in startMs until endMs) {
-            merge(dayOf(s.peakMillis), copy.showerName(s.shower.id)) { it.copy(hasMeteorPeak = true) }
+            merge(dayOf(s.peakMillis), "$showerPrefix · ${copy.showerName(s.shower.id)}") { it.copy(hasMeteorPeak = true) }
         }
     }
     for (c in PlanetaryConjunctionMath.findConjunctions(startMs, endMs, maxSeparationDeg = 5.5)) {
@@ -162,7 +163,16 @@ fun CalendarHeroAstronomySummary(
         Text(calendarHeroMoonAgeLabel(cell.moonInfo.age, strings), color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         CalendarHeroPhaseMatchSlot(perceptionMode, alignmentPercent, alignmentFraction, strings.lang)
         marker?.summaryLabel?.let { summary ->
-            Text(summary, color = calendarHeroEventColor(marker), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                summary,
+                color = calendarHeroEventColor(marker),
+                fontSize = 11.sp,
+                lineHeight = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
         }
     }
 }

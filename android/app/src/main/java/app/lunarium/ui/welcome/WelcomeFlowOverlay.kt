@@ -52,6 +52,12 @@ fun WelcomeFlowOverlay(
     }
 
     var isLaunchingCosmos by remember { mutableStateOf(false) }
+    val beatVeil = remember { Animatable(0f) }
+    LaunchedEffect(beat, reducedMotion) {
+        if (beat == 0 || reducedMotion) { beatVeil.snapTo(0f); return@LaunchedEffect }
+        beatVeil.animateTo(0.45f, tween(180, easing = FastOutSlowInEasing))
+        beatVeil.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
+    }
     val controlsAlpha by animateFloatAsState(if (isLaunchingCosmos) 0f else 1f, tween(if (reducedMotion) 0 else 320, easing = FastOutSlowInEasing), label = "launchControlsAlpha")
     val backdropBrush = remember { Brush.verticalGradient(0.0f to Color.Transparent, 0.48f to Color.Transparent, 0.80f to Color(0x30000000), 1.0f to Color(0x5A000000)) }
 
@@ -59,7 +65,13 @@ fun WelcomeFlowOverlay(
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = controlsAlpha }.background(backdropBrush))
         AnimatedContent(
             targetState = beat,
-            transitionSpec = { val d = if (reducedMotion) 0 else 340; fadeIn(tween(d)) togetherWith fadeOut(tween(d)) },
+            transitionSpec = {
+                val d = if (reducedMotion) 0 else 440
+                (fadeIn(tween(d, delayMillis = if (reducedMotion) 0 else 100, easing = FastOutSlowInEasing)) +
+                    scaleIn(tween(d + 60, easing = FastOutSlowInEasing), initialScale = 0.95f)) togetherWith
+                    (fadeOut(tween(if (reducedMotion) 0 else 280, easing = FastOutSlowInEasing)) +
+                        scaleOut(tween(if (reducedMotion) 0 else 280, easing = FastOutSlowInEasing), targetScale = 0.97f))
+            },
             label = "welcomeBeatTransition",
         ) { currentBeat ->
             if (currentBeat == 0) {
@@ -77,6 +89,7 @@ fun WelcomeFlowOverlay(
                 )
             }
         }
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = beatVeil.value }.background(Color(0xFF04070E)))
     }
 }
 
@@ -139,8 +152,8 @@ private fun WelcomeBeatBirthMoon(
     val imeBottomPx = WindowInsets.ime.getBottom(density); val isImeVisible = imeBottomPx > 0
     val navBottomPx = WindowInsets.navigationBars.getBottom(density).toFloat()
     var isPickerReady by remember { mutableStateOf(false) }; var isDigitInputFocused by remember { mutableStateOf(false) }
+    var hasEverEnteredValidDate by remember { mutableStateOf(false) }
     var isDismissingIme by remember { mutableStateOf(false) }; var prevImeVisible by remember { mutableStateOf(isImeVisible) }
-    var imeRespectsHeader by remember { mutableStateOf(false) }
     var rootOriginInRoot by remember { mutableStateOf(Offset.Zero) }; var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var topSlotBottomPx by remember { mutableFloatStateOf(0f) }; var bottomPanelTopPx by remember { mutableFloatStateOf(0f) }
     var footerHeightPx by remember { mutableFloatStateOf(0f) }
@@ -150,6 +163,7 @@ private fun WelcomeBeatBirthMoon(
     var lastImePanelTopPx by remember(rootSize.height) { mutableFloatStateOf(-1f) }
 
     val wantImeUp = !isLaunchingCosmos && (isDigitInputFocused || (isImeVisible && !isDismissingIme))
+    val showBirthMoon = isPickerReady || hasEverEnteredValidDate
     val todayMillis = remember { System.currentTimeMillis() }; val todayInfo = remember(todayMillis) { MoonCalculator.info(todayMillis) }
     val birthNoonMillis = remember(selectedYmd) { PersonalResonanceMath.birthNoonMillis(selectedYmd) ?: PersonalResonanceMath.birthNoonMillis(DEFAULT_BIRTH_YMD)!! }
     val birthInfo = remember(birthNoonMillis) { MoonCalculator.info(birthNoonMillis) }
@@ -159,8 +173,8 @@ private fun WelcomeBeatBirthMoon(
         else launchAnchorMillis + ((PersonalResonanceMath.findPeakOffsetsInRange(birthInfo.phase, launchAnchorMillis, -31.2, -1.5).lastOrNull() ?: -14.0) * MoonEphemerisTables.MS_PER_DAY).roundToLong()
     }
     val handoffInfo = remember(handoffMillis) { MoonCalculator.info(handoffMillis) }
-    val displayedMillis = when { isLaunchingCosmos -> handoffMillis; isPickerReady -> birthNoonMillis; else -> todayMillis }
-    val displayedInfo = when { isLaunchingCosmos -> handoffInfo; isPickerReady -> birthInfo; else -> todayInfo }
+    val displayedMillis = when { isLaunchingCosmos -> handoffMillis; showBirthMoon -> birthNoonMillis; else -> todayMillis }
+    val displayedInfo = when { isLaunchingCosmos -> handoffInfo; showBirthMoon -> birthInfo; else -> todayInfo }
     val displayedSubsolarLatDeg = remember(displayedMillis / 60_000L) { LunarLibrationAndBinocularsMath.computeLibration(displayedMillis).subsolarLatDeg }
     val phaseName = strings.phases.getOrElse(birthInfo.nameIndex) { "" }
 
@@ -174,24 +188,21 @@ private fun WelcomeBeatBirthMoon(
         }
         prevImeVisible = isImeVisible
     }
-    val cosmicBreath = remember { Animatable(0f) }
+    val launchBloom = remember { Animatable(0f) }
     LaunchedEffect(isLaunchingCosmos, reducedMotion) {
-        if (!isLaunchingCosmos) { cosmicBreath.snapTo(0f); return@LaunchedEffect }
-        if (!reducedMotion) {
-            launch { cosmicBreath.animateTo(1f, tween(700, easing = CubicBezierEasing(0.18f, 0.85f, 0.25f, 1f))) }
-            delay(780L)
-        }
+        if (!isLaunchingCosmos) { launchBloom.snapTo(0f); return@LaunchedEffect }
+        if (!reducedMotion) launchBloom.animateTo(1f, tween(560, easing = FastOutSlowInEasing))
+        else launchBloom.snapTo(1f)
         onComplete()
     }
 
-    val hypnoticEase = remember { CubicBezierEasing(0.16f, 1f, 0.30f, 1f) }
-    val liftEase = remember { CubicBezierEasing(0.18f, 1f, 0.30f, 1f) }
     val targetDiskDp = tab1MoonDiskSizeDp ?: 256.dp
     val targetDiskPx = with(density) { targetDiskDp.toPx() }
     val fallbackCenter = Offset(rootSize.width * 0.5f, rootSize.height * 0.43f)
     val targetCenterLocal = if (tab1MoonCenterPx != null && rootSize.width > 0) tab1MoonCenterPx - rootOriginInRoot else fallbackCenter
 
     val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val reservedHeaderBottomPx = if (topSlotBottomPx > 0f) maxOf(statusBarTopPx, topSlotBottomPx) else statusBarTopPx + with(density) { 72.dp.toPx() }
     val closedMarginPx = with(density) { 14.dp.toPx() }
     val imeMarginPx = with(density) { 10.dp.toPx() }
     val compactPanelPx = with(density) { 234.dp.toPx() }
@@ -199,45 +210,41 @@ private fun WelcomeBeatBirthMoon(
         closedPanelTopPx = bottomPanelTopPx
     }
     val effectiveClosedBottomPx = (if (closedPanelTopPx > 0f) closedPanelTopPx else rootSize.height * 0.58f) - closedMarginPx
-    val closedSkyTopPx = (if (isPickerReady && topSlotBottomPx > 0f) maxOf(statusBarTopPx, topSlotBottomPx) else statusBarTopPx) + closedMarginPx
-    val closedDesiredScale = if (isPickerReady) 0.62f else 0.72f
-    val (closedScale, closedMidYPx) = fitMoonInBand(closedSkyTopPx, effectiveClosedBottomPx, targetDiskPx, closedDesiredScale)
+    val closedSkyTopPx = reservedHeaderBottomPx + closedMarginPx
+    val (closedScale, closedMidYPx) = fitMoonInBand(closedSkyTopPx, effectiveClosedBottomPx, targetDiskPx, 0.64f)
 
     if (wantImeUp && isImeVisible && !isDismissingIme && bottomPanelTopPx > 0f) {
         if (lastImePanelTopPx < 0f || bottomPanelTopPx < lastImePanelTopPx) lastImePanelTopPx = bottomPanelTopPx
     }
-    val imeSkyTopPx = (if (imeRespectsHeader && topSlotBottomPx > 0f) maxOf(statusBarTopPx, topSlotBottomPx) else statusBarTopPx) + imeMarginPx
+    val imeSkyTopPx = reservedHeaderBottomPx + imeMarginPx
     val estImePanelTopPx = if (lastImePanelTopPx > 0f) lastImePanelTopPx else (rootSize.height - maxOf(navBottomPx, rootSize.height * 0.34f) - compactPanelPx)
     val (liveImeScale, liveImeCenterYPx) = fitMoonInBand(imeSkyTopPx, estImePanelTopPx - imeMarginPx, targetDiskPx, 0.38f)
     if (wantImeUp && !isDismissingIme && rootSize.height > 0 && (stableImeCenterYPx < 0f || liveImeCenterYPx < stableImeCenterYPx)) {
         stableImeCenterYPx = liveImeCenterYPx; stableImeScale = liveImeScale
     }
-    if (!wantImeUp && !isImeVisible && !isLaunchingCosmos) {
-        imeRespectsHeader = isPickerReady
-    }
 
     val targetScale = when { isLaunchingCosmos -> 1f; wantImeUp -> stableImeScale; else -> closedScale }
     val targetCenterYPx = when { isLaunchingCosmos -> targetCenterLocal.y; wantImeUp -> if (stableImeCenterYPx > 0f) stableImeCenterYPx else liveImeCenterYPx; else -> closedMidYPx }
-    val moonDurationMs = when { reducedMotion -> 0; isLaunchingCosmos -> 780; wantImeUp -> 340; else -> 820 }
-    val moonSpec = tween<Float>(moonDurationMs, easing = if (wantImeUp && !isLaunchingCosmos) liftEase else hypnoticEase)
-    val animatedPhase by animateFloatAsState(continuousPhase, tween(if (reducedMotion) 0 else if (isLaunchingCosmos) 520 else 760, easing = hypnoticEase), label = "birthMoonPhase")
-    val animSubsolarLat by animateFloatAsState(displayedSubsolarLatDeg.toFloat(), tween(if (reducedMotion) 0 else if (isLaunchingCosmos) 520 else 760, easing = hypnoticEase), label = "birthMoonLibration")
-    val launchConverge by animateFloatAsState(if (isLaunchingCosmos) 1f else 0f, tween(if (reducedMotion) 0 else 520, easing = hypnoticEase), label = "launchConverge")
+    val moonDurationMs = when { reducedMotion -> 0; isLaunchingCosmos -> 560; else -> 500 }
+    val moonSpec = tween<Float>(moonDurationMs, easing = FastOutSlowInEasing)
+    val phaseSpec = tween<Float>(if (reducedMotion) 0 else if (isLaunchingCosmos) 560 else 650, easing = FastOutSlowInEasing)
+    val animatedPhase by animateFloatAsState(continuousPhase, phaseSpec, label = "birthMoonPhase")
+    val animSubsolarLat by animateFloatAsState(displayedSubsolarLatDeg.toFloat(), phaseSpec, label = "birthMoonLibration")
+    val launchConverge by animateFloatAsState(if (isLaunchingCosmos) 1f else 0f, tween(if (reducedMotion) 0 else 560, easing = FastOutSlowInEasing), label = "launchConverge")
     val normAnimatedPhase = animatedPhase.mod(1f).toDouble()
     val derivedIllum = ((1.0 - cos(2.0 * Math.PI * normAnimatedPhase)) * 0.5).coerceIn(0.0, 1.0)
     val settledLaunch = isLaunchingCosmos && launchConverge >= 0.999f
     val renderPhase = if (settledLaunch) handoffInfo.phase else normAnimatedPhase
     val renderIllum = if (settledLaunch) handoffInfo.illum else derivedIllum + (handoffInfo.illum - derivedIllum) * launchConverge
     val renderSubsolar = if (settledLaunch) displayedSubsolarLatDeg else animSubsolarLat.toDouble()
-    val launchResonance = if (isLaunchingCosmos && perceptionMode != PerceptionMode.SCIENCE) 1f else 0f
-    val coronaAlpha by animateFloatAsState(if (isLaunchingCosmos) 0f else if (isPickerReady) 0.26f else 0.18f, tween(if (reducedMotion) 0 else if (isLaunchingCosmos) 620 else 680, easing = hypnoticEase), label = "birthMoonCoronaAlpha")
+    val coronaAlpha by animateFloatAsState(if (isLaunchingCosmos) 0f else if (showBirthMoon) 0.24f else 0.16f, tween(if (reducedMotion) 0 else 560, easing = FastOutSlowInEasing), label = "birthMoonCoronaAlpha")
     val footerAlpha by animateFloatAsState(if (!isImeVisible && !isLaunchingCosmos) 1f else 0f, tween(if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing), label = "welcomeFooterAlpha")
     val controlsSlideDp by animateFloatAsState(if (isLaunchingCosmos) 20f else 0f, tween(if (reducedMotion) 0 else 320, easing = FastOutSlowInEasing), label = "launchControlsSlide")
-    val headerAlpha by animateFloatAsState(if (isPickerReady) 1f else 0f, tween(if (reducedMotion) 0 else 420, easing = FastOutSlowInEasing), label = "beat2HeaderAlpha")
+    val headerAlpha by animateFloatAsState(if (showBirthMoon) 1f else 0f, tween(if (reducedMotion) 0 else 420, easing = FastOutSlowInEasing), label = "beat2HeaderAlpha")
 
-    val moonScaleAnim = remember { Animatable(0.72f) }
+    val moonScaleAnim = remember { Animatable(0.64f) }
     val moonCenterYAnim = remember { Animatable(-1f) }
-    val stage = when { isLaunchingCosmos -> 3; wantImeUp -> 2; isPickerReady -> 1; else -> 0 }
+    val stage = when { isLaunchingCosmos -> 3; wantImeUp -> 2; showBirthMoon -> 1; else -> 0 }
     val layoutReady = rootSize.height > 0 && bottomPanelTopPx > 0f && footerHeightPx > 0f
     LaunchedEffect(stage, reducedMotion, layoutReady) {
         if (!layoutReady) return@LaunchedEffect
@@ -274,13 +281,13 @@ private fun WelcomeBeatBirthMoon(
                 translationX = subpixelX; translationY = (centerY - targetCenterLocal.y) + subpixelY
             },
         ) {
-            if (isLaunchingCosmos && cosmicBreath.value > 0.001f) CosmicBirthBreath(Modifier.fillMaxSize(), cosmicBreath.value)
             WarmGoldMoonCorona(Modifier.fillMaxSize().graphicsLayer { scaleX = 1.32f; scaleY = 1.32f }, coronaAlpha)
             MoonDiskCanvas(
                 renderPhase, renderIllum, targetDiskDp,
-                if (isPickerReady) phaseName else strings.moonDiskCd, interactive = false,
+                if (showBirthMoon) phaseName else strings.moonDiskCd, interactive = false,
                 animateIdle = !reducedMotion && !isLaunchingCosmos, subsolarLatDeg = renderSubsolar,
-                personalResonance = launchResonance, auraGain = perceptionMode.resonanceAuraGain, perceptionMode = perceptionMode,
+                personalResonance = 0f, auraGain = perceptionMode.resonanceAuraGain, perceptionMode = perceptionMode,
+                arrivalBloom = if (isLaunchingCosmos) launchBloom.value else 0f,
             )
         }
 
@@ -305,7 +312,9 @@ private fun WelcomeBeatBirthMoon(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             HybridBirthDatePicker(
-                initialYmd = selectedYmd, lang = lang, onValidYmdChange = onYmdChange, onInputReadyChange = { isPickerReady = it },
+                initialYmd = selectedYmd, lang = lang,
+                onValidYmdChange = { hasEverEnteredValidDate = true; onYmdChange(it) },
+                onInputReadyChange = { isPickerReady = it; if (it) hasEverEnteredValidDate = true },
                 onInputFocusChanged = { focused ->
                     if (focused) { isDismissingIme = false; isDigitInputFocused = true }
                     else { if (isImeVisible) isDismissingIme = true; isDigitInputFocused = false }
@@ -324,28 +333,6 @@ private fun fitMoonInBand(skyTopPx: Float, skyBottomPx: Float, diskPx: Float, de
     val scale = minOf(desiredScale, ((skyBottomPx - skyTopPx).coerceAtLeast(0f) / diskPx.coerceAtLeast(1f)).coerceIn(0.26f, 1.0f))
     val r = diskPx * scale * 0.5f; val minY = skyTopPx + r; val maxY = skyBottomPx - r; val midY = (skyTopPx + skyBottomPx) * 0.5f
     return scale to if (minY <= maxY) midY.coerceIn(minY, maxY) else midY
-}
-
-@Composable
-private fun CosmicBirthBreath(modifier: Modifier, progress: Float) {
-    val p = progress.coerceIn(0f, 1f)
-    val rise = (p / 0.28f).coerceIn(0f, 1f); val fall = ((1f - p) / 0.72f).coerceIn(0f, 1f)
-    val alpha = 0.22f * (rise * rise * (3f - 2f * rise)) * (fall * fall)
-    if (alpha <= 0.001f) return
-    val radiusScale = 1.0f + 1.15f * p
-    Canvas(modifier = modifier) {
-        val r = size.minDimension * 0.5f * MoonLighting.DISK_RADIUS_RATIO.toFloat() * radiusScale
-        drawCircle(
-            Brush.radialGradient(
-                0.00f to Color(0xFFF5E6C4).copy(alpha = alpha * 0.55f),
-                0.46f to Color(0xFFF5E6C4).copy(alpha = alpha),
-                0.76f to Color(0xFFE8D8B8).copy(alpha = alpha * 0.42f),
-                1.00f to Color.Transparent,
-                center = center, radius = r,
-            ),
-            radius = r, center = center,
-        )
-    }
 }
 
 @Composable

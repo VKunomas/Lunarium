@@ -1,12 +1,12 @@
 package app.lunarium.domain.astronomy
 
 /**
- * 28 world lunar myths covering one full synodic month across diverse cultures,
- * evenly distributed across all 8 lunar phase indices (0..7) and paired with
- * real landmarks from [LunarFeaturesCatalog].
+ * 60 world lunar myths covering diverse cultures across every continent,
+ * evenly distributed across all 8 lunar phase indices (0..7; 7-8 myths per phase)
+ * and paired with real landmarks from [LunarFeaturesCatalog].
  */
 object LunarMythCatalog {
-    val ENTRIES: List<LunarMythEntry> = listOf(
+    private val BASE_ENTRIES: List<LunarMythEntry> = listOf(
         LunarMythEntry("myth_slavic", 0, "mare_tranquillitatis"),
         LunarMythEntry("myth_norse", 1, "mare_frigoris"),
         LunarMythEntry("myth_greek", 2, "aristarchus"),
@@ -36,6 +36,9 @@ object LunarMythCatalog {
         LunarMythEntry("myth_mongolian", 2, "mare_nubium"),
         LunarMythEntry("myth_scottish", 3, "grimaldi"),
     )
+
+    val ENTRIES: List<LunarMythEntry> =
+        BASE_ENTRIES + LunarMythCatalogExtraA.ENTRIES + LunarMythCatalogExtraB.ENTRIES
 
     fun forDay(epochMillis: Long, phaseIndex: Int): LunarMythEntry {
         val exact = ENTRIES.filter { it.phaseIndex == phaseIndex.mod(8) }
