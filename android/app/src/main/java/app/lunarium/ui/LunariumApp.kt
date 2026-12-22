@@ -231,7 +231,7 @@ fun LunariumApp(
         Box(modifier = Modifier.fillMaxSize().skyCometTapPass(enabled = !hasModalOverlay && !reducedMotion, activeTabIndex = pagerState.currentPage)) {
             StarSkyCanvas(tabProgress = tabTransition.smoothStarTabProgress, suppressAmbientHaptics = isScrubbingMoon || hasModalOverlay, drawSputnik = !showOverlaySputnik, sputnikFlybyHapticsAllowed = (currentTab == LunariumTab.MOON && !isScrubbingMoon && !hasModalOverlay), blueSpaceBackdrop = userProfile.blueSpaceBackdrop, skyZoom = 1f)
 
-            val effectiveChromeAlpha = if (showWelcomeOverlay) 0f else welcomeChromeAlpha
+            val welcomeReveal = rememberWelcomeRevealAlpha(showWelcomeOverlay, welcomeCompletedViaSkip, reducedMotion); val effectiveChromeAlpha = welcomeReveal * welcomeChromeAlpha
             val chromeLocked = showWelcomeOverlay || welcomeChromeAlpha < 0.5f
             Column(
                 modifier = Modifier
@@ -252,7 +252,7 @@ fun LunariumApp(
                         onOpenSettings = { openSettingsTarget = SettingsInitialSection.NONE; showSettings = true },
                     )
                 }
-                Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (showWelcomeOverlay) 0f else 1f }.blockTouchesWhen(showWelcomeOverlay)) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = welcomeReveal }.blockTouchesWhen(showWelcomeOverlay)) {
                     HorizontalPager(
                         state = pagerState,
                         beyondViewportPageCount = 3,
@@ -355,7 +355,8 @@ fun LunariumApp(
                     onClearExploreOverlay = { exploreOverlay = null },
                     onShowCityPicker = { showCityPicker = true },
                     onDismissCityPicker = { showCityPicker = false },
-                    onDismissSettings = { showSettings = false; openSettingsTarget = SettingsInitialSection.NONE }, onOpenNotificationSettings = { openSettingsTarget = SettingsInitialSection.NOTIFICATIONS; showSettings = true }, onOpenWidgetSettings = { openSettingsTarget = SettingsInitialSection.WIDGETS; showSettings = true },
+                    onDismissSettings = { showSettings = false; openSettingsTarget = SettingsInitialSection.NONE }, onOpenNotificationSettings = { openSettingsTarget = SettingsInitialSection.NOTIFICATIONS; showSettings = true }, onOpenWidgetSettings = { openSettingsTarget = SettingsInitialSection.WIDGETS; showSettings = true }, openSettingsPersonal = openSettingsTarget == SettingsInitialSection.PERSONAL,
+                    onDiscoveryAction = { t -> routeDiscoveryTarget(t, { openSettingsTarget = it; showSettings = true }, { scope.launch { navigateToPage(LunariumTab.MOON_WORLD.ordinal, true, true); showSecrets = true } }, { openObservatoryOverlay(ExploreOverlayKind.SKY_ATLAS, moonShownMillis) }) { tab -> scope.launch { navigateToPage(tab.ordinal, true, true) } } },
                     onDismissCalendarOverlay = { overlayEpochMillis = null },
                     onDismissSecrets = { showSecrets = false },
                     onDismissMyMoonSheet = { activeMyMoonSheet = null },
@@ -381,7 +382,7 @@ fun LunariumApp(
                         showWelcomeOverlay = false
                     },
                     onSkipWelcome = {
-                        welcomeCompletedViaSkip = true
+                        welcomeCompletedViaSkip = true; app.lunarium.ui.discovery.DiscoveryStore.recordBirthSkipped(context, System.currentTimeMillis())
                         userProfile = UserProfilePrefs.saveWelcomeCompleted(context, true)
                         welcomeChromeAlpha = 1f
                         showWelcomeOverlay = false

@@ -36,7 +36,7 @@ class SputnikAndHapticsPolicyTest {
         firstPass!!
         assertEquals(1, firstPass.passId)
         assertEquals(0f, firstPass.elapsed, 1e-6f)
-        assertEquals(0f, firstPass.progress, 1e-6f); assertTrue(SPUTNIK_REPEAT_MIN_DELAY_SEC == 18.0f && SPUTNIK_REPEAT_MAX_DELAY_SEC == 42.0f && SPUTNIK_MIN_INTERVAL_SEC == 41.0f && SPUTNIK_MAX_INTERVAL_SEC == 49.0f)
+        assertEquals(0f, firstPass.progress, 1e-6f); assertTrue(SPUTNIK_REPEAT_MIN_DELAY_SEC == 240f && SPUTNIK_REPEAT_MAX_DELAY_SEC == 420f && SPUTNIK_MIN_INTERVAL_SEC == 540f && SPUTNIK_MAX_INTERVAL_SEC == 780f)
         assertTrue("rollSec=${firstPass.rollSec} should be >= 14f", firstPass.rollSec >= 14f)
 
         for (idx in 0..5) {

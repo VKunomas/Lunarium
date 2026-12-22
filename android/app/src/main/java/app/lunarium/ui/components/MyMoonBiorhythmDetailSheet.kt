@@ -86,7 +86,7 @@ fun MyMoonBiorhythmDetailSheet(
                             LunariumModalActionPair(topic = ModalHelpTopic.BIORHYTHMS, lang = lang, onClose = requestDismiss)
                         }
                         HorizontalDivider(color = palette.divider)
-                        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             MyMoonBiorhythmChart(snapshot = snap, copy = copy, lang = lang)
                             Text(if (isRu) "Окно 15 дней: центр — сегодня, ось 0% — критические переходы" else "15-day window: center is today, 0% dashed axis marks critical crossings", color = palette.muted, fontSize = 11.5.sp)
 

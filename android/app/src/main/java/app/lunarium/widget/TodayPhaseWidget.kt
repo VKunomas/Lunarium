@@ -94,6 +94,7 @@ class TodayPhaseWidget : GlanceAppWidget() {
             personalHeadline = null
             personalLine = null
         }
+        val skyFacts = if (!isScience && snapshot == null) WidgetSkyFacts.forModel(copy, model) else null
         val moonBitmap = WidgetMoonRenderer.renderHeroBitmap(context, model.moonInfo.phase, model.moonInfo.illum)
         val gaugeBitmap = snapshot?.let {
             WidgetMoonRenderer.renderPersonalEnergyGauge(it.alignmentFraction, it.isPeakWindow, isMystic)
@@ -105,7 +106,7 @@ class TodayPhaseWidget : GlanceAppWidget() {
         provideContent {
             TodayPhaseContent(
                 model, copy, window, moonBitmap, gaugeBitmap, underlineBitmap,
-                isScience, isMystic, snapshot?.isPeakWindow == true, personalHeadline, personalLine,
+                isScience, isMystic, snapshot?.isPeakWindow == true, personalHeadline, personalLine, skyFacts,
             )
         }
     }
@@ -128,6 +129,7 @@ private fun TodayPhaseContent(
     isPeak: Boolean,
     personalHeadline: String?,
     personalLine: String?,
+    skyFacts: WidgetSkyFacts?,
 ) {
     val prefs = currentState<Preferences>()
     val opacityLevel = prefs[WidgetOpacityState.OPACITY_LEVEL_KEY] ?: WidgetOpacityState.DEFAULT_LEVEL
@@ -179,12 +181,14 @@ private fun TodayPhaseContent(
                     Spacer(GlanceModifier.width(8.dp))
                     Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = personalHeadline ?: copy.compactPhaseName(model.moonInfo.nameIndex),
+                            text = skyFacts?.headline ?: personalHeadline ?: copy.compactPhaseName(model.moonInfo.nameIndex),
                             style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.Medium),
                             modifier = GlanceModifier.padding(end = 14.dp),
                             maxLines = 1,
                         )
-                        if (!isScience) {
+                        if (skyFacts != null) {
+                            SkyFactsBlock(skyFacts, skyFacts.syzygyCompact, fontSizeSp = 10f)
+                        } else if (!isScience) {
                             CompanionGaugeBlock(
                                 gaugeBitmap = gaugeBitmap,
                                 stateLine = personalLine ?: copy.personalStateLine(model.moonInfo.nameIndex, isPeak, isMystic),
@@ -217,12 +221,14 @@ private fun TodayPhaseContent(
                     Spacer(GlanceModifier.width(10.dp))
                     Column(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = personalHeadline ?: fullPhase,
+                            text = skyFacts?.headlineFull ?: personalHeadline ?: fullPhase,
                             style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                             modifier = GlanceModifier.padding(end = 16.dp),
                             maxLines = 1,
                         )
-                        if (!isScience) {
+                        if (skyFacts != null) {
+                            SkyFactsBlock(skyFacts, if (width >= 245.dp) skyFacts.syzygyFull else skyFacts.syzygyCompact, fontSizeSp = 11f)
+                        } else if (!isScience) {
                             CompanionGaugeBlock(
                                 gaugeBitmap = gaugeBitmap,
                                 stateLine = personalLine ?: copy.personalStateLine(model.moonInfo.nameIndex, isPeak, isMystic),
@@ -262,6 +268,22 @@ private fun GoldenBarImage(bitmap: Bitmap, heightDp: Float, hPadDp: Int = 0) {
     val mod = if (hPadDp > 0) GlanceModifier.fillMaxWidth().padding(horizontal = hPadDp.dp).height(heightDp.dp)
     else GlanceModifier.fillMaxWidth().height(heightDp.dp)
     Image(provider = ImageProvider(bitmap), contentDescription = null, modifier = mod, contentScale = ContentScale.FillBounds)
+}
+
+/** Pure sky facts (no birth date): lunar day + illumination, then Full/New Moon countdown; wraps on words. */
+@Composable
+private fun SkyFactsBlock(facts: WidgetSkyFacts, syzygy: String, fontSizeSp: Float) {
+    Spacer(GlanceModifier.height(2.dp))
+    Text(
+        text = facts.dayLine,
+        style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = fontSizeSp.sp),
+        maxLines = 1,
+    )
+    Text(
+        text = syzygy,
+        style = TextStyle(color = WidgetTheme.Gold, fontSize = fontSizeSp.sp, fontWeight = FontWeight.Medium),
+        maxLines = 2,
+    )
 }
 
 @Composable

@@ -256,9 +256,9 @@ internal const val SPUTNIK_MIN_BEND_FRAC = 0.03f
 internal const val SPUTNIK_MAX_BEND_FRAC = 0.07f
 internal const val SPUTNIK_MAX_ABS_SLOPE = 0.05f
 internal const val SPUTNIK_TOP_BAR_CLEAR_FRAC = 0.145f
-internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 18.0f
-internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 42.0f
-internal const val SPUTNIK_MIN_INTERVAL_SEC = 41.0f; internal const val SPUTNIK_MAX_INTERVAL_SEC = 49.0f
+internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 240f
+internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 420f
+internal const val SPUTNIK_MIN_INTERVAL_SEC = 540f; internal const val SPUTNIK_MAX_INTERVAL_SEC = 780f
 
 private fun sputnikSeed(a: Int, b: Int, c: Long): Long {
     var z = (a.toLong() * 0x9E3779B97F4A7C15UL.toLong()) xor (b.toLong() * 0xBF58476D1CE4E5B9UL.toLong()) xor c
@@ -277,7 +277,7 @@ internal fun sputnikPassStartSec(
         STARTUP_SPUTNIK_MORATORIUM_SEC
     } else {
         val r0 = Random(sputnikSeed(0, safeSalt, 0x2545F4914F6CDD1DL))
-        SPUTNIK_REPEAT_MIN_DELAY_SEC + r0.nextFloat() * (SPUTNIK_REPEAT_MAX_DELAY_SEC - SPUTNIK_REPEAT_MIN_DELAY_SEC)
+        maxOf(SPUTNIK_REPEAT_MIN_DELAY_SEC + r0.nextFloat() * (SPUTNIK_REPEAT_MAX_DELAY_SEC - SPUTNIK_REPEAT_MIN_DELAY_SEC), SputnikCooldownStore.floorSec)
     }
     for (i in 1..passIndex) {
         val r = Random(sputnikSeed(i, safeSalt, 0x517CC1B727220A95L))

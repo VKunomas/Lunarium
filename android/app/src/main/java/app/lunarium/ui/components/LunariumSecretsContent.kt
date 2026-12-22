@@ -45,18 +45,18 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 
-private val CARD_BG = Color(0x661D1B21)
-private val CARD_BG_REVEALED = Color(0x7A27232A)
-private val CARD_BG_MASTERED = Color(0x3D17151A)
+private val CARD_BG = Color(0x66111C33)
+private val CARD_BG_REVEALED = Color(0x7A16264A)
+private val CARD_BG_MASTERED = Color(0x3D0C1424)
 private val BADGE_BG = Color(0x28D9C89A)
-private val BADGE_BG_MASTERED = Color(0x14B5A994)
-private val SEALED_BG = Color(0x5418161C)
+private val BADGE_BG_MASTERED = Color(0x16B8B6A8)
+private val SEALED_BG = Color(0x540A1222)
 private val WARM_TITLE = Color(0xFFEBE4D6)
 private val BODY_COPY = Color(0xFFCBBFA9)
 private val WARM_MUTED = Color(0xFFB5A994)
 private val WARM_BORDER = Color(0x2EE6CFA0)
-private val MASTERED_BORDER = Color(0x1ACBBFA9)
-private val MASTERED_CHIP_BG = Color(0x18B5A994)
+private val MASTERED_BORDER = Color(0x22C4C0AE)
+private val MASTERED_CHIP_BG = Color(0x1AB8B6A8)
 
 private data class SecretDiscoveryCard(val glyph: String, val title: String, val body: String)
 private data class SealedMysteryItem(val id: String, val title: String, val secret: String)

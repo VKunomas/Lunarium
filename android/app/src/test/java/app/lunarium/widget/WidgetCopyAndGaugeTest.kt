@@ -388,4 +388,12 @@ class WidgetCopyAndGaugeTest {
             assertTrue("Mystic tail missing proper RU plural for d=$d: $mystic", mystic.contains(WidgetPersonalCopy.ruDaysWord(d)))
         }
     }
+
+    @Test
+    fun skyFacts_noPersonalOrCannedFillerCopy() {
+        val canned = AppLanguage.entries.flatMap { l -> (0..7).flatMap { p -> listOf(false, true).flatMap { m -> listOf(false, true).map { k -> WidgetStrings.personalStateLine(l, p, k, m) } } } }.toSet()
+        for (l in AppLanguage.entries) for (d in 0..15) for (f in listOf(true, false)) with(WidgetSkyFacts.compose(l, "x", "x", 12.3, 87, SkySyzygy(f, d))) {
+            for (t in listOf(dayLine, syzygyCompact, syzygyFull)) assertTrue(t, t !in canned && !informalRuRegex.containsMatchIn(t) && !t.lowercase().let { "ваш" in it || "your" in it })
+        }
+    }
 }

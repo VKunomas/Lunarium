@@ -48,45 +48,74 @@ fun SmokyBirthDateDialog(
     title: String = if (lang == AppLanguage.RU) "Дата рождения" else "Birth date",
     onConfirm: (year: Int, month1Based: Int, day: Int) -> Unit,
     onDismiss: () -> Unit,
+    theme: SettingsTheme? = null,
 ) {
     val view = LocalView.current
     val isRu = lang == AppLanguage.RU
     var pendingYmd by remember(initialYmd) { mutableStateOf(initialYmd?.takeIf { parseValidYmd(it) != null }) }
     val validSelection = remember(pendingYmd) { pendingYmd?.let(::parseValidYmd) }
     val canConfirm = validSelection != null
+    val surfaceColor = theme?.glass ?: SMOKY_DIALOG_SURFACE
+    val titleColor = if (theme != null) LunariumColors.Text else SMOKY_TITLE_COLOR
+    val mutedColor = if (theme != null) LunariumColors.Muted else SMOKY_MUTED_COLOR
+    val accentColor = theme?.accent ?: LunariumColors.AccentGold
+    val borderBrush = if (theme != null) {
+        Brush.verticalGradient(listOf(theme.accent.copy(alpha = 0.48f), theme.border, theme.accent.copy(alpha = 0.18f)))
+    } else {
+        SMOKY_BORDER_BRUSH
+    }
 
     LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.68f) { requestDismiss ->
         Surface(
-            color = SMOKY_DIALOG_SURFACE,
+            color = surfaceColor,
             shape = RoundedCornerShape(22.dp),
-            border = BorderStroke(1.dp, SMOKY_BORDER_BRUSH),
+            border = BorderStroke(1.dp, borderBrush),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = {}),
         ) {
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .background(Brush.verticalGradient(listOf(SMOKY_TOP_SHEEN, Color.Transparent))),
-                )
+            Box(modifier = Modifier.fillMaxWidth().then(if (theme != null) Modifier.settingsTopGlow(theme.glow) else Modifier)) {
+                if (theme == null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .background(Brush.verticalGradient(listOf(SMOKY_TOP_SHEEN, Color.Transparent))),
+                    )
+                }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = title,
-                        color = SMOKY_TITLE_COLOR,
+                        color = titleColor,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    HybridBirthDatePicker(
-                        initialYmd = initialYmd,
-                        lang = lang,
-                        onValidYmdChange = { ymd -> pendingYmd = ymd },
-                    )
+                    if (theme != null) {
+                        Surface(
+                            color = theme.cardGlass,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, theme.border),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Box(modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp)) {
+                                HybridBirthDatePicker(
+                                    initialYmd = initialYmd,
+                                    lang = lang,
+                                    onValidYmdChange = { ymd -> pendingYmd = ymd },
+                                )
+                            }
+                        }
+                    } else {
+                        HybridBirthDatePicker(
+                            initialYmd = initialYmd,
+                            lang = lang,
+                            onValidYmdChange = { ymd -> pendingYmd = ymd },
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -99,7 +128,7 @@ fun SmokyBirthDateDialog(
                             },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) {
-                            Text(if (isRu) "Отмена" else "Cancel", color = SMOKY_MUTED_COLOR, fontSize = 13.5.sp)
+                            Text(if (isRu) "Отмена" else "Cancel", color = mutedColor, fontSize = 13.5.sp)
                         }
                         Spacer(Modifier.width(8.dp))
                         OutlinedButton(
@@ -113,12 +142,12 @@ fun SmokyBirthDateDialog(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(
                                 1.dp,
-                                LunariumColors.AccentGold.copy(alpha = if (canConfirm) 0.56f else 0.22f),
+                                accentColor.copy(alpha = if (canConfirm) 0.56f else 0.22f),
                             ),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = LunariumColors.AccentGold.copy(alpha = if (canConfirm) 0.16f else 0.05f),
-                                contentColor = LunariumColors.AccentGold,
-                                disabledContentColor = SMOKY_MUTED_COLOR.copy(alpha = 0.5f),
+                                containerColor = accentColor.copy(alpha = if (canConfirm) 0.16f else 0.05f),
+                                contentColor = accentColor,
+                                disabledContentColor = mutedColor.copy(alpha = 0.5f),
                             ),
                             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         ) {

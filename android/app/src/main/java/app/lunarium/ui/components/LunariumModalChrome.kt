@@ -73,7 +73,13 @@ fun LunariumDimmerDialog(
     ) {
         val dialogView = LocalView.current
         SideEffect {
-            (dialogView.parent as? DialogWindowProvider)?.window?.let { it.setDimAmount(0f); it.setWindowAnimations(0) }
+            (dialogView.parent as? DialogWindowProvider)?.window?.let {
+                it.setDimAmount(0f); it.setWindowAnimations(0)
+                androidx.core.view.WindowCompat.setDecorFitsSystemWindows(it, decorFitsSystemWindows)
+                if (!usePlatformDefaultWidth) {
+                    it.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                }
+            }
         }
         val p = exitProgress.value
         val enter = computeModalEnterMetrics(enterProgress.value, reducedMotion)

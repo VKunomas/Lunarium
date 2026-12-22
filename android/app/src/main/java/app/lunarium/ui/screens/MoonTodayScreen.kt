@@ -210,7 +210,7 @@ fun MoonTodayScreen(
                     offsetDays = startOffset * (1.0 - eased)
                     val slowTail = (0.5 * (1.0 + cos(PI * t))).coerceAtLeast(0.0).toFloat().pow(0.70f)
                     arrivalBloom = slowTail.coerceIn(0f, 1f)
-                    SkyParallaxBridge.scrubShift = glideStartBase + (eased * 4.2).toFloat()
+                    SkyParallaxBridge.scrubShift = glideStartBase + (eased * 5.0).toFloat()
                     val chromeAlpha = if (t < 0.62) 0f else {
                         val u = ((t - 0.62) / 0.38).toFloat().coerceIn(0f, 1f)
                         u * u * (3f - 2f * u)
@@ -220,7 +220,7 @@ fun MoonTodayScreen(
                 }
                 offsetDays = 0.0
                 SkyParallaxBridge.baseShift = SkyParallaxBridge.scrubShift
-                completedNaturally = true
+                completedNaturally = true; SkyParallaxBridge.postGlideLanding = true
             } finally {
                 glideStage = BirthGlideStage.NONE; glideProgress = 0f
                 arrivalBloom = 0f; isReturning = false; glideJob = null; onCinematicChromeAlphaChange(1f)

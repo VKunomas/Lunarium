@@ -33,6 +33,7 @@ fun CityPickerDialog(
     lang: AppLanguage,
     onSelectCity: (OfflineCity?) -> Unit,
     onDismiss: () -> Unit,
+    theme: SettingsTheme? = null,
 ) {
     val copy = remember(lang) { astroCopyFor(lang) }
     val isRu = lang == AppLanguage.RU
@@ -40,15 +41,24 @@ fun CityPickerDialog(
     val filtered = remember(cities, query, isRu) {
         OfflineCityMath.search(cities, query, isRussian = isRu, limit = 60)
     }
+    val surfaceColor = theme?.glass ?: LunariumColors.SurfaceElevated
+    val borderColor = theme?.border ?: LunariumColors.Border
+    val accentColor = theme?.accent ?: LunariumColors.AccentGold
+    val fieldBgColor = theme?.trackBg ?: LunariumColors.Bg
+    val rowBgColor = theme?.cardGlass ?: Color(0x08FFFFFF)
+    val clearColor = theme?.accent ?: LunariumColors.ScrubGold
 
     LunariumDimmerDialog(onDismiss = onDismiss) { requestDismiss ->
         Surface(
-            color = LunariumColors.SurfaceElevated,
+            color = surfaceColor,
             shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, LunariumColors.Border),
+            border = BorderStroke(1.dp, borderColor),
             modifier = Modifier.fillMaxWidth().widthIn(max = 440.dp).systemBarsPadding().imePadding().padding(horizontal = 20.dp).heightIn(max = 520.dp),
         ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.fillMaxWidth().then(if (theme != null) Modifier.settingsTopGlow(theme.glow) else Modifier).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -57,7 +67,7 @@ fun CityPickerDialog(
                                 onClick = { onSelectCity(null); requestDismiss() },
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                             ) {
-                                Text(copy.clearLabel, color = LunariumColors.ScrubGold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                Text(copy.clearLabel, color = clearColor, fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
                         }
                         LunariumModalActionPair(topic = ModalHelpTopic.CITY_PICKER, lang = lang, onClose = requestDismiss)
@@ -71,11 +81,11 @@ fun CityPickerDialog(
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = LunariumColors.Text,
                         unfocusedTextColor = LunariumColors.Text,
-                        focusedBorderColor = LunariumColors.AccentGold,
-                        unfocusedBorderColor = LunariumColors.Border,
-                        focusedContainerColor = LunariumColors.Bg,
-                        unfocusedContainerColor = LunariumColors.Bg,
-                        cursorColor = LunariumColors.AccentGold,
+                        focusedBorderColor = accentColor,
+                        unfocusedBorderColor = borderColor,
+                        focusedContainerColor = fieldBgColor,
+                        unfocusedContainerColor = fieldBgColor,
+                        cursorColor = accentColor,
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -96,8 +106,8 @@ fun CityPickerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected) LunariumColors.AccentGold.copy(alpha = 0.14f) else Color(0x08FFFFFF))
-                                    .border(1.dp, if (selected) LunariumColors.AccentGold else LunariumColors.Border, RoundedCornerShape(12.dp))
+                                    .background(if (selected) accentColor.copy(alpha = 0.14f) else rowBgColor)
+                                    .border(1.dp, if (selected) accentColor else borderColor, RoundedCornerShape(12.dp))
                                     .clickable { onSelectCity(city); requestDismiss() }
                                     .padding(horizontal = 12.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -106,7 +116,7 @@ fun CityPickerDialog(
                                 Column(Modifier.weight(1f)) {
                                     Text(
                                         text = city.displayName(isRu),
-                                        color = if (selected) LunariumColors.AccentGold else LunariumColors.Text,
+                                        color = if (selected) accentColor else LunariumColors.Text,
                                         fontSize = 14.sp,
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                     )

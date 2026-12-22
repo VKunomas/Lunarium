@@ -36,7 +36,10 @@ import app.lunarium.ui.components.PLANETARIUM_DIMMER_EASING
 import app.lunarium.ui.components.PostBirthNotificationPermissionGate
 import app.lunarium.ui.components.SettingsDialog
 import app.lunarium.ui.components.computeModalCollapseMetrics
+import app.lunarium.ui.discovery.DiscoveryHost
+import app.lunarium.ui.discovery.DiscoveryTarget
 import app.lunarium.ui.components.lunariumTopLeftCollapseMask
+import app.lunarium.ui.components.rememberAnimatedSettingsTheme
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
@@ -50,7 +53,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 internal enum class ExploreOverlayKind { SKY_ATLAS, TELESCOPE, MOON_DANCE }
-internal enum class SettingsInitialSection { NONE, WIDGETS, NOTIFICATIONS }
+internal enum class SettingsInitialSection { NONE, PERSONAL, WIDGETS, NOTIFICATIONS }
 
 internal data class ExploreOverlayState(
     val kind: ExploreOverlayKind,
@@ -73,6 +76,7 @@ internal fun LunariumAppOverlays(
     showSettings: Boolean,
     openSettingsNotifications: Boolean = false,
     openSettingsWidgets: Boolean = false,
+    openSettingsPersonal: Boolean = false,
     showCityPicker: Boolean,
     overlayEpochMillis: Long?,
     lastOverlayMillis: Long,
@@ -106,14 +110,18 @@ internal fun LunariumAppOverlays(
     onReplayWelcome: () -> Unit,
     onOpenNotificationSettings: () -> Unit = {},
     onOpenWidgetSettings: () -> Unit = {},
+    onDiscoveryAction: (DiscoveryTarget) -> Unit = {},
 ) {
+    var cityPickerFromSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(showCityPicker) { if (!showCityPicker) cityPickerFromSettings = false }
+
     ObservatoryHallsOverlay(
         exploreOverlay = exploreOverlay,
         reducedMotion = reducedMotion,
         selectedCity = selectedCity,
         lang = lang,
         blueSpaceBackdrop = userProfile.blueSpaceBackdrop,
-        onShowCityPicker = onShowCityPicker,
+        onShowCityPicker = { cityPickerFromSettings = false; onShowCityPicker() },
         onClearExploreOverlay = onClearExploreOverlay,
     )
 
@@ -141,7 +149,7 @@ internal fun LunariumAppOverlays(
             onGenderChange = { onUserProfileChange(UserProfilePrefs.saveGender(context, it)) },
             onGuidanceVoiceChange = { onUserProfileChange(UserProfilePrefs.saveGuidanceVoice(context, it)) },
             onToggleBlueSpaceBackdrop = { onUserProfileChange(UserProfilePrefs.saveBlueSpaceBackdrop(context, it)) },
-            onOpenCityPicker = onShowCityPicker,
+            onOpenCityPicker = { cityPickerFromSettings = true; onShowCityPicker() },
             onClearCity = {
                 onUserProfileChange(UserProfilePrefs.saveCityId(context, null))
                 LunariumWidgetUpdater.updateAll(context)
@@ -158,10 +166,12 @@ internal fun LunariumAppOverlays(
             onDismiss = onDismissSettings,
             openNotificationsInitially = openSettingsNotifications,
             openWidgetsInitially = openSettingsWidgets,
+            openPersonalInitially = openSettingsPersonal,
         )
     }
 
     if (showCityPicker) {
+        val cityPickerTheme = if (cityPickerFromSettings) rememberAnimatedSettingsTheme(userProfile.perceptionMode, reducedMotion) else null
         CityPickerDialog(
             cities = cities,
             selectedCityId = userProfile.cityId,
@@ -170,7 +180,11 @@ internal fun LunariumAppOverlays(
                 onUserProfileChange(UserProfilePrefs.saveCityId(context, city?.id))
                 LunariumWidgetUpdater.updateAll(context)
             },
-            onDismiss = onDismissCityPicker,
+            onDismiss = {
+                cityPickerFromSettings = false
+                onDismissCityPicker()
+            },
+            theme = cityPickerTheme,
         )
     }
 
@@ -226,6 +240,7 @@ internal fun LunariumAppOverlays(
         )
     }
 
+    val suppressForModal = showSettings || showCityPicker || showSecrets || overlayEpochMillis != null || activeMyMoonSheet != null || exploreOverlay != null
     PostBirthNotificationPermissionGate(
         context = context,
         lang = lang,
@@ -235,9 +250,22 @@ internal fun LunariumAppOverlays(
         isAppResumed = isAppResumed,
         isWelcomeGlideActive = isWelcomeGlideActive,
         isScrubbing = isScrubbingMoon,
-        suppressForModal = showSettings || showCityPicker || showSecrets || overlayEpochMillis != null || activeMyMoonSheet != null || exploreOverlay != null,
+        suppressForModal = suppressForModal,
         onOpenNotificationSettings = onOpenNotificationSettings,
         onOpenWidgetSettings = onOpenWidgetSettings,
+    )
+
+    DiscoveryHost(
+        context = context,
+        lang = lang,
+        birthYmd = userProfile.birthYmd,
+        showWelcome = showWelcome,
+        suppressForModal = suppressForModal,
+        isAppResumed = isAppResumed,
+        isWelcomeGlideActive = isWelcomeGlideActive,
+        isScrubbing = isScrubbingMoon,
+        reducedMotion = reducedMotion,
+        onAction = onDiscoveryAction,
     )
 }
 

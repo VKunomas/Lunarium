@@ -255,8 +255,9 @@ fun MoonAstronomySheet(
     specialMoons: List<SkyEvent>, onCollapse: () -> Unit, onPickCity: () -> Unit,
 ) {
     val isRu = lang == AppLanguage.RU
+    val drawerMaxHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.5f).dp.coerceIn(330.dp, 560.dp)
     Column(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 330.dp).clip(RoundedCornerShape(20.dp))
+        modifier = Modifier.fillMaxWidth().heightIn(max = drawerMaxHeight).clip(RoundedCornerShape(20.dp))
             .background(Color(0xDE0B0E18)).border(1.dp, LunariumColors.Border, RoundedCornerShape(20.dp)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -264,7 +265,7 @@ fun MoonAstronomySheet(
             Text(if (isRu) "События неба ▼" else "Sky events ▼", color = LunariumColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(formatMoonReadout(moon, isRu), color = if (moon.isAboveHorizon) LunariumColors.AccentGold else LunariumColors.AccentSilver, fontSize = 11.sp, fontWeight = FontWeight.Medium)
         }
-        Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetSectionHeader(copy.sunMoonSection)
             if (selectedCity == null || schedule == null) {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).border(1.dp, LunariumColors.Border, RoundedCornerShape(12.dp)).clickable(onClick = onPickCity).padding(11.dp)) {

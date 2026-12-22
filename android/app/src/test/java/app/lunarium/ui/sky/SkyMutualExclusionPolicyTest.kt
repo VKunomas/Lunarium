@@ -41,7 +41,7 @@ class SkyMutualExclusionPolicyTest {
             assertTrue("salt=$salt cometEnd=$cometEnd > 39.0s", cometEnd <= 39.1f)
 
             val secondSputnikStart = sputnikPassStartSec(1, sessionSalt = salt, firstLaunchToday = true)
-            assertTrue("salt=$salt secondSputnikStart=$secondSputnikStart out of 43..51s", secondSputnikStart in 43.0f..51.0f)
+            assertTrue("salt=$salt secondSputnikStart=$secondSputnikStart out of 542..782s", secondSputnikStart in 542.0f..782.0f)
             assertTrue("salt=$salt gap=${secondSputnikStart - cometEnd} < 2.0s", secondSputnikStart - cometEnd >= 2.0f)
         }
     }
@@ -54,8 +54,8 @@ class SkyMutualExclusionPolicyTest {
         assertEquals(0.0, birthGlideAsymmetricEase(0.0), 1e-9)
         assertEquals(1.0, birthGlideAsymmetricEase(1.0), 1e-9)
         assertEquals(1.0, birthGlideAsymmetricEase(1.2), 1e-9)
-        assertEquals(0.477, birthGlideAsymmetricEase(0.5), 0.005)
-        assertTrue("Expected smooth launch at t=0.20 in 0.02..0.06, got ${birthGlideAsymmetricEase(0.20)}", birthGlideAsymmetricEase(0.20) in 0.02..0.06)
+        assertEquals(0.469, birthGlideAsymmetricEase(0.5), 0.005)
+        assertTrue("Expected smooth launch at t=0.20 in 0.005..0.04, got ${birthGlideAsymmetricEase(0.20)}", birthGlideAsymmetricEase(0.20) in 0.005..0.04)
 
         val steps = 1000
         var prev = 0.0
@@ -75,7 +75,7 @@ class SkyMutualExclusionPolicyTest {
         val startRamp = tAt10
         val landingRamp = 1.0 - tAt90
         assertTrue("Expected slower start ramp ($startRamp) than landing ramp ($landingRamp)", startRamp > landingRamp)
-        assertTrue("Expected brisk cosmic middle surge (maxMidSlope=$maxMidSlope > 2.0)", maxMidSlope > 2.0)
+        assertTrue("Expected brisk cosmic middle surge (maxMidSlope=$maxMidSlope in 2.8..3.3, k=3.0)", maxMidSlope in 2.8..3.3)
         assertTrue("Expected smooth start endpoint (startSlope < 0.05)", birthGlideAsymmetricEase(0.001) * 1000.0 < 0.05)
         assertTrue("Expected smooth landing endpoint (endSlope < 0.05)", (1.0 - birthGlideAsymmetricEase(0.999)) * 1000.0 < 0.05)
     }

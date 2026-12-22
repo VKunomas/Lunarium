@@ -26,16 +26,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.*
 import kotlin.random.Random
 
-private data class StarPt(val x: Float, val y: Float, val r: Float, val color: Color)
-private data class StarLayer(val tileDp: Float, val parallaxDp: Float, val alpha: Float, val hero: Boolean, val pts: List<StarPt>)
-
 private const val VAULT_ECLIPTIC_Y_RATIO = 0.24f
-
-private val STAR_LAYERS = listOf(
-    StarLayer(400f, 42f, 0.58f, false, listOf(StarPt(20f, 30f, 1f, Color.White), StarPt(140f, 80f, 1f, Color(0xFFCFD8FF)), StarPt(230f, 160f, 1.5f, Color.White), StarPt(310f, 40f, 1f, Color(0xFFDFE6FF)), StarPt(90f, 220f, 1f, Color.White), StarPt(360f, 260f, 1.5f, Color.White), StarPt(40f, 330f, 1f, Color(0xFFCFD8FF)), StarPt(270f, 350f, 1f, Color.White))),
-    StarLayer(290f, 62f, 0.44f, false, listOf(StarPt(60f, 120f, 1f, Color.White), StarPt(180f, 260f, 1f, Color(0xFFE8ECFF)), StarPt(250f, 60f, 1.8f, Color(0xF0FFFFFF)), StarPt(120f, 40f, 1f, Color.White))),
-    StarLayer(340f, 86f, 0.72f, true, listOf(StarPt(52f, 64f, 1.6f, Color.White), StarPt(196f, 44f, 1.2f, Color(0xFFD8E4FF)), StarPt(118f, 178f, 1.38f, Color(0xFFFFF3DC)), StarPt(284f, 142f, 1.52f, Color(0xFFE6EEFF)), StarPt(236f, 278f, 1.28f, Color.White))),
-)
 
 internal fun computeCalmTwinkleBreath(u: Float): Float {
     if (u <= 0f || u >= 1f) return 0f
@@ -165,8 +156,8 @@ private class SkyEngine {
 internal object SkyParallaxBridge {
     var baseShift by mutableFloatStateOf(0f)
     var scrubShift by mutableFloatStateOf(0f)
-    var suppressAmbientSkyPasses by mutableStateOf(false)
-    var suppressForWelcome by mutableStateOf(false)
+    var suppressAmbientSkyPasses by mutableStateOf(false); var suppressForWelcome by mutableStateOf(false)
+    var postGlideLanding by mutableStateOf(false) // one-shot: natural birth-glide landing only
     val passesSuppressed: Boolean get() = suppressAmbientSkyPasses || suppressForWelcome
 }
 
@@ -206,7 +197,7 @@ fun StarSkyCanvas(
     var activeSputnikPassId by remember { mutableIntStateOf(-1) }
     val hapticsEnabled by LunariumHaptics.enabledState
 
-    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context); while (true) { moonPhase = MoonCalculator.info(System.currentTimeMillis()).phase; delay(30_000L) } }
+    LaunchedEffect(Unit) { SkySessionClock.sessionSec = 0f; SkyRewards.ensureLoaded(context); SkySessionClock.ensureDailyLaunchState(context); SputnikCooldownStore.arm(context); while (true) { moonPhase = MoonCalculator.info(System.currentTimeMillis()).phase; delay(30_000L) } }
     LaunchedEffect(moonPhase) { SkySessionClock.activeMoonPhase = moonPhase }
     DisposableEffect(Unit) { onDispose { SkySessionClock.activeForegroundMeteors = emptyList() } }
 
@@ -229,12 +220,11 @@ fun StarSkyCanvas(
         if (sessionPolicy.epoch != syncedPolicyEpoch) {
             syncedPolicyEpoch = sessionPolicy.epoch; activeSputnikPassId = -1; SkySessionClock.advanceCometSession()
             SkySessionClock.sessionSec = 0f; SkySessionClock.resetPassInteractions(); SkyCometTapState.reset(); SkySputnikEffectState.reset()
-            engine.resetMoratorium(timeSec); hapticGate.resetForNewSession()
+            engine.resetMoratorium(timeSec); hapticGate.resetForNewSession(); SputnikCooldownStore.arm(context)
         }
     }
 
-    val currentResumed by rememberUpdatedState(isResumed); val currentSuppress by rememberUpdatedState(suppressAmbientHaptics)
-    val currentFlybyAllowed by rememberUpdatedState(sputnikFlybyHapticsAllowed)
+    val currentResumed by rememberUpdatedState(isResumed); val currentSuppress by rememberUpdatedState(suppressAmbientHaptics); val currentFlybyAllowed by rememberUpdatedState(sputnikFlybyHapticsAllowed)
     val flybyActive = !passesSuppressedState && shouldPlaySputnikFlybyHaptics(
         activeTabIndex = if (sputnikFlybyHapticsAllowed) 0 else 1,
         isResumed = isResumed,
@@ -287,11 +277,12 @@ fun StarSkyCanvas(
                 if (sessionPolicy.epoch != syncedPolicyEpoch) {
                     syncedPolicyEpoch = sessionPolicy.epoch; passClockOffsetSec = 0f; activeSputnikPassId = -1; SkySessionClock.advanceCometSession()
                     SkySessionClock.resetPassInteractions(); SkyCometTapState.reset(); SkySputnikEffectState.reset()
-                    engine.resetMoratorium(timeSec); hapticGate.resetForNewSession()
+                    engine.resetMoratorium(timeSec); hapticGate.resetForNewSession(); SputnikCooldownStore.arm(context)
                 }
                 val passSuppressed = SkyParallaxBridge.passesSuppressed; val welcomeSuppressed = SkyParallaxBridge.suppressForWelcome
                 if (passSuppressed != passesSuppressedState) passesSuppressedState = passSuppressed
                 if (welcomeSuppressed) wasWelcomeSuppressed = true else if (wasWelcomeSuppressed) { wasWelcomeSuppressed = false; passClockOffsetSec = activeSec; SkySessionClock.advanceCometSession(); hapticGate.resetForNewSession() }
+                if (!passSuppressed && SkyParallaxBridge.postGlideLanding) { SkyParallaxBridge.postGlideLanding = false; passClockOffsetSec = computePostGlidePassClockOffsetSec(activeSec) }
                 val passSec = if (passSuppressed) 0f else (activeSec - passClockOffsetSec).coerceAtLeast(0f)
                 SkySessionClock.sessionSec = passSec; engine.step(dt, timeSec, activeSec)
                 SkySessionClock.activeForegroundMeteors = if (!passSuppressed) engine.meteors.filter { it.foregroundOfMoon } else emptyList()
@@ -305,7 +296,7 @@ fun StarSkyCanvas(
                 val satProg = pass?.progress ?: 0f; val satFade = if (pass != null) sputnikPassFade(satProg) else 0f
                 val sputnikVisible = pass != null && satFade > 0.15f
                 val nextPassId = pass?.takeIf { sputnikVisible }?.passId ?: -1
-                if (nextPassId != activeSputnikPassId) activeSputnikPassId = nextPassId
+                if (nextPassId != activeSputnikPassId) { activeSputnikPassId = nextPassId; if (nextPassId != -1) SputnikCooldownStore.markPass(context) }
                 val ambientMuted = currentSuppress
                 for (m in engine.meteors) if (!m.hapticChecked && m.elapsedSec >= m.crossSec * 0.24f) {
                     m.hapticChecked = true
@@ -366,7 +357,7 @@ private fun DrawScope.drawParallaxStars(tabProgress: Float, scrubShift: Float, t
         val shiftY = -layerParallax * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density + (tilt.y * 9f * tiltScale + dayY) * density
         val wrappedX = ((shiftX % tilePx) + tilePx) % tilePx - tilePx; val wrappedY = ((shiftY % tilePx) + tilePx) % tilePx - tilePx
         val total = max(1, cols * rows * layer.pts.size)
-        for (ty in 0 until rows) for (tx in 0 until cols) layer.pts.forEachIndexed { ptIdx, pt ->
+        for (ty in 0 until rows) for (tx in 0 until cols) DailyHeroStarfield.pointsFor(idx, dayKey).forEachIndexed { ptIdx, pt ->
             val x = tx * tilePx + pt.x * density + wrappedX; val y = ty * tilePx + pt.y * density + wrappedY
             if (x < -margin || x > size.width + margin || y < -margin || y > size.height + margin) return@forEachIndexed
             var alpha = if (!reducedMotion) (layer.alpha * (0.90f + 0.10f * sin(timeSec * 0.34f + ptIdx * 1.37f))).coerceIn(0.18f, 1f) else layer.alpha

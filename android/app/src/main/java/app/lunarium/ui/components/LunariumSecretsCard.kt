@@ -40,8 +40,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val PANEL_GLASS = Color(0xC8141318)
-private val SCRIM_COLOR = Color(0xFF0A090D)
+private val PANEL_GLASS_TOP = Color(0xD20B1222)
+private val PANEL_GLASS_BOTTOM = Color(0xD6070C18)
+private val PANEL_GLASS_BRUSH = Brush.verticalGradient(listOf(PANEL_GLASS_TOP, PANEL_GLASS_BOTTOM))
+private val SCRIM_COLOR = Color(0xFF04060D)
 private val WARM_MUTED = Color(0xFFCBBFA9).copy(alpha = 0.78f)
 private val SHEEN_GOLD = Color(0xFFF3DFA4)
 private val MOON_HALO_WARM = Color(0x36F0DEC0)
@@ -202,12 +204,14 @@ fun LunariumSecretsUpwardOverlay(
         },
     ) {
         Surface(
-            color = PANEL_GLASS,
+            color = Color.Transparent,
             shape = RoundedCornerShape(18.dp),
             border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.44f), Color(0x2EE6CFA0)))),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(PANEL_GLASS_BRUSH)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = {}),
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp)) {

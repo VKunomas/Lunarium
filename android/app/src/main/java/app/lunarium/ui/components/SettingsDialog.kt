@@ -77,6 +77,7 @@ fun SettingsDialog(
     onReplayWelcome: () -> Unit = {},
     openNotificationsInitially: Boolean = false,
     openWidgetsInitially: Boolean = false,
+    openPersonalInitially: Boolean = false,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -101,29 +102,21 @@ fun SettingsDialog(
     val initialCfg = remember(context) { LunarReminderPrefs.loadConfig(context) }
 
     val scrollState = rememberScrollState()
-    val initSection = when { openWidgetsInitially -> SettingsSectionId.WIDGETS; openNotificationsInitially -> SettingsSectionId.NOTIFICATIONS; else -> null }
-    var expandedSection by remember(openWidgetsInitially, openNotificationsInitially) { mutableStateOf(initSection) }
+    val initSection = when { openPersonalInitially -> SettingsSectionId.PERSONAL; openWidgetsInitially -> SettingsSectionId.WIDGETS; openNotificationsInitially -> SettingsSectionId.NOTIFICATIONS; else -> null }
+    var expandedSection by remember(openPersonalInitially, openWidgetsInitially, openNotificationsInitially) { mutableStateOf(initSection) }
     var installedWidgetCount by remember(context) { mutableIntStateOf(installedPreviewWidgetCount(context)) }
     var viewportHeightPx by remember { mutableIntStateOf(0) }
-    var notifCardY by remember { mutableIntStateOf(-1) }
-    var notifCardH by remember { mutableIntStateOf(0) }
-    var widgetsCardY by remember { mutableIntStateOf(-1) }
-    var widgetsCardH by remember { mutableIntStateOf(0) }
+    var personalCardY by remember { mutableIntStateOf(-1) }; var personalCardH by remember { mutableIntStateOf(0) }
+    var notifCardY by remember { mutableIntStateOf(-1) }; var notifCardH by remember { mutableIntStateOf(0) }
+    var widgetsCardY by remember { mutableIntStateOf(-1) }; var widgetsCardH by remember { mutableIntStateOf(0) }
     LaunchedEffect(initSection) {
-        if (initSection != SettingsSectionId.WIDGETS && initSection != SettingsSectionId.NOTIFICATIONS) return@LaunchedEffect
-        val ready = withTimeoutOrNull(450L) {
-            snapshotFlow {
-                val y = if (initSection == SettingsSectionId.WIDGETS) widgetsCardY else notifCardY
-                val h = if (initSection == SettingsSectionId.WIDGETS) widgetsCardH else notifCardH
-                viewportHeightPx > 0 && h > 0 && y >= 0 && scrollState.maxValue > 0
-            }.first { it }
-        } ?: return@LaunchedEffect
+        if (initSection != SettingsSectionId.PERSONAL && initSection != SettingsSectionId.WIDGETS && initSection != SettingsSectionId.NOTIFICATIONS) return@LaunchedEffect
+        fun targetY() = when (initSection) { SettingsSectionId.PERSONAL -> personalCardY; SettingsSectionId.WIDGETS -> widgetsCardY; else -> notifCardY }
+        fun targetH() = when (initSection) { SettingsSectionId.PERSONAL -> personalCardH; SettingsSectionId.WIDGETS -> widgetsCardH; else -> notifCardH }
+        val ready = withTimeoutOrNull(450L) { snapshotFlow { viewportHeightPx > 0 && targetH() > 0 && targetY() >= 0 && scrollState.maxValue > 0 }.first { it } } ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
         delay(80L)
-        val cy = if (initSection == SettingsSectionId.WIDGETS) widgetsCardY else notifCardY
-        val ch = if (initSection == SettingsSectionId.WIDGETS) widgetsCardH else notifCardH
-        val target = (cy + ch / 2 - viewportHeightPx / 2).coerceIn(0, scrollState.maxValue)
-        scrollState.animateScrollTo(target, animationSpec = tween(if (reducedMotion) 0 else 360))
+        scrollState.animateScrollTo((targetY() + targetH() / 2 - viewportHeightPx / 2).coerceIn(0, scrollState.maxValue), animationSpec = tween(if (reducedMotion) 0 else 360))
     }
     LaunchedEffect(expandedSection) {
         if (expandedSection == SettingsSectionId.ABOUT) {
@@ -253,6 +246,7 @@ fun SettingsDialog(
                     title = if (isRu) "Персональное" else "Personal", summary = personalSummary,
                     expanded = expandedSection == SettingsSectionId.PERSONAL, onToggle = { toggleSection(SettingsSectionId.PERSONAL) },
                     accentDot = isPersonalIncomplete && personalBadge == null, badgeText = personalBadge,
+                    modifier = Modifier.onGloballyPositioned { personalCardY = it.positionInParent().y.roundToInt(); personalCardH = it.size.height },
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(strings.langLabel, color = LunariumColors.Text, fontSize = 14.sp)

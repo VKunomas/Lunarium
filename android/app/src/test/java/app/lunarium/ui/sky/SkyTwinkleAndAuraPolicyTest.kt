@@ -293,26 +293,26 @@ class SkyTwinkleAndAuraPolicyTest {
         val welcome = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC, sessionSalt = 7, firstLaunchToday = true)
         assertTrue(welcome != null && welcome.passId == 1 && abs(welcome.elapsed) < 1e-5f)
 
-        // Repeat launches on the same day: never fires before 18s, always fires in 18..42s, varies with salt.
+        // Repeat launches on the same day: never fires before 240s, always fires in 240..420s, varies with salt.
         val repeatStarts = mutableSetOf<Float>()
         for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
             assertEquals(null, sputnikPassAt(2.5f, sessionSalt = salt, firstLaunchToday = false))
             assertEquals(null, sputnikPassAt(10.0f, sessionSalt = salt, firstLaunchToday = false))
-            assertEquals(null, sputnikPassAt(17.99f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(239.99f, sessionSalt = salt, firstLaunchToday = false))
             val start = sputnikPassStartSec(0, sessionSalt = salt, firstLaunchToday = false)
-            assertTrue("repeat start=$start out of 18..42s", start in 18.0f..42.0f)
+            assertTrue("repeat start=$start out of 240..420s", start in 240.0f..420.0f)
             assertTrue(sputnikPassAt(start + 0.1f, sessionSalt = salt, firstLaunchToday = false)?.passId == 1)
             repeatStarts.add(start)
         }
         assertTrue("Expected salt-varied repeat start delays, got $repeatStarts", repeatStarts.size >= 5)
 
-        // Subsequent passes: cumulative irregular intervals in 41..49s (Pass #2 starts 43..51s), non-equal and salt-dependent.
+        // Subsequent passes: cumulative rare irregular intervals in 540..780s (9-13 min), non-equal and salt-dependent.
         val gapsSalt7 = (1..8).map { i ->
             val g = sputnikPassStartSec(i, 7, true) - sputnikPassStartSec(i - 1, 7, true)
-            assertTrue("gap[$i]=$g out of 41..49s", g in 41.0f..49.0f)
+            assertTrue("gap[$i]=$g out of 540..780s", g in 540.0f..780.0f)
             g
         }
-        assertTrue("Expected organic gap spread >= 3s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 3f)
+        assertTrue("Expected organic gap spread >= 30s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 30f)
         val gapsSalt42 = (1..8).map { i -> sputnikPassStartSec(i, 42, true) - sputnikPassStartSec(i - 1, 42, true) }
         assertNotEquals("Expected different irregular schedules across salts", gapsSalt7, gapsSalt42)
 

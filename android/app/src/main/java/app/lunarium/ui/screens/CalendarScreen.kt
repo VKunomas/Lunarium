@@ -21,7 +21,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -44,6 +43,7 @@ import app.lunarium.ui.components.LunariumIcons
 import app.lunarium.ui.components.QuarterDot
 import app.lunarium.ui.components.buildMonthSkyMarkers
 import app.lunarium.ui.components.calendarDayTintColor
+import app.lunarium.ui.components.drawCalendarResonanceBar
 import app.lunarium.ui.components.resolveCalendarSnapshotMillis
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
@@ -123,7 +123,7 @@ fun CalendarScreen(
         val viewportHeight = maxHeight
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(min = viewportHeight).verticalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CalendarDayHero(
                 selectedCell, skyMarkers[selectedCell.dayOfMonth], perceptionMode, strings, onPreviewOnMoon,
@@ -136,7 +136,7 @@ fun CalendarScreen(
                     Text(formatMonthYear(viewYear, viewMonth, strings.lang), color = LunariumColors.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     LunariumGoldIconCircleButton(LunariumIcons.ChevronRight, strings.nextMonthCd, { shiftMonth(1) })
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     strings.weekdays.forEach { wd ->
                         Text(wd, color = LunariumColors.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
@@ -147,11 +147,11 @@ fun CalendarScreen(
                     addAll(grid.days)
                     while (size % 7 != 0) add(null)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     slots.chunked(7).forEach { week ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             week.forEach { cell ->
-                                if (cell == null) Box(Modifier.weight(1f).height(46.dp))
+                                if (cell == null) Box(Modifier.weight(1f).height(39.dp))
                                 else DayCellCard(
                                     cell = cell,
                                     isSelected = selectedCell.dayOfMonth == cell.dayOfMonth,
@@ -170,7 +170,7 @@ fun CalendarScreen(
                         }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 CalendarEventLegend(strings.lang)
             }
         }
@@ -188,11 +188,11 @@ private fun CalendarDayHero(
     alignmentFraction: Float? = null,
 ) {
     GlassCard(contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 9.dp)) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.clip(CircleShape).clickable(role = Role.Button) { onPreviewOnMoon(cell.noonMillis) }) {
                     MoonDiskCanvas(
-                        phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 104.dp,
+                        phase = cell.moonInfo.phase, illum = cell.moonInfo.illum, diskSize = 90.dp,
                         accessibilityLabel = strings.phases[cell.moonInfo.nameIndex], interactive = false, animateIdle = false,
                         perceptionMode = perceptionMode,
                     )
@@ -230,7 +230,7 @@ private fun DayCellCard(
     val isScience = perceptionMode == PerceptionMode.SCIENCE
     val isMystic = perceptionMode == PerceptionMode.MYSTIC
     Box(
-        modifier = modifier.height(46.dp).clip(RoundedCornerShape(9.dp)).background(baseBg).then(selectedFill).then(cellBorder).clickable(role = Role.Button, onClick = onClick).padding(2.dp),
+        modifier = modifier.height(39.dp).clip(RoundedCornerShape(9.dp)).background(baseBg).then(selectedFill).then(cellBorder).clickable(role = Role.Button, onClick = onClick).padding(2.dp),
     ) {
         Text(cell.dayOfMonth.toString(), color = numColor, fontSize = 10.sp, fontWeight = if (cell.isToday || isSelected || cell.quarter != null) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.align(Alignment.TopStart).padding(start = 2.dp))
         cell.quarter?.let { QuarterDot(it, sizeDp = 8.5f, modifier = Modifier.align(Alignment.TopEnd).padding(1.5.dp)) }
@@ -248,23 +248,13 @@ private fun DayCellCard(
                     )
                 }
             }
-            MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 22.dp, popProgress = popProgress)
+            MiniMoonCanvas(cell.moonInfo.phase, cell.moonInfo.illum, size = 19.dp, popProgress = popProgress)
         }
         Canvas(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.5.dp)) {
             if (waveStrength > 0.04f) {
                 val barW = size.width * (0.28f + 0.72f * waveStrength).coerceIn(0f, 1f)
                 val barH = (if (isMystic) 3.dp else 2.5.dp).toPx()
-                val startX = (size.width - barW) * 0.5f
-                val alpha = ((if (isMystic) 0.28f else 0.22f) + (if (isMystic) 0.70f else 0.74f) * waveStrength).coerceIn(0f, 0.98f)
-                val coreColor = lerp(if (isMystic) Color(0xFFD9953B) else Color(0xFFD4A34A), if (isMystic) Color(0xFFF6D580) else Color(0xFFF3D47E), waveStrength)
-                val brush = Brush.horizontalGradient(
-                    0f to coreColor.copy(alpha = alpha * 0.40f),
-                    0.5f to coreColor.copy(alpha = alpha),
-                    1f to coreColor.copy(alpha = alpha * 0.40f),
-                    startX = startX,
-                    endX = startX + barW,
-                )
-                drawRoundRect(brush = brush, topLeft = Offset(startX, size.height - barH), size = Size(barW, barH), cornerRadius = CornerRadius(barH * 0.5f))
+                drawCalendarResonanceBar((size.width - barW) * 0.5f, size.height - barH, barW, barH, isMystic, waveStrength, compact = true)
             } else if (isScience && cell.quarter != null) {
                 val w = 12.dp.toPx().coerceAtMost(size.width * 0.6f)
                 val h = 1.4.dp.toPx()

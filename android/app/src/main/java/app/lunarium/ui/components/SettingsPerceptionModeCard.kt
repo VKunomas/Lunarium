@@ -53,7 +53,7 @@ fun SettingsPerceptionModeCard(
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(copy.perceptionSectionTitle, color = LunariumColors.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(2.dp))
-            Text(copy.perceptionSectionSubtitle, color = LunariumColors.Muted.copy(alpha = 0.88f), fontSize = 11.5.sp, lineHeight = 15.sp)
+            Text(copy.perceptionSectionSubtitle, color = LunariumColors.Muted.copy(alpha = 0.88f), fontSize = 11.5.sp, lineHeight = 15.5.sp)
             Spacer(Modifier.height(9.dp))
 
             Surface(color = theme.trackBg, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, border), modifier = Modifier.fillMaxWidth()) {

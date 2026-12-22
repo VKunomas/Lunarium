@@ -327,6 +327,7 @@ fun PersonalProfileSection(
                 onBirthYmdChange(String.format(Locale.US, "%04d-%02d-%02d", y, m, d))
             },
             onDismiss = { showBirthDateDialog = false },
+            theme = LocalSettingsTheme.current,
         )
     }
 }

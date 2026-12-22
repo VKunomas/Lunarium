@@ -22,7 +22,7 @@ internal const val SETTINGS_THEME_TWEEN_MS = 380
  * Text colors are deliberately NOT part of the tint so contrast stays crisp.
  */
 @Immutable
-internal data class SettingsTheme(
+data class SettingsTheme(
     val glass: Color,
     val glow: Color,
     val cardGlass: Color,

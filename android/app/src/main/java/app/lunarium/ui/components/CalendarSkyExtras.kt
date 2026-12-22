@@ -19,10 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,7 +50,8 @@ fun calendarDayTintColor(marker: CalendarDaySkyMarker?): Color? = when {
     marker.hasBloodMoon -> Color(0x3AD9533F)
     marker.hasSupermoon -> Color(0x2EF5C869)
     marker.hasBlueMoon -> Color(0x3069C3FF)
-    marker.hasEclipse || marker.hasMeteorPeak || marker.hasConjunction -> Color(0x28D8C89E)
+    marker.hasMeteorPeak -> CalendarMeteorCellTint
+    marker.hasEclipse || marker.hasConjunction -> Color(0x28D8C89E)
     else -> null
 }
 
@@ -60,6 +59,7 @@ fun calendarHeroEventColor(marker: CalendarDaySkyMarker?): Color = when {
     marker?.hasBloodMoon == true -> Color(0xFFE05A47)
     marker?.hasSupermoon == true -> Color(0xFFF5C869)
     marker?.hasBlueMoon == true -> Color(0xFF69C3FF)
+    marker?.hasMeteorPeak == true -> CalendarMeteorLabelColor
     marker?.hasAnyDot == true -> LunariumColors.AccentGold
     else -> LunariumColors.Muted
 }
@@ -196,8 +196,6 @@ private fun CalendarHeroPhaseMatchSlot(
     Box(modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
         if (alignmentPercent != null && alignmentFraction != null) {
             val isMystic = perceptionMode == PerceptionMode.MYSTIC
-            val stops = if (isMystic) listOf(Color(0xFFC88B38), Color(0xFFE7C678), Color(0xFFF7E4AE))
-            else listOf(Color(0xFFB98A3E), Color(0xFFDFC178), Color(0xFFF4E2B0))
             Column(modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = calendarPhaseMatchLabel(perceptionMode, alignmentPercent, lang),
@@ -208,22 +206,7 @@ private fun CalendarHeroPhaseMatchSlot(
                     val cr = CornerRadius(size.height * 0.5f)
                     drawRoundRect(color = Color(0x16FFFFFF), size = Size(size.width, size.height), cornerRadius = cr)
                     val fillW = size.width * computeCalendarHeroBarFillFraction(alignmentFraction, size.width, 10.dp.toPx())
-                    if (fillW > 0.5f) {
-                        val glowPad = (if (isMystic) 1.5.dp else 1.2.dp).toPx()
-                        val glowH = size.height + glowPad * 2f
-                        drawRoundRect(Color(0xFFF2CF70).copy(alpha = if (isMystic) 0.24f else 0.17f), Offset(-glowPad * 0.4f, -glowPad), Size(fillW + glowPad * 0.8f, glowH), CornerRadius(glowH * 0.5f))
-                        drawRoundRect(Brush.horizontalGradient(0f to stops[0], 0.56f to stops[1], 1f to stops[2], startX = 0f, endX = fillW), size = Size(fillW, size.height), cornerRadius = cr)
-                        val capR = size.height * 0.5f
-                        val tip = Offset((fillW - capR).coerceIn(0f, (size.width - capR).coerceAtLeast(0f)), capR)
-                        val haloR = (if (isMystic) 5.0.dp else 4.5.dp).toPx()
-                        val haloBrush = Brush.radialGradient(
-                            0f to Color(0xFFFFF7D8).copy(alpha = if (isMystic) 0.72f else 0.62f),
-                            0.45f to Color(0xFFFFE496).copy(alpha = if (isMystic) 0.28f else 0.22f),
-                            1f to Color.Transparent, center = tip, radius = haloR,
-                        )
-                        drawCircle(brush = haloBrush, radius = haloR, center = tip)
-                        drawCircle(color = Color(0xFFFFF7DF), radius = 2.0.dp.toPx(), center = tip)
-                    }
+                    if (fillW > 0.5f) drawCalendarResonanceBar(0f, 0f, fillW, size.height, isMystic)
                 }
             }
         }

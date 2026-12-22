@@ -4,7 +4,7 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-def testBuildLetter = (project.findProperty("testBuildLetter") ?: "i").toString().trim()
+def testBuildLetter = (project.findProperty("testBuildLetter") ?: "j").toString().trim()
 def ksPath = System.getenv('MOON_KEYSTORE_PATH')
 def ksPass = System.getenv('MOON_KEYSTORE_PASSWORD')
 def ksAlias = System.getenv('MOON_KEY_ALIAS')
