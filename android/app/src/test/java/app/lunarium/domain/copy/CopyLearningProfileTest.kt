@@ -57,7 +57,7 @@ class CopyLearningProfileTest {
         TarotResonanceEvent("e1", 100, "cross", listOf(1), "mystic", null, null, key, emptyList())
 
     @Test
-    fun learningEchoWeightsDecayHalfLife20AndDetailAmplification() {
+    fun learningEchoWeightsPreserveZeroDecayAcrossLongPauseAndAmplifyDetails() {
         val spot = echo(CopyLearningProfile.EMPTY, 100, FeedbackAccuracy.SPOT_ON, LifeAxis.WORK_FOCUS)
         assertEquals(BetaCount(2.0, 1.0), spot.axes.get("WORK_FOCUS"))
         assertEquals(BetaCount(2.0, 1.0), spot.triggers.get("PHYSICAL"))
@@ -70,11 +70,14 @@ class CopyLearningProfileTest {
         assertEquals(2.0, topic.forms.get("QUESTION").beta, 1e-9)
         val energy = echo(CopyLearningProfile.EMPTY, 100, FeedbackAccuracy.DIFFERENT, LifeAxis.WORK_FOCUS, FeedbackDetail.ENERGY)
         assertEquals(2.6, energy.triggers.get("PHYSICAL").beta, 1e-9)
-        // 20 days later the old excess over the prior halves (1.0 -> 0.5), then a new signal lands.
-        val later = echo(spot, 120, FeedbackAccuracy.SPOT_ON, LifeAxis.BODY_RHYTHM)
-        assertEquals(1.5, later.axes.get("WORK_FOCUS").alpha, 1e-9)
-        assertEquals(2.0, later.axes.get("BODY_RHYTHM").alpha, 1e-9)
-        assertEquals(120, later.lastUpdateDay)
+        // 30 days and 180 days later old anchor weight is preserved with 0% calendar decay.
+        val after30 = echo(spot, 130, FeedbackAccuracy.SPOT_ON, LifeAxis.BODY_RHYTHM)
+        assertEquals(2.0, after30.axes.get("WORK_FOCUS").alpha, 1e-9)
+        assertEquals(2.0, after30.axes.get("BODY_RHYTHM").alpha, 1e-9)
+        val after180 = echo(spot, 280, FeedbackAccuracy.SPOT_ON, LifeAxis.BODY_RHYTHM)
+        assertEquals(2.0, after180.axes.get("WORK_FOCUS").alpha, 1e-9)
+        assertEquals(180, after180.daysSinceLastActive(460))
+        assertEquals(280, after180.lastUpdateDay)
     }
 
     @Test
@@ -138,7 +141,7 @@ class CopyLearningProfileTest {
         assertEquals(p, CopyLearningCodec.decode(CopyLearningCodec.encode(p)))
         assertEquals(CopyLearningCodec.encode(p), CopyLearningCodec.encode(CopyLearningCodec.decode(CopyLearningCodec.encode(p))))
         assertTrue(p.tarot.cells.size <= CopyLearningProfile.TAROT_CAPACITY)
-        for (garbage in listOf(null, "", "  ", "L1|x", "zzz", "L1|a|b|c|d|e|f|g", "L9|1|1|~|~|~|~|~")) {
+        for (garbage in listOf(null, "", "  ", "L1|x", "L2|x", "zzz", "L1|a|b|c|d|e|f|g", "L2|a|b|c|d|e|f|g|h", "L9|1|1|~|~|~|~|~")) {
             assertEquals(CopyLearningProfile.EMPTY, CopyLearningCodec.decode(garbage))
         }
         assertEquals(CopyLearningProfile.EMPTY, CopyLearningCodec.decode(CopyLearningCodec.encode(CopyLearningProfile.EMPTY)))

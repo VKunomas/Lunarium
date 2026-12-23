@@ -171,7 +171,7 @@ object LunariumModalHelpCopy {
 
             ModalHelpTopic.MOON_DANCE -> if (isRu) {
                 "Танец Луны" to
-                    "Наблюдайте в реальном масштабе, как за месяц меняются фаза, видимый размер и лёгкое покачивание либрации Луны. Используйте паузу, замедление 0.5× и ползунок внизу, чтобы рассмотреть любой миг."
+                    "Наблюдайте в реальном масштабе, как за месяц меняются фаза, видимый размер и лёгкое покачивание либрации Луны. Используйте паузу, замедление 0,5× и ползунок внизу, чтобы рассмотреть любой миг."
             } else {
                 "Moon Dance" to
                     "Watch a full lunar month unfold as phase, apparent size, and gentle libration tilt shift together. Use pause, 0.5× speed, or the lower scrubber to linger on any moment."

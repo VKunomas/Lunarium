@@ -1,4 +1,4 @@
-<!-- ideas-index: K-10i:1, K-10j:3, K-08a:8, K-08b:4, K-08c:1, K-09:3, K-11:1, v2.0+:2 -->
+<!-- ideas-index: K-10i:1, K-10j:3, K-10n:1, K-08a:8, K-08b:4, K-08c:1, K-09:3, K-11:1, v2.0+:2 -->
 # План реализации — Lunarium Native Kotlin (`1.1.x`)
 
 **Архитектор:** `gemini-4-neon-high` · **Исполнители:** `gemini-helium-high` (`_agents/profile.json`)
@@ -7,7 +7,7 @@
 ## Правила
 1. Разведка — `scout`, правки и проверки — `executor` по паспорту (`_plan/runs/<conv_id>/`). `inherit`/`self` запрещён.
 2. Новые `.kt`: `<=300` зелёная / `301–400` жёлтая / `>400` красная. `domain/astronomy` — без Android, с JVM-тестами.
-3. **100% офлайн (`D-11`):** 0 `INTERNET`/`REQUEST_INSTALL_PACKAGES` (`verify_apk.py`). APK: `<=8.0 MiB` до `1.0.8`, `~12 MiB` в `K-10j`.
+3. **100% офлайн (`D-11`):** 0 `INTERNET`/`REQUEST_INSTALL_PACKAGES` (`verify_apk.py`). Защитный предел APK: `<=16 MiB` (порог `8 MiB` снят под крупные карты Таро, ориентир `10–12+ MiB`).
 4. **Бренд/версии (`D-05`, `D-12`):** `app.lunarium`, `archive/v1-web`, цикл `1.0.9 -> 1.1.x -> 1.2.x`.
 5. **Toolchain (`D-06`):** `scripts/gradle_local.sh` (`.toolchain/`, `--offline`, 16 ядер + RTX A2000).
 6. **Ритм (Вариант 1):** `1.0.1`–`1.0.8` (`vc 9`) выпущены; `1.0.9` (`K-10j` 1–2.7, `K-10k` `6f7968b`, `491/491`). `K-10j` 3–4 — rolling non-blocking. Очередь: `1.1.0` (`K-10l`->`K-10m`) -> `1.1.1` (`K-10n`) -> `1.1.2` (`K-08a`) -> `1.1.3+ / 1.2.x`.
@@ -45,11 +45,11 @@
 - `✓` **K-10h** — [Млечный Путь, Планетарий (`1.0.7`)](tasks/K-10h-immersion-my-moon-hook-and-milky-way.md)
 - `✓` **K-10h.1** — [100% офлайн, 3D-компас, модалки (`1.0.8`)](tasks/K-10h1-tab-harmony-unified-modals-and-welcome.md)
 - `✓` **K-10i** — [Релиз `1.0.8` (`vc 9`, `315/315`, `7.57 MiB`): сиинг, хром Спутника-1](tasks/K-10i-compass-sputnik-widget-glass-telescope.md) `[ideas: 1]`
-- `▷` **K-10j** — [Таро `2×`, лупа: 1–2.7 `✓` (`1cd8d41`); Э3 эталон `v25`/`v24` (`1909->v23->шёпот цвета`) зафиксирован](tasks/K-10j-tarot-2x-mechanics-copy-and-loupe.md) `[ideas: 3]`
+- `▷` **K-10j** — [Таро `2×`, лупа: 1–2.7 `✓` (`1cd8d41`); Э3 эталон `v39b` (храмовый порог + единый свод красок: Жрица + Башня) на приёмке](tasks/K-10j-tarot-2x-mechanics-copy-and-loupe.md) `[ideas: 3]`
 - `▷` **K-10k** — [Вариативность текстов/открытия: В1–4 `✓` (`6f7968b`, `1.0.9-test.k`, `491/491`), тест на телефоне](tasks/K-10k-widget-and-tips-copy-variability-audit.md)
 - `✓` **K-10l** — [(`1.1.0` В1) Таро практиков: физ. колода, 180°, 14-дн. ретроспектива, `D-14` (`1.0.9-test.y`, `519/519`, `7.92 MiB`, `APK_OK`)](tasks/K-10l-tarot-practitioner-tools.md)
-- `■` **K-10m** — [(`1.1.0` В2) Смысловое ядро + QA RU: сдвиг, заметки, `LensManifest`, `RussianCopyLintTest`](tasks/K-10m-semantic-copy-core-and-russian-qa.md)
-- `■` **K-10n** — [(`1.1.1`) Бэкап `.lunarium` SAF (`minSdk 24`, 0 разр.) + `.md`](tasks/K-10n-local-encrypted-backup.md)
+- `▷` **K-10m** — [(`1.1.0` В2) Смысловое ядро + QA RU: сдвиг, заметки, `LensManifest`, `RussianCopyLintTest`, `D-13` (`1.0.9-test.aa`, `536/536`, `7.95 MiB`, `APK_OK`, тест на телефоне)](tasks/K-10m-semantic-copy-core-and-russian-qa.md)
+- `■` **K-10n** — [(`1.1.1`) Бэкап `.lunarium` SAF (`minSdk 24`, 0 разр.) + `.md`](tasks/K-10n-local-encrypted-backup.md) `[ideas: 1]`
 - `■` **K-08a** — [(`1.1.2`) Спутник «Цветок / Кристалл» (ненаказывающий, слева от Планетария, поверх `K-10m`)](tasks/K-08a-living-rewards-and-moon-flower.md) `[ideas: 8]`
 
 ## Фаза 4 — Окружение, темы, «Мир Луны» и полировка (`1.1.3+ / 1.2.x`)

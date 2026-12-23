@@ -243,6 +243,35 @@ class PushCopyVariabilityTest {
             assertFalse("Receiver must not read config.pureAstronomy", "config.pureAstronomy" in code)
             assertFalse("Receiver must not read profile.pureAstronomy", "profile.pureAstronomy" in code)
             assertTrue("Receiver must read profile.perceptionMode", "profile.perceptionMode" in code)
+            assertTrue("Receiver must use formatCountdownLead", "formatCountdownLead" in code)
         }
+    }
+
+    @Test
+    fun countdownLeadRuDecimalsAndAntiAdviceRatioPass() {
+        val ruNotif = notificationCopyFor(AppLanguage.RU)
+        assertEquals("за 12 ч", ruNotif.formatLead(12, AppLanguage.RU))
+        assertEquals("за сутки", ruNotif.formatLead(24, AppLanguage.RU))
+        assertEquals("через 12 ч", ruNotif.formatCountdownLead(12, AppLanguage.RU))
+        assertEquals("через сутки", ruNotif.formatCountdownLead(24, AppLanguage.RU))
+        assertEquals("уже сейчас", ruNotif.formatCountdownLead(0, AppLanguage.RU))
+        val body = ruNotif.notificationBody(
+            app.lunarium.domain.astronomy.LunarReminderCategory.FULL_MOON,
+            1_798_137_000_000L,
+            12,
+            AppLanguage.RU,
+        )
+        assertTrue(body.contains("через 12 ч"))
+        assertFalse(body.contains("наступит за "))
+
+        val ruAstro = PushCopyEngine.selectDailyPush(
+            CopySurface.PUSH_AM, contextFor(9_500, 42L, baseDay, PerceptionMode.SCIENCE),
+            PerceptionMode.SCIENCE, AppLanguage.RU, astroFor(1),
+        )
+        assertFalse("RU push must not use decimal dot: ${ruAstro.body}", Regex("\\d\\.\\d").containsMatchIn(ruAstro.body))
+
+        val anti = PushCopyEngine.poolFor(AppLanguage.RU).personalBodies.filter { it.form == CopySpeechForm.ANTI_ADVICE }
+        val neCount = anti.count { it.text.startsWith("Не ") }
+        assertTrue("ANTI_ADVICE 'Не ' ratio $neCount/${anti.size} exceeds 45%", neCount * 100 <= anti.size * 45)
     }
 }

@@ -99,12 +99,12 @@ internal fun LunarTarotSpreadReadingPanel(
                 LunariumVectorArrow(LunariumArrowDirection.Left, LunariumColors.AccentGold, sizeDp = 13.dp, strokeWidthDp = 1.7.dp)
                 Text(
                     text = if (reading.isPhysicalDeck) secondaryActionLabel else if (lang == AppLanguage.RU) "К раскладам" else "Spreads",
-                    color = LunariumColors.AccentGold, fontSize = 12.5.sp, fontWeight = FontWeight.Medium,
-                    maxLines = 1, overflow = TextOverflow.Clip,
+                    color = LunariumColors.AccentGold, fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium,
+                    maxLines = 2, overflow = TextOverflow.Clip,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(spreadMeta.title, color = palette.muted, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Clip)
+                Text(spreadMeta.title, color = palette.muted, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Clip)
                 if (reading.isPhysicalDeck) TarotInfoBadge(LunarTarotPractitionerCopy.physicalDeckBadge(lang))
             }
         }

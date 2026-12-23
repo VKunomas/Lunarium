@@ -1,15 +1,14 @@
 # K-10m — Семантическое ядро, голос «Тёплый друг» и QA русского (`1.1.0`, Волна 2)
 
 ## Live Handoff Block
-- **Status:** `■` queued (Волна 2 `1.1.0` — персонализация, голос и системный ремонт RU)
-- **Stop Point:** Все 4 офлайн-практики, детекция сдвига, `LensManifest` и аудит RU-дефектов утверждены владельцем.
-- **Previous Baseline:** `K-10k` (`6f7968b`, `491/491` тестов, кодек `207` Б) + `K-10l` (Волна 1 `1.1.0`).
-- **Target Release:** `1.1.0` (`Lunarium-Test.apk` первой по `D-10`).
-- **Core Constraint:** 100% офлайн, pure Kotlin, ноль внешних ML/NLP SDK, профиль `< 4 КБ`.
-- **Next Concrete Step:** Заморозить `LensManifest`, `RussianMorphology`, `ShiftAwareLearning` и `RuNoteSemanticAnalyzer`, распараллелить 3 трека (`workspace: "share"`), прогнать `100×365` + `RussianCopyLintTest` + `:app:assembleLocalTest` + `verify_apk.py`.
+- **Status:** `▷` in progress (Волна 2.1 завершена: весь P0 план ядра + все 4 литературных аудита Carbon Medium + лимит APK `16 MiB` + `536/536` тестов + свежий `Lunarium-Test.apk` `1.0.9-test.aa` готовы к проверке на телефоне)
+- **Stop Point:** Сборка `1.0.9-test.aa` (`7.95 MiB` / `16 MiB`, `APK_OK`) и полный прогон проверок зелёные (`536/536` unit-тестов, `RU_STYLE_LINT_OK` `1743` строк, `PUSH_MATRIX_LINT_OK` `10080` рендеров, `ANTI_ADVICE` «Не » `27.3%`, `READABILITY_D13_OK` `0` нарушений, `K10K_LEARN_OK` `lift_pp=44.11`, `K03_STATIC_OK` `368` файлов, max `400` строк). Выполнены все пункты P0 из `core-upgrade-plan-carbon.md` (единый `CopyContextLoader`, `CopyVoicePolicy` на всех 4 поверхностях включая вердикт, `SalienceCompactLines`, строгий мистический пул виджетов RU+EN, `PushTemplateGuard`, `goAsync()` + хуки обновления виджетов) и все правки из 4 файлов `audit-*.md`.
+- **APK Size Policy Update (owner):** Защитный предел в `scripts/verify_apk.py` поднят до `16 MiB` (`16_777_216` байт).
+- **Next Concrete Step:** Проверить `android/app/build/outputs/apk/localTest/Lunarium-Test.apk` (`1.0.9-test.aa`) на телефоне (голос, смягчение при усталости, строгий мистический виджет, пуши и свежие русские тексты); после одобрения владельца — `! коммит` K-10m (строго без файлов `K-10j`), при необходимости сборка релиза `1.1.0` и переход к `K-08a`.
+- **Previous Baseline:** `K-10l` (`d22c1a1`, `519/519`); рабочее дерево содержит незакоммиченные правки K-10m Волны 2 + 2.1 (`K-10j` не трогалась).
 - **Prepares For:** `K-08a` (`CopySurface.COMPANION` и экстрактивное зеркало слов).
 - **Hard Rules:** Родной RU пишется первым (без дословного EN->RU); вежливое нейтральное «вы» (не «Вы», без мужского рода на «вы»); сквозной стандарт читаемости без обрезки слов `D-13` (все экраны + все виджеты, `360 dp`, шрифт `1.15–1.2×`, RU/EN); `.kt <= 400` строк (цель `<= 300`).
-- **Verification Gate:** `:app:testDebugUnitTest` (`100×365` + `RussianCopyLintTest`), `verify_k02_static.py`, `:app:assembleLocalTest`, `verify_apk.py`.
+- **Verification Gate:** `:app:testDebugUnitTest` (`536/536`, включая `RussianCopyLintTest`, `RussianCopyStyleAndMatrixLintTest`, `CrossSurfaceCopyBehaviorTest`, `ReadabilityBudgetD13Test`, `100×365`), `verify_k02_static.py`, `:app:assembleLocalTest` (`1.0.9-test.aa`), `verify_apk.py` (`16 MiB`).
 
 ---
 
@@ -39,9 +38,9 @@
 - **B (Контент/UI):** фикс всех RU-дефектов, аудит и укорачивание длинных строк в виджетах (`WidgetCopyPoolsRu.kt`, `WidgetStrings.kt`) и UI-заголовках/кнопках (`D-13`), пуши, `WAVES_MYSTIC`, стартовый голос с превью, перенос хардкода.
 - **C (QA):** `RussianCopyLintTest` (включая бюджеты длины всех экранов и Glance-виджетов), обновление `100×365`, тесты паузы/сдвига/смягчения.
 
-- [ ] 30-дневная пауза не роняет веса; реальный сдвиг перевешивает профиль.
-- [ ] Стеммер pure Kotlin (`<= 100 КБ`), цитаты в кавычках, смягчение при тревоге/усталости работает.
-- [ ] Голос в Настройках с превью, `LensManifest` и чистый `WAVES_MYSTIC` внедрены.
-- [ ] Проведён аудит `WidgetCopyPoolsRu.kt`, `WidgetStrings.kt` и заголовков/кнопок всех экранов — предсуществующие обрезки слов `…` устранены (`D-13`).
-- [ ] `RussianCopyLintTest` проверяет жёсткие бюджеты длины строк для **всех** экранов (Небо, Календарь, Атлас, Моя Луна, Планетарий, Настройки, Таро) и **всех** Glance-виджетов (Today Phase, Week Ahead, Full Moon Countdown) в RU и EN, предотвращая обрезку в `…` на `360 dp` + `1.15–1.2×`.
-- [ ] `RussianCopyLintTest` = `0` нарушений; `:app:testDebugUnitTest`, `100×365`, `verify_k02_static.py`, `:app:assembleLocalTest`, `verify_apk.py` зелёные.
+- [x] 30-дневная пауза не роняет веса; реальный сдвиг перевешивает профиль.
+- [x] Стеммер pure Kotlin (`<= 100 КБ`), цитаты в кавычках, смягчение при тревоге/усталости работает.
+- [x] Голос в Настройках с превью, `LensManifest` и чистый `WAVES_MYSTIC` внедрены.
+- [x] Проведён аудит `WidgetCopyPoolsRu.kt`, `WidgetStrings.kt` и заголовков/кнопок всех экранов — предсуществующие обрезки слов `…` устранены (`D-13`).
+- [x] `RussianCopyLintTest` + `ReadabilityBudgetD13Test` проверяют жёсткие бюджеты длины строк для **всех** экранов (Небо, Календарь, Атлас, Моя Луна, Планетарий, Настройки, Таро) и **всех** Glance-виджетов (Today Phase, Week Ahead, Full Moon Countdown) в RU и EN, предотвращая обрезку в `…` на `360 dp` + `1.15–1.2×`.
+- [x] `RussianCopyLintTest` + `RussianCopyStyleAndMatrixLintTest` (`10080` рендеров, `1743` стилевых проверок, «Не » `27.3%`) + `CrossSurfaceCopyBehaviorTest` = `0` нарушений; `:app:testDebugUnitTest` (`536/536`), `100×365`, `verify_k02_static.py`, `:app:assembleLocalTest` (`1.0.9-test.aa`, `7.95 MiB`), `verify_apk.py` (`16 MiB`, `APK_OK`) зелёные.

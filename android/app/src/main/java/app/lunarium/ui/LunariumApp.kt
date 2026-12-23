@@ -55,7 +55,7 @@ fun LunariumApp(
     LaunchedEffect(Unit) {
         if (!observatoryLaunchRecorded) {
             observatoryLaunchRecorded = true
-            val (count, tapped) = UserProfilePrefs.recordObservatoryIconLaunch(context); app.lunarium.notifications.LunarReminderPrefs.recordAppVisit(context)
+            val (count, tapped) = UserProfilePrefs.recordObservatoryIconLaunch(context); app.lunarium.notifications.LunarReminderPrefs.recordAppVisit(context); LunariumWidgetUpdater.updateAll(context)
             observatoryAccentMode = if (reducedMotion) OnboardingAccentMode.NONE else evaluateOnboardingAccent(count, tapped)
         }
     }
@@ -289,7 +289,7 @@ fun LunariumApp(
                                     guidanceVoice = userProfile.guidanceVoice, onOpenSettings = { showSettings = true },
                                     onActiveLensChange = { activeMyMoonLens = it }, onVerdictQuoteReady = { latestVerdictQuote = it },
                                     onOpenBreathing = { mode -> selectedBreathingMode = mode; activeMyMoonSheet = MyMoonSheetKind.BREATHING },
-                                    onJournalEntriesChanged = { count -> journalCount = count; journalRefreshTick++ },
+                                    onJournalEntriesChanged = { count -> journalCount = count; journalRefreshTick++; LunariumWidgetUpdater.updateAll(context) },
                                     onBirthYmdSaved = { ymd -> userProfile = UserProfilePrefs.saveBirthYmd(context, ymd); LunarAlarmScheduler.reschedule(context); LunariumWidgetUpdater.updateAll(context) },
                                     onOpenSheet = { kind, eval, ymd -> if (kind == MyMoonSheetKind.TAROT_DETAIL) activeTarotLaunch = TarotSanctuaryLaunch(); activeMyMoonEval = eval; activeMyMoonYmd = ymd; activeMyMoonSheet = kind },
                                     onOpenTarotSanctuary = { eval, ymd, launch -> activeMyMoonEval = eval; activeMyMoonYmd = ymd; activeTarotLaunch = launch; activeMyMoonSheet = MyMoonSheetKind.TAROT_DETAIL },
@@ -337,8 +337,8 @@ fun LunariumApp(
                     onDismissCalendarOverlay = { overlayEpochMillis = null },
                     onDismissSecrets = { showSecrets = false },
                     onDismissMyMoonSheet = { activeMyMoonSheet = null },
-                    onJournalChanged = { count -> journalCount = count; journalRefreshTick++ },
-                    onCalibrationChanged = { calibrationRefreshTick++ },
+                    onJournalChanged = { count -> journalCount = count; journalRefreshTick++; LunariumWidgetUpdater.updateAll(context) },
+                    onCalibrationChanged = { calibrationRefreshTick++; LunariumWidgetUpdater.updateAll(context) },
                     onOpenBreathing = { mode -> selectedBreathingMode = mode; activeMyMoonSheet = MyMoonSheetKind.BREATHING },
                     onOpenTarotFromCalibration = { eval, ymd, snap -> activeMyMoonEval = eval; activeMyMoonYmd = ymd; activeTarotLaunch = TarotSanctuaryLaunch(TarotSanctuaryTab.SPREADS, TarotSpreadKind.MOMENT_PULSE, snap); activeMyMoonSheet = MyMoonSheetKind.TAROT_DETAIL },
                     showWelcome = showWelcomeOverlay,

@@ -115,8 +115,9 @@ fun SettingsAccordionCard(
                             text = title,
                             color = LunariumColors.Text,
                             fontSize = 14.sp,
+                            lineHeight = 18.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
@@ -157,7 +158,8 @@ fun SettingsAccordionCard(
                             text = summary,
                             color = LunariumColors.Muted,
                             fontSize = 12.sp,
-                            maxLines = 1,
+                            lineHeight = 15.5.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -231,7 +233,7 @@ internal fun SettingsGridChip(label: String, selected: Boolean, modifier: Modifi
         modifier = modifier,
     ) {
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (selected) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1)
+            Text(label, color = if (selected) LunariumColors.Text else LunariumColors.Muted, fontSize = 12.sp, lineHeight = 14.5.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -286,6 +288,6 @@ private fun AboutLinkButton(label: String, url: String, modifier: Modifier = Mod
         border = BorderStroke(1.dp, theme.accent.copy(alpha = 0.65f)),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(label, color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = theme.accent, fontSize = 12.sp, lineHeight = 14.5.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

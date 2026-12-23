@@ -30,6 +30,7 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.theme.LunariumColors
+import app.lunarium.widget.LunariumWidgetUpdater
 
 /**
  * Calm 1-tap reset row for the offline text-learning profile inside Settings > Personal.
@@ -68,8 +69,9 @@ internal fun SettingsLearningResetRow(
                     text = MyMoonK10gCopy.learningResetTitle(lang),
                     color = LunariumColors.Text,
                     fontSize = 13.5.sp,
+                    lineHeight = 17.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -88,8 +90,9 @@ internal fun SettingsLearningResetRow(
                     text = statusText,
                     color = if (justReset) theme.accent else LunariumColors.Muted,
                     fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = if (justReset) FontWeight.Medium else FontWeight.Normal,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
@@ -97,6 +100,7 @@ internal fun SettingsLearningResetRow(
                     onClick = {
                         LunariumHaptics.tickSoftTap(view)
                         copyStore.resetLearningProfile()
+                        LunariumWidgetUpdater.updateAll(context)
                         signalCount = 0
                         justReset = true
                     },

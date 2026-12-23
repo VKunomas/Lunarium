@@ -123,8 +123,9 @@ fun LunarJournalSheet(
                     text = copy.journalTitle,
                     color = LunariumColors.AccentGold,
                     fontSize = 19.sp,
+                    lineHeight = 23.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
@@ -202,7 +203,7 @@ private fun JournalEntryRow(entry: LunarJournalEntry, strings: LunariumStrings, 
             MiniMoonCanvas(phase = moonInfo.phase, illum = entry.illumPercent / 100.0, size = 34.dp)
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("$dateText · $dayText", color = palette.secondary, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
+                    Text("$dateText · $dayText", color = palette.secondary, fontSize = 11.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
                     Surface(color = palette.badgeBg, shape = RoundedCornerShape(999.dp), border = BorderStroke(0.5.dp, LunariumColors.AccentGold.copy(alpha = 0.35f))) {
                         Text(moodText, color = LunariumColors.AccentGold, fontSize = 10.5.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
                     }

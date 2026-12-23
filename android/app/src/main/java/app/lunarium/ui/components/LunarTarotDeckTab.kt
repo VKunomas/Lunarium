@@ -176,13 +176,13 @@ private fun DeckElementPill(label: String, selected: Boolean, modifier: Modifier
         color = if (selected) palette.badgeBg else palette.insetSurface,
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(0.85.dp, if (selected) LunariumColors.AccentGold.copy(alpha = 0.72f) else palette.innerBorder),
-        modifier = modifier.height(36.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.heightIn(min = 36.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick),
     ) {
-        Box(Modifier.fillMaxSize().padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 color = if (selected) LunariumColors.AccentGold else palette.secondary,
-                fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, softWrap = false,
+                fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, softWrap = true,
                 overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )

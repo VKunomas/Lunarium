@@ -71,8 +71,8 @@ fun SettingsPerceptionModeCard(
                             Text(
                                 text = perceptionModeLabel(entry, lang),
                                 color = if (selected) accent else LunariumColors.Muted,
-                                fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }

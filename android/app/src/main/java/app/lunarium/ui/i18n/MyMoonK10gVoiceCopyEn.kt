@@ -7,18 +7,24 @@ import app.lunarium.domain.astronomy.ProfileGender
 
 internal object MyMoonK10gVoiceCopyEn {
     fun voiceTitle(voice: GuidanceVoice): String = when (voice) {
-        GuidanceVoice.PRECISE -> "Precise"
-        GuidanceVoice.WARM -> "Warm"
-        GuidanceVoice.FOCUSED -> "Focused"
+        GuidanceVoice.PRECISE -> "Contemplative"
+        GuidanceVoice.WARM -> "Warm Friend"
+        GuidanceVoice.FOCUSED -> "Short & Clear"
     }
 
     fun voiceDescription(voice: GuidanceVoice): String = when (voice) {
         GuidanceVoice.PRECISE ->
-            "Unvarnished psychological clarity. Connects today's Moon, your personal cycles, and subtle inner patterns without fluff."
+            "Calm, reflective tone — subtle links between the Moon, your rhythm, and the moment."
         GuidanceVoice.WARM ->
-            "Empathetic, unhurried guidance. Honors your current state under today's Moon, eases pressure, and offers one kind step forward."
+            "Kind, unhurried tone with zero pressure — like a quiet friend right by your side."
         GuidanceVoice.FOCUSED ->
-            "Grounded clarity for decisions and action. Cuts through noise, leans on your strongest lunar window, and sets a clear next move."
+            "Brief and direct — what matters today and one clear step without the noise."
+    }
+
+    fun voicePreview(voice: GuidanceVoice): String = when (voice) {
+        GuidanceVoice.PRECISE -> "\"Light returns slowly; in the quiet, what matters most grows clear.\""
+        GuidanceVoice.WARM -> "\"Today feels steady for you — keep your own unhurried pace.\""
+        GuidanceVoice.FOCUSED -> "\"One clear priority today. Everything else can wait.\""
     }
 
     fun windowTitle(window: IntradayLunarWindow): String = when (window) {

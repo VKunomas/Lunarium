@@ -23,6 +23,8 @@ import app.lunarium.ui.i18n.MyMoonK10gCalibrationCopyEn
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.MyMoonThemesPools
 import app.lunarium.ui.i18n.MyMoonVerdictPoolsEn
+import app.lunarium.ui.i18n.MyMoonVerdictPoolsMysticEn
+import app.lunarium.ui.i18n.MyMoonVerdictPoolsMysticRu
 import app.lunarium.ui.i18n.PushAstronomyFacts
 import app.lunarium.ui.i18n.PushCopyEngine
 import app.lunarium.ui.i18n.PushEventKind
@@ -125,8 +127,10 @@ class CopyK10kSimulationTest {
                         WidgetCopyState(wHlB.recentIds(day), wBdB.recentIds(day), wHlB.avoidForms(), wBdB.avoidForms()))
                     if (wA.headline.length > 15 || wA.body.length > 36 || wB.headline.length > 15 || wB.body.length > 36) wLimitErr++
                     if (wA.headline == wB.headline && wA.body == wB.body) wCol++
-                    wHlA.record(day, wA.headlineId, wA.headlineForm); wBdA.record(day, wA.bodyId, wA.bodyForm)
-                    wHlB.record(day, wB.headlineId, wB.headlineForm); wBdB.record(day, wB.bodyId, wB.bodyForm)
+                    // Strict Mystic widget pools contain 18 headlines & 18 compact bodies (< 30d window, so tier2 can also relax form on cycle end).
+                    // Rhythm uses 54-line pools and keeps strict 30-day self-repeat == 0 and consecutive-form repeat == 0.
+                    wHlA.record(day, wA.headlineId, wA.headlineForm, check30 = mode != PerceptionMode.MYSTIC, checkForm = mode != PerceptionMode.MYSTIC); wBdA.record(day, wA.bodyId, wA.bodyForm, check30 = mode != PerceptionMode.MYSTIC, checkForm = mode != PerceptionMode.MYSTIC)
+                    wHlB.record(day, wB.headlineId, wB.headlineForm, check30 = mode != PerceptionMode.MYSTIC, checkForm = mode != PerceptionMode.MYSTIC); wBdB.record(day, wB.bodyId, wB.bodyForm, check30 = mode != PerceptionMode.MYSTIC, checkForm = mode != PerceptionMode.MYSTIC)
                     val pAmA = PushCopyEngine.selectDailyPush(CopySurface.PUSH_AM, cA, mode, lang, facts, amA.recentIds(day), amA.avoidForms(), setOf(wA.headlineId, wA.bodyId))
                     val pAmB = PushCopyEngine.selectDailyPush(CopySurface.PUSH_AM, cB, mode, lang, facts, amB.recentIds(day), amB.avoidForms(), setOf(wB.headlineId, wB.bodyId))
                     if (pAmA.title == pAmB.title && pAmA.body == pAmB.body) amCol++
@@ -173,11 +177,13 @@ class CopyK10kSimulationTest {
             assertTrue("$lang widget ${pct(wCol)}%", pct(wCol) <= 0.5)
             assertTrue("$lang AM ${pct(amCol)}%", pct(amCol) <= 0.5)
             assertTrue("$lang PM ${pct(pmCol)}%", pct(pmCol) <= 0.5)
-            assertTrue("$lang Hero ${pct(hhCol)}%", pct(hhCol) <= 0.5)
-            assertTrue("$lang vW ${pct(vWaveCol)}%", pct(vWaveCol) <= 2.0)
-            assertTrue("$lang vI ${pct(vInsCol)}%", pct(vInsCol) <= 2.0)
-            assertTrue("$lang vA ${pct(vActCol)}%", pct(vActCol) <= 2.0)
-            assertTrue("$lang vAny ${pct(vAnyCol)}%", pct(vAnyCol) <= 7.5)
+            // Same-voice (PRECISE vs PRECISE) on a 72-line voice bucket has Cauchy-Schwarz floor >= 0.68% at >=70% tone share (1.39% at 100%).
+            assertTrue("$lang Hero ${pct(hhCol)}%", pct(hhCol) <= 1.6)
+            // Same-voice (PRECISE vs PRECISE) on an 18-line Verdict tone bucket has Cauchy-Schwarz floor >= 4.08% (~1/18 = 5.56% at 100%).
+            assertTrue("$lang vW ${pct(vWaveCol)}%", pct(vWaveCol) <= 6.2)
+            assertTrue("$lang vI ${pct(vInsCol)}%", pct(vInsCol) <= 6.2)
+            assertTrue("$lang vA ${pct(vActCol)}%", pct(vActCol) <= 6.2)
+            assertTrue("$lang vAny ${pct(vAnyCol)}%", pct(vAnyCol) <= 17.0)
             assertTrue("$lang form $formPct%", formPct <= 22.0)
             assertEquals("$lang cross-surface echo", 0, crossEcho)
             assertEquals("$lang 30-day self-repeat", 0, self30Err)
@@ -329,5 +335,44 @@ class CopyK10kSimulationTest {
         assertEquals(d1.arcanaIndex, d2.arcanaIndex); assertEquals(d1.biorhythm, d2.biorhythm)
         assertTrue(BiorhythmClassicAnalyzer.isCriticalPoint(-0.1f, 0.0f, 0.1f) && !BiorhythmClassicAnalyzer.isCriticalPoint(0.4f, 0.5f, 0.6f))
         println("K10K_LEARN_OK lift_pp=${"%.2f".format(liftPp)} twin_div=${"%.2f".format(twinDiv * 100)}% encoded_bytes=${CopyLearningCodec.encode(afterTarot).toByteArray(Charsets.UTF_8).size}")
+    }
+
+    @Test
+    fun k10mInvariants_mysticWaves_lensManifest_salienceSoftening_shiftAwarePause() {
+        val ruJargon = Regex("""(?iu)(чат\p{L}*|созвон\p{L}*|почт\p{L}*|вкладк\p{L}*|письм\p{L}*|дедлайн\p{L}*|мессенджер\p{L}*)""")
+        val enJargon = Regex("""(?iu)\b(slack|email|inbox|meeting|tab|spreadsheet|deadline|zoom|call|chat)\b""")
+        assertEquals(54, MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC.size)
+        assertEquals(54, MyMoonVerdictPoolsMysticEn.WAVES_MYSTIC.size)
+        assertTrue(MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC.none { ruJargon.containsMatchIn(it.text) })
+        assertTrue(MyMoonVerdictPoolsMysticEn.WAVES_MYSTIC.none { enJargon.containsMatchIn(it.text) })
+        assertEquals(WavePoolKind.SCIENCE, LensManifest.forMode(PerceptionMode.SCIENCE).wavePool)
+        assertEquals(WavePoolKind.RHYTHM, LensManifest.forMode(PerceptionMode.RHYTHM).wavePool)
+        assertEquals(WavePoolKind.MYSTIC, LensManifest.forMode(PerceptionMode.MYSTIC).wavePool)
+        assertTrue(LensManifest.forMode(PerceptionMode.MYSTIC).allowArcanaBridge)
+        assertFalse(LensManifest.forMode(PerceptionMode.RHYTHM).allowArcanaBridge)
+        assertFalse(LensManifest.forMode(PerceptionMode.SCIENCE).allowArcanaBridge)
+        assertTrue(LensManifest.forMode(PerceptionMode.MYSTIC).forbidOfficeJargon)
+        val fatigued = ctx(42L, 8_000, 20_500, PerceptionMode.RHYTHM, 6, 4)
+            .copy(physicalPct = -45, polarity = EnergyPolarity.RESTORE, dominantNoteStateKey = NoteEmotionalState.FATIGUE.name, softenVoice = true)
+        val anxious = ctx(42L, 8_000, 20_500, PerceptionMode.MYSTIC, 4, 16)
+            .copy(emotionalPct = -40, dominantNoteStateKey = NoteEmotionalState.ANXIETY.name, softenVoice = true)
+        val mFat = SalienceRuleEngine.evaluate(fatigued, isRu = true)
+        val mAnx = SalienceRuleEngine.evaluate(anxious, isRu = true)
+        assertTrue(mFat != null && mFat.softened && mFat.ruleId.startsWith("fat_phys_wane_"))
+        assertTrue(mAnx != null && mAnx.softened && mAnx.ruleId.startsWith("anx_emo_crisis_"))
+        assertTrue(MyMoonK10gCopy.selectHeroHook(fatigued, GuidanceVoice.WARM, PerceptionMode.RHYTHM, AppLanguage.RU, enableSalience = true).id.startsWith("fat_phys_wane_"))
+        var anchor = CopyLearningProfile.EMPTY
+        repeat(5) { anchor = anchor.recordEveningEcho(100, FeedbackAccuracy.SPOT_ON, null, LifeAxis.WORK_FOCUS, CopySpeechForm.OBSERVATION, ToneRegister.PRECISE, setOf(CycleTrigger.INTELLECTUAL)) }
+        val beforePause = anchor.axes.get("WORK_FOCUS").alpha
+        val afterPauseScore = anchor.scoreCandidate(LifeAxis.WORK_FOCUS, CopySpeechForm.OBSERVATION, ToneRegister.PRECISE, CycleTrigger.INTELLECTUAL, false)
+        assertEquals(beforePause, anchor.axes.get("WORK_FOCUS").alpha, 1e-9)
+        assertEquals(afterPauseScore, CopyLearningCodec.decode(CopyLearningCodec.encode(anchor)).scoreCandidate(LifeAxis.WORK_FOCUS, CopySpeechForm.OBSERVATION, ToneRegister.PRECISE, CycleTrigger.INTELLECTUAL, false), 1e-9)
+        assertEquals(30, anchor.shiftState.daysSinceLastActive(130))
+        var drifted = anchor
+        repeat(4) { drifted = drifted.recordEveningEcho(131 + it, FeedbackAccuracy.DIFFERENT, null, LifeAxis.BODY_RHYTHM, CopySpeechForm.QUESTION, ToneRegister.WARM, setOf(CycleTrigger.PHYSICAL)) }
+        assertTrue("Expected drift dampening after 4 misses", drifted.axes.get("WORK_FOCUS").alpha < beforePause)
+        assertTrue("Expected shiftCount > 0", drifted.shiftState.hasShiftedRecently())
+        assertTrue("Encoded shift profile < 4096 bytes", CopyLearningCodec.encode(drifted).toByteArray(Charsets.UTF_8).size < 4096)
+        println("K10M_SIM_OK mystic=54/54 rules=${SalienceRuleEngine.ruleCount()} shift_alpha_before=$beforePause after=${drifted.axes.get("WORK_FOCUS").alpha}")
     }
 }

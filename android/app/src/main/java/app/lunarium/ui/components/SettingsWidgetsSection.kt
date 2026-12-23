@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,8 +147,8 @@ private fun WidgetPreviewCard(
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = title, color = LunariumColors.Text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        text = title, color = LunariumColors.Text, fontSize = 13.5.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
                     if (pinSupported) {
                         OutlinedButton(
@@ -164,8 +165,8 @@ private fun WidgetPreviewCard(
                                     isRu -> "На экран"
                                     else -> "Add to home"
                                 },
-                                color = theme.accent,
-                                fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
+                                color = theme.accent, textAlign = TextAlign.Center,
+                                fontSize = 11.5.sp, lineHeight = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
                             )
                         }
                     }
@@ -209,8 +210,8 @@ private fun TodayWidgetMiniPreview(model: TodayWidgetModel, strings: LunariumStr
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(phaseName, color = LunariumColors.Text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("${model.illumPercent}% · ${formatAgeDays(model.ageDays, strings)}", color = theme.accent.copy(alpha = 0.9f), fontSize = 11.sp, maxLines = 1)
+            Text(phaseName, color = LunariumColors.Text, fontSize = 12.5.sp, lineHeight = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("${model.illumPercent}% · ${formatAgeDays(model.ageDays, strings)}", color = theme.accent.copy(alpha = 0.9f), fontSize = 11.sp, lineHeight = 13.5.sp, maxLines = 2)
         }
     }
 }

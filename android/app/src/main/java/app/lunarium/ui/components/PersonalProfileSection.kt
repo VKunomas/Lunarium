@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.GuidanceVoice
@@ -311,6 +313,15 @@ fun PersonalProfileSection(
                             color = if (selected) LunariumColors.AccentSilver else LunariumColors.Muted,
                             fontSize = 11.5.sp,
                             lineHeight = 15.sp,
+                        )
+                        Text(
+                            text = MyMoonK10gCopy.voicePreview(voice, lang),
+                            color = if (selected) LunariumColors.AccentGold.copy(alpha = 0.88f) else LunariumColors.Muted.copy(alpha = 0.78f),
+                            fontSize = 11.sp,
+                            fontStyle = FontStyle.Italic,
+                            lineHeight = 14.5.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }

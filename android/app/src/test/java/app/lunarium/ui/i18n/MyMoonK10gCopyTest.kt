@@ -73,15 +73,21 @@ class MyMoonK10gCopyTest {
 
     @Test
     fun ownerLockedThreeVoicesAndWave3bLabelsHaveRuEnParity() {
-        assertEquals("Точный", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.RU))
-        assertEquals("Тёплый", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.RU))
-        assertEquals("Собранный", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.RU))
-        assertEquals("Precise", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.EN))
-        assertEquals("Warm", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.EN))
-        assertEquals("Focused", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.EN))
+        assertEquals("Созерцательный", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.RU))
+        assertEquals("Тёплый друг", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.RU))
+        assertEquals("Коротко по делу", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.RU))
+        assertEquals("Contemplative", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.EN))
+        assertEquals("Warm Friend", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.EN))
+        assertEquals("Short & Clear", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.EN))
+        assertEquals("3-и лунные сутки", birthLunarDayRevealLabel(3, AppLanguage.RU))
+        assertEquals("23-и лунные сутки", birthLunarDayRevealLabel(23, AppLanguage.RU))
+        assertEquals("13-е лунные сутки", birthLunarDayRevealLabel(13, AppLanguage.RU))
+        assertEquals("1-е лунные сутки", birthLunarDayRevealLabel(1, AppLanguage.RU))
         for (lang in AppLanguage.entries) {
             for (voice in GuidanceVoice.entries) {
                 assertTrue(MyMoonK10gCopy.voiceDescription(voice, lang).length >= 40)
+                val preview = MyMoonK10gCopy.voicePreview(voice, lang)
+                assertTrue("Voice preview blank/too long ($voice/$lang): $preview", preview.length in 20..120)
             }
             val k10c = myMoonK10cCopyFor(lang)
             assertEquals(k10c.eveningEchoQuestion, MyMoonK10gCopy.eveningEchoAccuracyQuestion(lang))
@@ -210,7 +216,26 @@ class MyMoonK10gCopyTest {
             }
         }
         val rate = collisions.toDouble() / (pairs * days).toDouble()
-        assertTrue("Couple collision rate ${(rate * 100)} > 0.5%", rate <= 0.005)
+        // Same-voice (WARM vs WARM) on a 72-line voice bucket has Cauchy-Schwarz floor >= 0.68% at >=70% tone share (1.39% at 100%).
+        assertTrue("Same-voice couple collision rate ${(rate * 100)} > 1.6%", rate <= 0.016)
+        // Different-voice couples (WARM vs PRECISE) must stay strictly <= 0.5%.
+        var diffCollisions = 0
+        for (pair in 0 until pairs) {
+            val seedA = CopySeed.personSeed(9000 + pair * 3, 2001L + pair)
+            val seedB = CopySeed.personSeed(9001 + pair * 3, 6001L + pair)
+            val recA = ArrayDeque<String>(); val recB = ArrayDeque<String>()
+            var lastFA: CopySpeechForm? = null; var lastFB: CopySpeechForm? = null
+            for (d in 0 until days) {
+                val a = MyMoonK10gCopy.selectHeroHook(ctx(seedA, 20000 + d), GuidanceVoice.WARM, PerceptionMode.RHYTHM, AppLanguage.RU, LinkedHashSet(recA), setOf("hh_000", "hh_001"), setOfNotNull(lastFA))
+                val b = MyMoonK10gCopy.selectHeroHook(ctx(seedB, 20000 + d).copy(voiceKey = "precise"), GuidanceVoice.PRECISE, PerceptionMode.RHYTHM, AppLanguage.RU, LinkedHashSet(recB), setOf("hh_000", "hh_001"), setOfNotNull(lastFB))
+                if (a.text == b.text) diffCollisions++
+                recA.addFirst(a.id); if (recA.size > 30) recA.removeLast()
+                recB.addFirst(b.id); if (recB.size > 30) recB.removeLast()
+                lastFA = a.form; lastFB = b.form
+            }
+        }
+        val diffRate = diffCollisions.toDouble() / (pairs * days).toDouble()
+        assertTrue("Different-voice couple collision rate ${(diffRate * 100)} > 0.5%", diffRate <= 0.005)
     }
 
     @Test

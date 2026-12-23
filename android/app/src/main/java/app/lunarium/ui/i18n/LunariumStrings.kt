@@ -38,7 +38,7 @@ fun formatDateTime(
     lang: AppLanguage,
     timeZone: TimeZone = TimeZone.getDefault(),
 ): String {
-    val pattern = if (lang == AppLanguage.RU) "dd-MM-yyyy, HH:mm" else "d MMM, HH:mm"
+    val pattern = if (lang == AppLanguage.RU) "dd.MM.yyyy, HH:mm" else "d MMM, HH:mm"
     return SimpleDateFormat(pattern, localeFor(lang)).apply { this.timeZone = timeZone }.format(Date(epochMillis))
 }
 

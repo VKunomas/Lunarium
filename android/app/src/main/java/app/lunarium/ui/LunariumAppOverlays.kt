@@ -154,7 +154,7 @@ internal fun LunariumAppOverlays(
             onReplayWelcome = onReplayWelcome,
             onDefaultLensChange = { onUserProfileChange(UserProfilePrefs.saveDefaultVerdictLens(context, it)) },
             onGenderChange = { onUserProfileChange(UserProfilePrefs.saveGender(context, it)) },
-            onGuidanceVoiceChange = { onUserProfileChange(UserProfilePrefs.saveGuidanceVoice(context, it)) },
+            onGuidanceVoiceChange = { onUserProfileChange(UserProfilePrefs.saveGuidanceVoice(context, it)); LunariumWidgetUpdater.updateAll(context) },
             onToggleBlueSpaceBackdrop = { onUserProfileChange(UserProfilePrefs.saveBlueSpaceBackdrop(context, it)) },
             onOpenCityPicker = { cityPickerFromSettings = true; onShowCityPicker() },
             onClearCity = {

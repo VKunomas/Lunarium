@@ -40,6 +40,7 @@ import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import app.lunarium.ui.theme.MyMoonLeatherCard
+import app.lunarium.widget.LunariumWidgetUpdater
 
 /**
  * Calm Luxury 4-lens daily verdict card with matte lens pills, symmetric Do/Don't pair, and repeatable calibration control.
@@ -125,8 +126,8 @@ fun MyMoonVerdictCard(
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(
-                    title, color = textPalette.sectionHeaderGold, fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    title, color = textPalette.sectionHeaderGold, fontSize = 16.sp, lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 10.dp),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,10 +191,10 @@ fun MyMoonVerdictCard(
                             text = k10cCopy.lensLabels[lens].orEmpty(),
                             color = if (selected) textPalette.primary else textPalette.muted,
                             fontSize = 11.5.sp,
+                            lineHeight = 13.5.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            softWrap = false,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -230,6 +231,7 @@ fun MyMoonVerdictCard(
                     onFeedback = { fb ->
                         selectedFeedback = fb
                         copyCoreStore.recordVerdictFeedback(dailyContext.localEpochDay, fb, activeCycleTriggers(dailyContext))
+                        LunariumWidgetUpdater.updateAll(context)
                     },
                     onAnotherAngle = {
                         if (!copyCoreStore.hasUsedAlternateVerdictToday(dailyContext.localEpochDay)) {

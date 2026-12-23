@@ -41,6 +41,7 @@ import app.lunarium.domain.astronomy.PersonalResonanceMath
 import app.lunarium.domain.astronomy.WeekAheadDayModel
 import app.lunarium.domain.astronomy.WeekAheadWidgetModel
 import app.lunarium.domain.astronomy.WidgetForecastMath
+import app.lunarium.domain.copy.LensManifest
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -54,7 +55,7 @@ class WeekAheadWidget : GlanceAppWidget() {
         val model = WidgetForecastMath.buildWeekAheadModel(nowMillis, TimeZone.getDefault(), firstDay)
         val copy = WidgetStrings.load(context)
         val profile = UserProfilePrefs.load(context)
-        val isMystic = profile.perceptionMode == PerceptionMode.MYSTIC
+        val isMystic = LensManifest.forMode(profile.perceptionMode).allowArcanaBridge
         val birthPhase = PersonalResonanceMath.birthNoonMillis(profile.birthYmd)?.let { MoonCalculator.info(it).phase }
         val bitmaps = model.days.map { day ->
             WidgetMoonRenderer.renderMiniBitmap(
@@ -171,7 +172,7 @@ private fun WeekDayColumn(
                 fontWeight = if (day.isToday) FontWeight.Medium else FontWeight.Normal,
                 textAlign = TextAlign.Center,
             ),
-            maxLines = 1,
+            maxLines = 2,
         )
         Spacer(GlanceModifier.height(1.dp))
         Image(

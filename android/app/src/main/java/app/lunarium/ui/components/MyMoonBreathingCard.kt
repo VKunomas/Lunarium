@@ -99,8 +99,9 @@ fun MyMoonBreathingCard(
                     text = copy.breathingStudioTitle,
                     color = textPalette.sectionHeaderGold,
                     fontSize = 15.5.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
@@ -115,7 +116,7 @@ fun MyMoonBreathingCard(
                 color = textPalette.primary,
                 fontSize = 13.5.sp,
                 lineHeight = 19.sp,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
 
@@ -128,7 +129,8 @@ fun MyMoonBreathingCard(
                 text = quietDetail,
                 color = textPalette.muted,
                 fontSize = 12.sp,
-                maxLines = 1,
+                lineHeight = 15.5.sp,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

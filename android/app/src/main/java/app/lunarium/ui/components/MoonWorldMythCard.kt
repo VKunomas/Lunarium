@@ -100,8 +100,9 @@ fun MoonWorldMythCard(
                     text = MyMoonK10gCopy.mythCulture(todayMyth.id, lang),
                     color = LunariumColors.AccentSilver,
                     fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 )

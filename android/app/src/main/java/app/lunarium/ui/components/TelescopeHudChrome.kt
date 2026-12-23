@@ -280,7 +280,7 @@ internal fun TelescopeAtmosphereToast(
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     style = TextStyle(
                         platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -316,7 +316,7 @@ internal fun CraterDetailCard(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(fc.name, color = TELESCOPE_SILVER_TEXT, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(fc.name, color = TELESCOPE_SILVER_TEXT, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text("${copy.diameterText(proj.feature.diameterKm)} · $condText", color = badgeColor, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
             Box(
                 modifier = Modifier

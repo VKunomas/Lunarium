@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.OfflineCityMath
+import app.lunarium.domain.copy.RussianMorphology
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.astroCopyFor
@@ -60,7 +61,7 @@ fun CityPickerDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
+                    Text(copy.cityPickerTitle, color = LunariumColors.Text, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (selectedCityId != null) {
                             TextButton(
@@ -127,7 +128,7 @@ fun CityPickerDialog(
                                     )
                                 }
                                 Text(
-                                    text = String.format(Locale.US, "%.1f°, %.1f°", city.latDeg, city.lonDeg),
+                                    text = if (isRu) "${RussianMorphology.formatDecimalRu(city.latDeg, 1)}°, ${RussianMorphology.formatDecimalRu(city.lonDeg, 1)}°" else String.format(Locale.US, "%.1f°, %.1f°", city.latDeg, city.lonDeg),
                                     color = LunariumColors.Muted,
                                     fontSize = 11.sp,
                                 )

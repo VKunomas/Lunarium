@@ -13,23 +13,17 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import app.lunarium.MainActivity
 import app.lunarium.R
+import app.lunarium.data.CopyContextLoader
 import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.CopyInstallSalt
-import app.lunarium.data.LunarCalibrationStore
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.data.UserProfileState
-import app.lunarium.domain.astronomy.IntradayLunarWindow
-import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.LunarReminderCategory
 import app.lunarium.domain.astronomy.LunarReminderConfig
-import app.lunarium.domain.astronomy.MyMoonBiorhythmMath
 import app.lunarium.domain.astronomy.PerceptionMode
-import app.lunarium.domain.astronomy.PersonalResonanceMath
-import app.lunarium.domain.astronomy.PersonalTarotMath
 import app.lunarium.domain.copy.CopyDay
 import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySurface
-import app.lunarium.domain.copy.DailyPersonalContextBuilder
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumNotificationCopy
 import app.lunarium.ui.i18n.PushAstronomyFacts
@@ -39,22 +33,26 @@ import app.lunarium.ui.i18n.PushEventKind
 import app.lunarium.ui.i18n.formatDateTime
 import app.lunarium.ui.i18n.notificationCopyFor
 import app.lunarium.widget.LunariumWidgetUpdater
-import java.util.Calendar
 import java.util.TimeZone
 
 class LunarAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         when (action) {
-            LunarAlarmScheduler.ACTION_LUNAR_REMINDER -> handleAlarm(context, intent)
+            LunarAlarmScheduler.ACTION_LUNAR_REMINDER -> {
+                LunariumWidgetUpdater.updateFromBroadcast(this, context) {
+                    handleAlarm(context, intent)
+                }
+            }
             Intent.ACTION_BOOT_COMPLETED,
             ACTION_QUICKBOOT_POWERON,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             -> {
-                LunarAlarmScheduler.reschedule(context)
-                LunariumWidgetUpdater.updateAll(context)
+                LunariumWidgetUpdater.updateFromBroadcast(this, context) {
+                    LunarAlarmScheduler.reschedule(context)
+                }
             }
         }
     }
@@ -72,7 +70,6 @@ class LunarAlarmReceiver : BroadcastReceiver() {
                 LunarReminderPrefs.setLastFiredEventKey(context, eventKey)
             }
         }
-        LunariumWidgetUpdater.updateAll(context)
         LunarAlarmScheduler.reschedule(context)
     }
 
@@ -207,7 +204,7 @@ class LunarAlarmReceiver : BroadcastReceiver() {
                 mode = perceptionMode,
                 lang = lang,
                 whenText = formatDateTime(eventEpochMillis, lang),
-                leadText = copy.formatLead(config.normalizedLeadHours, lang),
+                leadText = copy.formatCountdownLead(config.normalizedLeadHours, lang),
                 recentIds = store.recentIds(surface, today),
                 avoidForms = store.avoidForms(surface, today),
                 excludeIds = excludeIds,
@@ -224,40 +221,17 @@ class LunarAlarmReceiver : BroadcastReceiver() {
         } else {
             CopySurface.PUSH_AM
         }
-        val birthNoonMillis = profile.birthYmd?.let {
-            LunarCalendarMath.parseAndValidateBirthDate(it, isRussianFormat = false)
-        }
         val astro = PushAstronomyFacts.fromEpochMillis(nowMillis)
-        val resonance = PersonalResonanceMath.computeSnapshot(profile.birthYmd, nowMillis)
-        val biorhythm = birthNoonMillis?.let {
-            MyMoonBiorhythmMath.compute(it, nowMillis, curveDays = 3)
-        }
-        val localHour = Calendar.getInstance().apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY)
-        val window = IntradayLunarWindow.forHour(localHour)
-        val calibrationKey = runCatching {
-            LunarCalibrationStore(context).loadToday(formatLocalYmd(nowMillis))?.stateTag?.key
-        }.getOrNull()
-        val arcanaIndex = if (perceptionMode == PerceptionMode.MYSTIC && birthNoonMillis != null) {
-            PersonalTarotMath.computeDailySynthesis(birthNoonMillis, nowMillis).arcanaIndex
-        } else {
-            null
-        }
-        val dailyContext = DailyPersonalContextBuilder.build(
-            personSeed = personSeed,
-            birthEpochDay = birthEpochDay,
-            localEpochDay = today,
-            phaseIndex = astro.phaseIndex,
-            lunarDay = astro.lunarDay,
-            illumination = astro.illumPercent / 100.0,
-            daysToReturn = resonance?.daysUntilNextReturn,
-            biorhythmSnapshot = biorhythm,
-            windowKey = window.key,
-            perceptionModeKey = perceptionMode.name,
-            voiceKey = profile.guidanceVoice.key,
-            calibrationStateKey = calibrationKey,
-            dailyArcanaIndex = arcanaIndex,
-            learning = learning,
-        )
+        val dailyContext = CopyContextLoader.load(
+            context = context,
+            nowMillis = nowMillis,
+            store = store,
+            profile = profile,
+            modeOverride = perceptionMode,
+            phaseIndexOverride = astro.phaseIndex,
+            lunarDayOverride = astro.lunarDay,
+            illuminationOverride = astro.illumPercent / 100.0,
+        ).context
         return PushCopyEngine.selectDailyPush(
             surface = surface,
             context = dailyContext,

@@ -30,7 +30,7 @@ FORBIDDEN_PERMISSIONS = (
     "READ_CONTACTS", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE",
     "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM",
 )
-DEFAULT_MAX_BYTES = 8_388_608
+DEFAULT_MAX_BYTES = 16_777_216  # 16 MiB
 
 
 def verify_apk(apk_path: pathlib.Path, max_bytes: int = DEFAULT_MAX_BYTES,
@@ -174,7 +174,8 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify Lunarium APK")
     parser.add_argument("apk_path", nargs="?", help="Path to APK file")
-    parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES)
+    parser.add_argument("--max-bytes", type=int, default=DEFAULT_MAX_BYTES,
+                        help="Maximum allowed APK size in bytes (default: 16 MiB)")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:

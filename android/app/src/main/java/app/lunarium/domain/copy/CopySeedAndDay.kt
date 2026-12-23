@@ -48,9 +48,7 @@ object CopyDay {
         val year = match.groupValues[1].toIntOrNull() ?: return null
         val month = match.groupValues[2].toIntOrNull() ?: return null
         val day = match.groupValues[3].toIntOrNull() ?: return null
-        if (month !in 1..12) return null
-        val maxDay = daysInMonth(year, month)
-        if (day !in 1..maxDay) return null
+        if (month !in 1..12 || day !in 1..daysInMonth(year, month)) return null
         return civilToEpochDay(year, month, day)
     }
 
@@ -99,6 +97,7 @@ enum class CopySurface(val key: String) {
     CALIBRATION("calibration"),
     BREATHING("breathing"),
     JOURNAL("journal"),
+    COMPANION("companion"),
 }
 
 object CopySeed {
@@ -113,17 +112,8 @@ object CopySeed {
             CopyHash.combine(SALT_DOMAIN_HASH, installSalt)
         }
 
-    fun surfaceSeed(
-        personSeed: Long,
-        surface: CopySurface,
-        localEpochDay: Int,
-        extra: Long = 0L,
-    ): Long = CopyHash.combine(
-        personSeed,
-        CopyHash.fnv1a64(surface.key),
-        localEpochDay.toLong(),
-        extra,
-    )
+    fun surfaceSeed(personSeed: Long, surface: CopySurface, localEpochDay: Int, extra: Long = 0L): Long =
+        CopyHash.combine(personSeed, CopyHash.fnv1a64(surface.key), localEpochDay.toLong(), extra)
 }
 
 object CopyPermutation {
@@ -135,9 +125,7 @@ object CopyPermutation {
             state += CopyHash.GOLDEN_GAMMA
             val rand = CopyHash.mix64(state)
             val j = java.lang.Long.remainderUnsigned(rand, (i + 1).toLong()).toInt()
-            val tmp = arr[i]
-            arr[i] = arr[j]
-            arr[j] = tmp
+            val tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp
         }
         return arr
     }
@@ -145,18 +133,13 @@ object CopyPermutation {
     internal fun cyclePermutation(cycle: Long, size: Int, seed: Long): IntArray {
         require(size > 0) { "size must be positive, got $size" }
         if (size == 1) return intArrayOf(0)
-        if (size == 2) {
-            // For size 2, repeating cycle 0's permutation is the unique cycle order
-            // that keeps every cycle a full permutation with zero boundary repeats.
-            return permutation(2, CopyHash.combine(seed, 0L))
-        }
+        // For size 2, repeating cycle 0 keeps every cycle a full permutation with no boundary repeat.
+        if (size == 2) return permutation(2, CopyHash.combine(seed, 0L))
         val current = permutation(size, CopyHash.combine(seed, cycle))
         if (cycle > 0L) {
             val prevLast = permutation(size, CopyHash.combine(seed, cycle - 1L))[size - 1]
             if (current[0] == prevLast) {
-                val tmp = current[0]
-                current[0] = current[1]
-                current[1] = tmp
+                val tmp = current[0]; current[0] = current[1]; current[1] = tmp
             }
         }
         return current
@@ -198,19 +181,10 @@ object CopySelector {
                 }
             }
         }
-        var tier2 = -1
-        var tier3 = -1
-        var tier3Fallback = -1
-        var tier3FallbackRank = Int.MAX_VALUE
-        var tier4 = -1
-        var tier4Fallback = -1
-        var tier4FallbackRank = Int.MAX_VALUE
-        var tier5 = -1
-
-        val cycle = position / n.toLong()
+        var tier2 = -1; var tier3 = -1; var tier3Fallback = -1; var tier3FallbackRank = Int.MAX_VALUE
+        var tier4 = -1; var tier4Fallback = -1; var tier4FallbackRank = Int.MAX_VALUE; var tier5 = -1
+        val cycleOrder = CopyPermutation.cyclePermutation(position / n.toLong(), n, seed)
         val startOffset = (position % n.toLong()).toInt()
-        val cycleOrder = CopyPermutation.cyclePermutation(cycle, n, seed)
-
         for (k in 0 until n) {
             val idx = cycleOrder[(startOffset + k) % n]
             val item = candidates[idx]
@@ -218,26 +192,15 @@ object CopySelector {
             val itemRank = recentRank[idOf(item)]
             val isNotRecent = itemRank == null
             val formOk = formOf(item) !in avoidForms
-
             if (isAllowed && isNotRecent && formOk) return idx
             if (tier2 == -1 && isAllowed && isNotRecent) tier2 = idx
             if (isAllowed && formOk && itemRank != null) {
-                if (tier3 == -1 && itemRank < maxAllowedRank) {
-                    tier3 = idx
-                }
-                if (itemRank < tier3FallbackRank) {
-                    tier3Fallback = idx
-                    tier3FallbackRank = itemRank
-                }
+                if (tier3 == -1 && itemRank < maxAllowedRank) tier3 = idx
+                if (itemRank < tier3FallbackRank) { tier3Fallback = idx; tier3FallbackRank = itemRank }
             }
             if (isAllowed && itemRank != null) {
-                if (tier4 == -1 && itemRank < maxAllowedRank) {
-                    tier4 = idx
-                }
-                if (itemRank < tier4FallbackRank) {
-                    tier4Fallback = idx
-                    tier4FallbackRank = itemRank
-                }
+                if (tier4 == -1 && itemRank < maxAllowedRank) tier4 = idx
+                if (itemRank < tier4FallbackRank) { tier4Fallback = idx; tier4FallbackRank = itemRank }
             }
             if (tier5 == -1) tier5 = idx
         }
@@ -278,6 +241,13 @@ object CopySelector {
         recentAxes14d: Map<LifeAxis, Int> = emptyMap(),
         total14d: Int = 0,
         isCrisisContext: Boolean = false,
+        polarityOf: (T) -> EnergyPolarity? = { null },
+        dayWindowOf: (T) -> CopyDayWindow = { CopyDayWindow.ANY },
+        preferredTone: ToneRegister? = null,
+        softenVoice: Boolean = false,
+        dominantNoteAxis: LifeAxis? = null,
+        preferredPolarity: EnergyPolarity? = null,
+        targetDayWindow: CopyDayWindow = CopyDayWindow.ANY,
     ): Int {
         require(candidates.isNotEmpty()) { "candidates must not be empty" }
         val n = candidates.size
@@ -285,6 +255,14 @@ object CopySelector {
         val start = (position % n.toLong()).toInt()
         val rank = IntArray(n)
         for (k in 0 until n) rank[order[(start + k) % n]] = k
+
+        val hasPolicy = preferredTone != null || softenVoice || dominantNoteAxis != null ||
+            preferredPolarity != null || targetDayWindow != CopyDayWindow.ANY
+        val effectiveAllowed: (T) -> Boolean = if (targetDayWindow == CopyDayWindow.ANY) {
+            allowed
+        } else {
+            { item -> allowed(item) && CopyVoicePolicy.isAllowedDayWindow(dayWindowOf(item), targetDayWindow) }
+        }
 
         fun share(count: Int?): Double = ((count ?: 0) + 1).toDouble() / (total14d + 1).toDouble()
         fun overShared(item: T): Boolean = total14d >= BUBBLE_MIN_TOTAL && (
@@ -294,21 +272,42 @@ object CopySelector {
 
         val base = candidates.indices.filter { i ->
             val item = candidates[i]
-            allowed(item) && idOf(item) !in recentIds && formOf(item) !in avoidForms
+            effectiveAllowed(item) && idOf(item) !in recentIds && formOf(item) !in avoidForms
         }
-        val pool = base.filterNot { overShared(candidates[it]) }.ifEmpty { base }
+        val softenedBase = if (softenVoice && base.isNotEmpty()) {
+            base.filterNot { i ->
+                val item = candidates[i]
+                CopyVoicePolicy.isSharpDirective(formOf(item), toneOf(item), polarityOf(item))
+            }.ifEmpty { base }
+        } else {
+            base
+        }
+        val pool = softenedBase.filterNot { overShared(candidates[it]) }.ifEmpty { softenedBase }
         if (pool.isEmpty()) {
-            return select(candidates, idOf, formOf, allowed, seed, position, recentIds, avoidForms)
+            val fallbackAllowed = if (candidates.any(effectiveAllowed)) effectiveAllowed else allowed
+            return select(candidates, idOf, formOf, fallbackAllowed, seed, position, recentIds, avoidForms)
         }
         val byPermutation = pool.minBy { rank[it] }
         val bucket = java.lang.Long.remainderUnsigned(CopyHash.mix64(seed xor position), 100L)
-        if (learning == null || bucket < EXPLORATION_PERCENT) return byPermutation
+        val inExploration = bucket < EXPLORATION_PERCENT
+        if (!hasPolicy && (learning == null || inExploration)) return byPermutation
 
         fun score(i: Int): Double {
             val item = candidates[i]
-            return learning.scoreCandidate(
+            val learned = if (learning == null || inExploration) 0.0 else learning.scoreCandidate(
                 axisOf(item), formOf(item), toneOf(item), triggerOf(item), isCrisisContext,
             )
+            val policy = if (!hasPolicy) 0.0 else CopyVoicePolicy.biasScore(
+                axis = axisOf(item),
+                tone = toneOf(item),
+                polarity = polarityOf(item),
+                preferredTone = preferredTone,
+                softenVoice = softenVoice,
+                dominantNoteAxis = dominantNoteAxis,
+                preferredPolarity = preferredPolarity,
+                totalSignals = learning?.totalSignals ?: 0,
+            )
+            return policy + learned
         }
         var best = byPermutation
         var bestScore = score(best)

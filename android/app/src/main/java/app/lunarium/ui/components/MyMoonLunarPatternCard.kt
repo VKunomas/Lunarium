@@ -21,8 +21,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.LunarJournalEntry
+import app.lunarium.data.LunarJournalStore
+import app.lunarium.data.LunarTarotMirrorStore
 import app.lunarium.domain.astronomy.*
 import app.lunarium.domain.copy.CopyLearningProfile
+import app.lunarium.domain.copy.ExtractiveWordMirror
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonK10cVerdictCopy
@@ -59,6 +62,16 @@ fun MyMoonLunarPatternCard(
             null
         }
     }
+    val mirrorLine = remember(context, lang, entries) {
+        val isRu = lang == AppLanguage.RU
+        val notes = runCatching {
+            val journalNotes = LunarJournalStore.load(context).map { it.note }
+            val tarotNotes = LunarTarotMirrorStore(context).loadAll().flatMap { listOf(it.note, it.outcomeNote) }
+            (journalNotes + tarotNotes).filter { it.isNotBlank() }
+        }.getOrDefault(entries.map { it.note }.filter { it.isNotBlank() })
+        val mirrors = ExtractiveWordMirror.extractTopMirrors(notes, maxCount = 3, minOccurrences = 2, isRu = isRu)
+        ExtractiveWordMirror.formatMirrorLine(mirrors, isRu = isRu)
+    }
 
     val pattern = remember(entries, calibrationHistory) {
         val journalObs = entries.map { entry ->
@@ -81,7 +94,7 @@ fun MyMoonLunarPatternCard(
                 color = textPalette.sectionHeaderGold,
                 fontSize = 15.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
 
@@ -132,6 +145,23 @@ fun MyMoonLunarPatternCard(
                 if (dominantMood != null) {
                     val moodLabel = k10Copy.moodLabels[dominantMood.name] ?: dominantMood.name
                     Text(String.format(locale, k10cCopy.patternDominantMoodTemplate, moodLabel), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+
+            if (!mirrorLine.isNullOrBlank()) {
+                Surface(
+                    color = textPalette.insetSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = mirrorLine,
+                        color = textPalette.primary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    )
                 }
             }
 

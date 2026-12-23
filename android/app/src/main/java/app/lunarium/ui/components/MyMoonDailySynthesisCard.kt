@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,8 +91,9 @@ fun MyMoonBiorhythmsSectionCard(
                         text = k10bCopy.biorhythmSectionTitle,
                         color = textPalette.sectionHeaderGold,
                         fontSize = 15.5.sp,
+                        lineHeight = 19.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -196,8 +198,9 @@ private fun CompactBiorhythmPill(
                 text = label,
                 color = if (isCritical) textPalette.primary.copy(alpha = 0.90f) else textPalette.muted,
                 fontSize = 11.sp,
-                maxLines = 1,
-                softWrap = false,
+                lineHeight = 13.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -276,7 +279,7 @@ fun MyMoonLunarAspectCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(k10bCopy.horoscopeSectionTitle, color = textPalette.sectionHeaderGold, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                Text(k10bCopy.horoscopeSectionTitle, color = textPalette.sectionHeaderGold, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
                 Text(lunarDayBadge, color = textPalette.muted, fontSize = 11.sp, maxLines = 1)
             }
             if (horoscopeTheme.isNotEmpty()) {

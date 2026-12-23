@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.RussianMorphology
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LunariumColors
 import java.util.Calendar
@@ -115,7 +116,7 @@ fun buildMonthSkyMarkers(
         }
     }
     for (c in PlanetaryConjunctionMath.findConjunctions(startMs, endMs, maxSeparationDeg = 5.5)) {
-        val sep = String.format(Locale.US, "%.1f°", c.separationDeg)
+        val sep = if (lang == AppLanguage.RU) "${RussianMorphology.formatDecimalRu(c.separationDeg, 1)}°" else String.format(Locale.US, "%.1f°", c.separationDeg)
         merge(dayOf(c.epochMillis), "${copy.planetName(c.planet)} $sep") { it.copy(hasConjunction = true) }
     }
     LunarDistanceAndEvents.blueMoonInMonth(year, month1Based, timeZone)?.let { blue ->
@@ -199,8 +200,8 @@ fun CalendarHeroAstronomySummary(
         ) {
             Text(
                 heroTitle,
-                color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
             if (heroTime != null) {
                 Text(
@@ -215,10 +216,10 @@ fun CalendarHeroAstronomySummary(
                 )
             }
         }
-        Text(calendarHeroMoonAgeLabel(cell.moonInfo.age, strings), color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(calendarHeroMoonAgeLabel(cell.moonInfo.age, strings), color = LunariumColors.Muted, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         CalendarHeroPhaseMatchSlot(perceptionMode, alignmentPercent, alignmentFraction, strings.lang)
         Box(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(29.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).heightIn(min = 29.dp),
             contentAlignment = Alignment.TopStart,
         ) {
             marker?.summaryLabel?.let { summary ->
@@ -252,14 +253,14 @@ private fun CalendarHeroPhaseMatchSlot(
     alignmentFraction: Float?,
     lang: AppLanguage,
 ) {
-    Box(modifier = Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
         if (alignmentPercent != null && alignmentFraction != null) {
             val isMystic = perceptionMode == PerceptionMode.MYSTIC
             Column(modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = calendarPhaseMatchLabel(perceptionMode, alignmentPercent, lang),
-                    color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 12.5.sp,
-                    fontWeight = FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = LunariumColors.Muted, fontSize = 11.sp, lineHeight = 13.sp,
+                    fontWeight = FontWeight.Normal, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 Canvas(modifier = Modifier.fillMaxWidth().height(3.8.dp)) {
                     val cr = CornerRadius(size.height * 0.5f)
@@ -297,8 +298,8 @@ fun CalendarNextPhasesMiniRow(
 @Composable
 private fun CalendarPhaseStatCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(label, color = LunariumColors.Muted, fontSize = 9.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-        Text(value, color = LunariumColors.Text, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        Text(label, color = LunariumColors.Muted, fontSize = 9.sp, lineHeight = 11.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(value, color = LunariumColors.Text, fontSize = 11.sp, lineHeight = 13.5.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -126,13 +126,13 @@ private fun SkyRadarContent(
                         Text(
                             text = model.title,
                             style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                         Spacer(GlanceModifier.height(2.dp))
                         Text(
                             text = model.shortDate,
                             style = TextStyle(color = WidgetTheme.Gold, fontSize = 11.sp, fontWeight = FontWeight.Medium),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                     }
                 }
@@ -154,13 +154,13 @@ private fun SkyRadarContent(
                         Text(
                             text = model.title,
                             style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = 14.sp, fontWeight = FontWeight.Bold),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                         Spacer(GlanceModifier.height(2.dp))
                         Text(
                             text = "${model.shortDate} · ${model.subtitle}",
                             style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = 10.sp),
-                            maxLines = 1,
+                            maxLines = 2,
                         )
                     }
                 }

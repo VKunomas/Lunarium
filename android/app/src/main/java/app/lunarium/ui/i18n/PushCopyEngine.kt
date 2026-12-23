@@ -4,18 +4,21 @@ import app.lunarium.domain.astronomy.LunarDistanceAndEvents
 import app.lunarium.domain.astronomy.LunarReminderCategory
 import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.domain.astronomy.PerceptionMode
+import app.lunarium.domain.copy.CopyDayWindow
+import app.lunarium.domain.copy.CopyHash
 import app.lunarium.domain.copy.CopyLearningProfile
 import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySelector
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
 import app.lunarium.domain.copy.CopyValence
-import app.lunarium.domain.copy.CycleTrigger
+import app.lunarium.domain.copy.CopyVoicePolicy
 import app.lunarium.domain.copy.DailyPersonalContext
+import app.lunarium.domain.copy.LensManifest
 import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.SalienceRuleEngine
 import app.lunarium.domain.copy.TaggedCopyLine
 import app.lunarium.domain.copy.ToneRegister
-import java.util.Locale
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -46,6 +49,7 @@ data class PushTitleLine(
     val axis: LifeAxis,
     val tone: ToneRegister,
     val eventKind: PushEventKind? = null,
+    val dayWindow: CopyDayWindow = CopyDayWindow.ANY,
 )
 
 data class PushEventLine(
@@ -116,6 +120,7 @@ data class PushCopySelection(
  */
 object PushCopyEngine {
     private const val TITLE_SEED_EXTRA = 1L
+    private const val SALIENCE_MIN_PUSH_PRIORITY = 91
 
     fun poolFor(lang: AppLanguage): PushCopyPool =
         if (lang == AppLanguage.RU) PUSH_COPY_POOL_RU else PUSH_COPY_POOL_EN
@@ -142,13 +147,17 @@ object PushCopyEngine {
             "Daily push surface must be PUSH_AM or PUSH_PM, got $surface"
         }
         val pool = poolFor(lang)
-        val isScience = mode == PerceptionMode.SCIENCE
+        val lens = LensManifest.forMode(mode)
+        val isScience = lens.showScienceMetrics
         val bodies = if (isScience) pool.scienceBodies else pool.personalBodies
         val titles = if (isScience) pool.scienceTitles else pool.personalTitles
         val mood = context.toCopyMood()
         val pos = context.localEpochDay.toLong().coerceAtLeast(0L)
-        val bodySeed = CopySeed.surfaceSeed(context.personSeed, surface, context.localEpochDay, 0L)
-        val titleSeed = CopySeed.surfaceSeed(context.personSeed, surface, context.localEpochDay, TITLE_SEED_EXTRA)
+        val voiceSalt = CopyVoicePolicy.voiceSalt(context.voiceKey)
+        val targetWindow = CopyVoicePolicy.dayWindowForSurface(surface)
+        val bodySeed = CopySeed.surfaceSeed(context.personSeed, surface, context.localEpochDay, voiceSalt)
+        val titleSeed = CopySeed.surfaceSeed(context.personSeed, surface, context.localEpochDay, CopyHash.combine(voiceSalt, TITLE_SEED_EXTRA))
+        val preferredTone = if (isScience) null else CopyVoicePolicy.preferredToneForVoice(context.voiceKey)
         val allRecentIds = LinkedHashSet<String>(recentIds.size + excludeIds.size).apply {
             addAll(recentIds)
             addAll(excludeIds)
@@ -158,12 +167,57 @@ object PushCopyEngine {
             addAll(excludeForms)
         }
 
+        val titlePick = titles[
+            CopySelector.selectWeighted(
+                candidates = titles,
+                idOf = { it.id },
+                formOf = { it.form },
+                allowed = { item ->
+                    !isScience || PushTemplateGuard.matchesAstro(PushTemplateGuard.inferAstroPredicate(item.text), astro)
+                },
+                seed = titleSeed,
+                position = pos,
+                recentIds = allRecentIds,
+                avoidForms = emptySet(),
+                axisOf = { it.axis },
+                toneOf = { it.tone },
+                dayWindowOf = { PushTemplateGuard.inferDayWindow(it.text, it.dayWindow) },
+                learning = if (isScience) null else learning,
+                isCrisisContext = !isScience && mood.hasCrisis,
+                preferredTone = preferredTone,
+                softenVoice = !isScience && context.softenVoice,
+                preferredPolarity = if (isScience) null else context.polarity,
+                targetDayWindow = targetWindow,
+            ),
+        ]
+
+        if (!isScience) {
+            val sal = SalienceRuleEngine.evaluate(context, lang == AppLanguage.RU, allRecentIds, surface)
+            val allowSal = sal != null && (sal.priority >= SALIENCE_MIN_PUSH_PRIORITY || (surface == CopySurface.PUSH_PM && sal.ruleId.startsWith("sun_eve_")))
+            if (allowSal && sal != null) {
+                return PushCopySelection(
+                    title = titlePick.text,
+                    body = sal.text,
+                    bodyId = sal.ruleId,
+                    titleId = titlePick.id,
+                    form = CopySpeechForm.OBSERVATION,
+                    axis = LifeAxis.BODY_RHYTHM,
+                    tone = if (context.softenVoice) ToneRegister.WARM else (preferredTone ?: lens.defaultToneRegister),
+                    surface = surface,
+                    bridgeSelection = null,
+                )
+            }
+        }
+
         val bodyPick = bodies[
             CopySelector.selectWeighted(
                 candidates = bodies,
                 idOf = { it.id },
                 formOf = { it.form },
-                allowed = { isAllowedInMood(it.valence, isScience, mood.hasCrisis) },
+                allowed = { item ->
+                    isAllowedInMood(item.valence, isScience, mood.hasCrisis) &&
+                        (!isScience || PushTemplateGuard.matchesAstro(PushTemplateGuard.inferAstroPredicate(item.text), astro))
+                },
                 seed = bodySeed,
                 position = pos,
                 recentIds = allRecentIds,
@@ -171,32 +225,22 @@ object PushCopyEngine {
                 axisOf = { it.axis },
                 toneOf = { it.tone },
                 triggerOf = { it.trigger },
+                polarityOf = { it.polarity },
+                dayWindowOf = { PushTemplateGuard.inferDayWindow(it.text, it.dayWindow) },
                 learning = if (isScience) null else learning,
                 recentForms14d = recentForms14d,
                 recentAxes14d = recentAxes14d,
                 total14d = total14d,
                 isCrisisContext = !isScience && mood.hasCrisis,
-            ),
-        ]
-        val titlePick = titles[
-            CopySelector.selectWeighted(
-                candidates = titles,
-                idOf = { it.id },
-                formOf = { it.form },
-                allowed = { true },
-                seed = titleSeed,
-                position = pos,
-                recentIds = allRecentIds,
-                avoidForms = emptySet(),
-                axisOf = { it.axis },
-                toneOf = { it.tone },
-                learning = if (isScience) null else learning,
-                isCrisisContext = !isScience && mood.hasCrisis,
+                preferredTone = preferredTone,
+                softenVoice = !isScience && context.softenVoice,
+                preferredPolarity = if (isScience) null else context.polarity,
+                targetDayWindow = targetWindow,
             ),
         ]
 
-        val formattedBody = if (isScience) formatAstro(bodyPick.text, astro, lang) else bodyPick.text
-        val bridge = if (mode == PerceptionMode.MYSTIC && surface == CopySurface.PUSH_AM && context.dailyArcanaIndex != null) {
+        val formattedBody = if (isScience) PushTemplateGuard.formatAstro(bodyPick.text, astro, lang) else bodyPick.text
+        val bridge = if (lens.allowArcanaBridge && surface == CopySurface.PUSH_AM && context.dailyArcanaIndex != null) {
             selectBridge(
                 arcanaIndex = context.dailyArcanaIndex,
                 perceptionMode = mode,
@@ -262,7 +306,7 @@ object PushCopyEngine {
                 avoidForms = allAvoidForms,
                 axisOf = { it.axis },
                 toneOf = { it.tone },
-                learning = if (mode == PerceptionMode.SCIENCE) null else learning,
+                learning = if (LensManifest.forMode(mode).showScienceMetrics) null else learning,
                 recentForms14d = recentForms14d,
                 recentAxes14d = recentAxes14d,
                 total14d = total14d,
@@ -280,7 +324,7 @@ object PushCopyEngine {
                 avoidForms = emptySet(),
                 axisOf = { it.axis },
                 toneOf = { it.tone },
-                learning = if (mode == PerceptionMode.SCIENCE) null else learning,
+                learning = if (LensManifest.forMode(mode).showScienceMetrics) null else learning,
             ),
         ]
 
@@ -304,27 +348,5 @@ object PushCopyEngine {
         valence == CopyValence.CALM_ONLY && hasCrisis -> false
         valence == CopyValence.CRISIS_ONLY && !hasCrisis -> false
         else -> true
-    }
-
-    private fun formatAstro(template: String, astro: PushAstronomyFacts, lang: AppLanguage): String {
-        val phaseName = stringsFor(lang).phases.getOrElse(astro.phaseIndex) { "" }.lowercase()
-        val ageStr = String.format(Locale.US, "%.1f", astro.ageDays)
-        val diamStr = String.format(Locale.US, "%.1f", astro.angularDiameterArcmin)
-        val distStr = formatThousands(astro.distanceKm, lang)
-        val elongDeg = astro.elongationDeg
-        return template
-            .replace("{phase}", phaseName)
-            .replace("{illum}", "${astro.illumPercent}%")
-            .replace("{day}", astro.lunarDay.toString())
-            .replace("{age}", ageStr)
-            .replace("{dist}", distStr)
-            .replace("{diam}", diamStr)
-            .replace("{elong}", "$elongDeg°")
-    }
-
-    private fun formatThousands(value: Int, lang: AppLanguage): String {
-        val raw = value.toString()
-        val sep = if (lang == AppLanguage.RU) " " else ","
-        return if (raw.length > 3) raw.dropLast(3) + sep + raw.takeLast(3) else raw
     }
 }

@@ -22,8 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyContextLoader
 import app.lunarium.data.CopyCoreStore
-import app.lunarium.data.CopyInstallSalt
 import app.lunarium.domain.astronomy.*
 import app.lunarium.domain.copy.*
 import app.lunarium.ui.haptics.LunariumHaptics
@@ -33,8 +33,6 @@ import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.VerdictThreePartCopy
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import java.util.Calendar
-import java.util.TimeZone
 
 internal fun mergeDirectedVerdict(
     base: VerdictThreePartCopy,
@@ -97,31 +95,19 @@ internal fun buildMyMoonDailyContext(
     perceptionMode: PerceptionMode,
     guidanceVoice: GuidanceVoice,
     activeCalibration: LunarCalibrationSnapshot?,
-): DailyPersonalContext {
-    val localEpochDay = CopyDay.localEpochDay(todayMillis, TimeZone.getDefault())
-    val birthEpochDay = CopyDay.civilEpochDay(evaluation.ymdStorage)
-    val personSeed = CopySeed.personSeed(birthEpochDay, CopyInstallSalt.get(context))
-    val moonInfo = MoonCalculator.info(todayMillis)
-    val daysToReturn = PersonalResonanceMath.computeSnapshot(evaluation.ymdStorage, todayMillis)?.daysUntilNextReturn
-    val window = IntradayLunarWindow.forHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY))
-    val dailyArcanaIndex = if (perceptionMode == PerceptionMode.SCIENCE) null else synthesis.arcanaIndex
-    return DailyPersonalContextBuilder.build(
-        personSeed = personSeed,
-        birthEpochDay = birthEpochDay,
-        localEpochDay = localEpochDay,
-        phaseIndex = synthesis.todayPhaseIndex,
-        lunarDay = synthesis.lunarDay,
-        illumination = moonInfo.illum,
-        daysToReturn = daysToReturn,
-        biorhythmSnapshot = synthesis.biorhythm,
-        windowKey = window.key,
-        perceptionModeKey = perceptionMode.name,
-        voiceKey = guidanceVoice.key,
-        calibrationStateKey = activeCalibration?.stateTag?.key,
-        dailyArcanaIndex = dailyArcanaIndex,
-        learning = copyCoreStore.loadLearningProfile(),
-    )
-}
+): DailyPersonalContext = CopyContextLoader.load(
+    context = context,
+    nowMillis = todayMillis,
+    store = copyCoreStore,
+    modeOverride = perceptionMode,
+    voiceOverride = guidanceVoice,
+    calibrationStateKeyOverride = activeCalibration?.stateTag?.key,
+    hasCalibrationOverride = true,
+    biorhythmOverride = synthesis.biorhythm,
+    phaseIndexOverride = synthesis.todayPhaseIndex,
+    lunarDayOverride = synthesis.lunarDay,
+    arcanaIndexOverride = synthesis.arcanaIndex,
+).context
 
 @Composable
 internal fun VerdictArcanaBridgeBlock(

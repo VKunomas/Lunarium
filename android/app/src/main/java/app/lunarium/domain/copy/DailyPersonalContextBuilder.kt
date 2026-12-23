@@ -33,9 +33,17 @@ object DailyPersonalContextBuilder {
         calibrationStateKey: String?,
         dailyArcanaIndex: Int?,
         learning: CopyLearningProfile? = null,
+        softenVoice: Boolean = false,
+        dominantNoteStateKey: String? = null,
+        daysSinceLastActive: Int = 0,
+        consecutiveMisses: Int = 0,
+        isSundayEvening: Boolean = false,
     ): DailyPersonalContext {
-        val effectiveArcana =
-            if (perceptionModeKey == DailyPersonalContext.SCIENCE_MODE_KEY) null else dailyArcanaIndex
+        val normWindow = windowKey.trim().lowercase()
+        val normMode = perceptionModeKey.trim().lowercase()
+        val normVoice = voiceKey.trim().lowercase()
+        val lens = LensManifest.forModeKey(normMode)
+        val effectiveArcana = if (lens.allowArcanaBridge) dailyArcanaIndex else null
 
         var physicalPct = 0
         var emotionalPct = 0
@@ -90,12 +98,17 @@ object DailyPersonalContextBuilder {
             criticalChannels = critical,
             dominantTrigger = dominant,
             polarity = polarity,
-            windowKey = windowKey,
-            perceptionModeKey = perceptionModeKey,
-            voiceKey = voiceKey,
+            windowKey = normWindow,
+            perceptionModeKey = normMode,
+            voiceKey = normVoice,
             calibrationStateKey = calibrationStateKey,
             dailyArcanaIndex = effectiveArcana,
             dailyArcanaIsCrisis = effectiveArcana in CRISIS_ARCANA,
+            softenVoice = softenVoice,
+            dominantNoteStateKey = dominantNoteStateKey,
+            daysSinceLastActive = daysSinceLastActive,
+            consecutiveMisses = consecutiveMisses,
+            isSundayEvening = isSundayEvening,
         )
     }
 

@@ -11,12 +11,15 @@ import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySelector
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.CopyVoicePolicy
 import app.lunarium.domain.copy.CycleTrigger
 import app.lunarium.domain.copy.DailyPersonalContext
 import app.lunarium.domain.copy.EnergyPolarity
+import app.lunarium.domain.copy.LensManifest
 import app.lunarium.domain.copy.LifeAxis
 import app.lunarium.domain.copy.TaggedCopyLine
 import app.lunarium.domain.copy.ToneRegister
+import app.lunarium.domain.copy.WavePoolKind
 
 data class VerdictThreePartCopy(
     val waveTitle: String,
@@ -72,17 +75,29 @@ object MyMoonK10cVerdictCopy {
         recentForms14d: Map<CopySpeechForm, Int> = emptyMap(),
         recentAxes14d: Map<LifeAxis, Int> = emptyMap(),
         total14d: Int = 0,
+        dominantNoteAxis: LifeAxis? = null,
     ): DirectedVerdictSelection {
-        val modeVoiceSalt = CopyHash.combine(CopyHash.fnv1a64(mode.key), CopyHash.fnv1a64(context.voiceKey))
+        val isScience = LensManifest.forMode(mode).wavePool == WavePoolKind.SCIENCE
+        val voiceSalt = CopyVoicePolicy.voiceSalt(context.voiceKey)
+        val modeVoiceSalt = CopyHash.combine(CopyHash.fnv1a64(mode.key), voiceSalt)
+        val preferredTone = if (isScience) null else CopyVoicePolicy.preferredToneForVoice(context.voiceKey)
+        val soften = !isScience && context.softenVoice
+        val preferredPolarity = if (isScience) null else context.polarity
+        val targetDayWindow = CopyVoicePolicy.dayWindowForKey(context.windowKey)
         val pos = context.localEpochDay.toLong().coerceAtLeast(0L)
         fun pickSlot(pool: List<TaggedCopyLine>, slotSalt: Long, extraRecent: Set<String>, extraAvoid: Set<CopySpeechForm>): TaggedCopyLine {
             val seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.VERDICT, context.localEpochDay, CopyHash.combine(modeVoiceSalt, slotSalt))
             val idx = CopySelector.selectWeighted(
                 candidates = pool, idOf = { it.id }, formOf = { it.form }, allowed = { true },
                 seed = seed, position = pos, recentIds = extraRecent, avoidForms = extraAvoid,
-                axisOf = { it.axis }, toneOf = { it.tone }, learning = learning,
+                axisOf = { it.axis }, toneOf = { it.tone }, triggerOf = { it.trigger },
+                polarityOf = { it.polarity }, dayWindowOf = { it.dayWindow },
+                learning = if (isScience) null else learning,
                 recentForms14d = recentForms14d, recentAxes14d = recentAxes14d,
-                total14d = total14d, isCrisisContext = context.dailyArcanaIsCrisis,
+                total14d = total14d, isCrisisContext = !isScience && context.dailyArcanaIsCrisis,
+                preferredTone = preferredTone, softenVoice = soften,
+                dominantNoteAxis = if (isScience) null else dominantNoteAxis,
+                preferredPolarity = preferredPolarity, targetDayWindow = targetDayWindow,
             )
             return pool[idx]
         }
@@ -99,7 +114,7 @@ object MyMoonK10cVerdictCopy {
             val a1 = pickSlot(actions, ACTION_SALT xor ALT_SALT, altRecent, avoidForms + a0.form + w1.form)
             Triple(w1, i1, a1)
         }
-        val bridge = if (mode == PerceptionMode.MYSTIC) {
+        val bridge = if (LensManifest.forMode(mode).allowArcanaBridge) {
             selectBridge(context.dailyArcanaIndex, mode, context, lang, recentIds, avoidForms, learning)?.text
         } else null
         return DirectedVerdictSelection(listOf(w.id, ins.id, act.id), w.form, w.axis, w.tone, w.text, ins.text, act.text, bridge)
@@ -231,42 +246,29 @@ object MyMoonK10cVerdictCopy {
         return pool[(normPhase * 4 + lens.ordinal) % pool.size].text
     }
 
-    fun patternEnergySummary(
-        lang: AppLanguage,
-        @Suppress("UNUSED_PARAMETER") gender: ProfileGender,
-        phaseName: String,
-        sharePercent: Int,
-    ): String = if (lang == AppLanguage.EN) {
-        "Highest energy & inspiration clustered under $phaseName ($sharePercent% of peak entries)."
-    } else {
-        "Чаще всего подъём и вдохновение приходили в фазу «$phaseName» ($sharePercent%)."
-    }
+    fun patternEnergySummary(lang: AppLanguage, @Suppress("UNUSED_PARAMETER") gender: ProfileGender, phaseName: String, sharePercent: Int): String =
+        if (lang == AppLanguage.EN) "Highest energy & inspiration clustered under $phaseName ($sharePercent% of peak entries)."
+        else "Чаще всего подъём и вдохновение приходили в фазу «$phaseName» ($sharePercent%)."
 
-    fun patternCalmSummary(
-        lang: AppLanguage,
-        @Suppress("UNUSED_PARAMETER") gender: ProfileGender,
-        phaseName: String,
-        sharePercent: Int,
-    ): String = if (lang == AppLanguage.EN) {
-        "Calmest & most reflective days aligned with $phaseName ($sharePercent% of calm entries)."
-    } else {
-        "Самое ровное и спокойное состояние приходило в фазу «$phaseName» ($sharePercent%)."
-    }
+    fun patternCalmSummary(lang: AppLanguage, @Suppress("UNUSED_PARAMETER") gender: ProfileGender, phaseName: String, sharePercent: Int): String =
+        if (lang == AppLanguage.EN) "Calmest & most reflective days aligned with $phaseName ($sharePercent% of calm entries)."
+        else "Самое ровное и спокойное состояние приходило в фазу «$phaseName» ($sharePercent%)."
 
-    fun dailyPushBody(
-        lang: AppLanguage,
-        gender: ProfileGender,
-        comp: LensVerdictComputation,
-        pureAstronomy: Boolean,
-    ): String {
-        val part = buildVerdictThreePart(lang, gender, comp, pureAstronomy)
-        return "${comp.scorePercent}% · ${part.waveBody}"
-    }
+    fun dailyPushBody(lang: AppLanguage, gender: ProfileGender, comp: LensVerdictComputation, pureAstronomy: Boolean): String =
+        "${comp.scorePercent}% · ${buildVerdictThreePart(lang, gender, comp, pureAstronomy).waveBody}"
 
     private fun wavesFor(lang: AppLanguage, mode: PerceptionMode): List<TaggedCopyLine> =
         when (lang) {
-            AppLanguage.RU -> if (mode == PerceptionMode.SCIENCE) MyMoonVerdictPoolsRu.WAVES_SCIENCE else MyMoonVerdictPoolsRu.WAVES_PERSONAL
-            AppLanguage.EN -> if (mode == PerceptionMode.SCIENCE) MyMoonVerdictPoolsEn.WAVES_SCIENCE else MyMoonVerdictPoolsEn.WAVES_PERSONAL
+            AppLanguage.RU -> when (LensManifest.forMode(mode).wavePool) {
+                WavePoolKind.SCIENCE -> MyMoonVerdictPoolsRu.WAVES_SCIENCE
+                WavePoolKind.MYSTIC -> MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC
+                WavePoolKind.RHYTHM -> MyMoonVerdictPoolsRu.WAVES_PERSONAL
+            }
+            AppLanguage.EN -> when (LensManifest.forMode(mode).wavePool) {
+                WavePoolKind.SCIENCE -> MyMoonVerdictPoolsEn.WAVES_SCIENCE
+                WavePoolKind.MYSTIC -> MyMoonVerdictPoolsMysticEn.WAVES_MYSTIC
+                WavePoolKind.RHYTHM -> MyMoonVerdictPoolsEn.WAVES_PERSONAL
+            }
         }
 
     private fun insightsFor(lang: AppLanguage): List<TaggedCopyLine> =

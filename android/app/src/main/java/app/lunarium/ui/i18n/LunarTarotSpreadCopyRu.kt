@@ -291,7 +291,7 @@ internal object LunarTarotSpreadCopyRu {
         val positional = when {
             reading.spreadKind == TarotSpreadKind.MOMENT_PULSE && cards.isNotEmpty() -> {
                 val s0 = LunarTarotCopy.slotLabel(cards[0].slotKey, AppLanguage.RU)
-                "$s0 — ${cardText(0)} задаёт основной тон часа"
+                "$s0: ${cardText(0)} задаёт тон этого часа"
             }
             reading.spreadKind == TarotSpreadKind.LUNAR_THRESHOLD && cards.size >= 3 -> {
                 val s0 = LunarTarotCopy.slotLabel(cards[0].slotKey, AppLanguage.RU)

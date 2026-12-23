@@ -1,12 +1,20 @@
 package app.lunarium.widget
 
 import app.lunarium.data.TagWindowCounts
+import app.lunarium.domain.astronomy.PerceptionMode
+import app.lunarium.domain.copy.CopyDayWindow
+import app.lunarium.domain.copy.CopyHash
 import app.lunarium.domain.copy.CopyLearningProfile
 import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySelector
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.CopyVoicePolicy
+import app.lunarium.domain.copy.DailyPersonalContext
+import app.lunarium.domain.copy.LensManifest
 import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.RussianMorphology
+import app.lunarium.domain.copy.SalienceCompactLines
 import app.lunarium.domain.copy.TaggedCopyLine
 import app.lunarium.domain.copy.ToneRegister
 import app.lunarium.ui.i18n.AppLanguage
@@ -75,22 +83,25 @@ internal object WidgetPersonalCopy {
         s: WidgetPersonalSignal,
         state: WidgetCopyState = WidgetCopyState(),
         expanded: Boolean = false,
+        personalContext: DailyPersonalContext? = null,
     ): WidgetCardCopy {
         val bundle = WidgetPersonalCopyPools.forLang(lang)
-        val seedBase = s.personSeed ?: CopySeed.personSeed(s.birthDateKey, 0L)
+        val seedBase = personalContext?.personSeed ?: s.personSeed ?: CopySeed.personSeed(s.birthDateKey, 0L)
         val dayPos = s.localEpochDay and 0x7FFF_FFFFL
         val isReturnToday = s.daysToLunarReturn == 0
         val isReturn1d = s.daysToLunarReturn == 1
         val isReturn2d = s.daysToLunarReturn == 2
+        val isReturnEvent = isReturnToday || isReturn1d || isReturn2d
         val isCritical = s.criticalChannel != null
         val isHighPeak = s.isPeak || s.alignmentPct >= 88
-        val isRare = isReturnToday || isReturn1d || isReturn2d || isCritical || isHighPeak
+        val isRare = isReturnEvent || isCritical || isHighPeak
 
+        val lens = LensManifest.forMode(if (s.isMystic) PerceptionMode.MYSTIC else PerceptionMode.RHYTHM)
         val hlPool: List<TaggedCopyLine> = when {
-            isReturnToday || isReturn1d || isReturn2d -> bundle.returnHeadlines
+            isReturnEvent -> bundle.returnHeadlines
             isCritical -> bundle.criticalHeadlines
             isHighPeak -> bundle.peakHeadlines
-            s.isMystic -> bundle.mysticHeadlines + bundle.headlines
+            lens.strictMysticPool -> bundle.mysticHeadlines.ifEmpty { bundle.headlines }
             else -> bundle.headlines
         }
         val bodyPool: List<TaggedCopyLine> = when {
@@ -99,12 +110,20 @@ internal object WidgetPersonalCopy {
             isReturn2d -> bundle.return2Bodies
             isCritical -> bundle.criticalBodies
             isHighPeak -> bundle.peakBodies
+            expanded && lens.strictMysticPool -> bundle.mysticExpandedBodies.ifEmpty { bundle.expandedBodies }
             expanded -> bundle.expandedBodies
+            lens.strictMysticPool -> bundle.mysticCompactBodies.ifEmpty { bundle.compactBodies }
             else -> bundle.compactBodies
         }
 
-        val hlSeed = CopySeed.surfaceSeed(seedBase, CopySurface.WIDGET_HEADLINE, 0, extra = if (s.isMystic) 31L else 0L)
-        val bdSeed = CopySeed.surfaceSeed(seedBase, CopySurface.WIDGET_BODY, 0)
+        val voiceSalt = personalContext?.let { CopyVoicePolicy.voiceSalt(it.voiceKey) } ?: 0L
+        val preferredTone = personalContext?.let { CopyVoicePolicy.preferredToneForVoice(it.voiceKey) }
+        val soften = personalContext?.softenVoice == true
+        val preferredPolarity = personalContext?.polarity
+        val targetDayWindow = personalContext?.let { CopyVoicePolicy.dayWindowForKey(it.windowKey) } ?: CopyDayWindow.ANY
+        val hlExtra = CopyHash.combine(if (s.isMystic) 31L else 0L, voiceSalt)
+        val hlSeed = CopySeed.surfaceSeed(seedBase, CopySurface.WIDGET_HEADLINE, 0, extra = hlExtra)
+        val bdSeed = CopySeed.surfaceSeed(seedBase, CopySurface.WIDGET_BODY, 0, extra = voiceSalt)
         val hlIdx = CopySelector.selectWeighted(
             candidates = hlPool,
             idOf = { it.id },
@@ -117,13 +136,45 @@ internal object WidgetPersonalCopy {
             axisOf = { it.axis },
             toneOf = { it.tone },
             triggerOf = { it.trigger },
+            polarityOf = { it.polarity },
+            dayWindowOf = { it.dayWindow },
             learning = state.learning,
             recentForms14d = state.recent14dCounts.forms,
             recentAxes14d = state.recent14dCounts.axes,
             total14d = state.recent14dCounts.total,
             isCrisisContext = s.dailyArcanaIsCrisis,
+            preferredTone = preferredTone,
+            softenVoice = soften,
+            preferredPolarity = preferredPolarity,
+            targetDayWindow = targetDayWindow,
         )
         val hl = hlPool[hlIdx]
+
+        // Rare astronomical return events stay highest priority; high-salience compact lines override normal bodies.
+        val compactSalience = if (!isReturnEvent && !expanded && personalContext != null) {
+            SalienceCompactLines.evaluateCompact(
+                ctx = personalContext,
+                isRu = lang == AppLanguage.RU,
+                recentIds = state.recentBodyIds + state.todayUsedIds,
+                surface = CopySurface.WIDGET_BODY,
+                minPriority = if (isCritical || isHighPeak) SALIENCE_HIGH_PRIORITY else 0,
+            )
+        } else {
+            null
+        }
+        val badge = if (lens.allowArcanaBridge) s.dailyArcana?.trim()?.takeIf { it.isNotEmpty() } else null
+        if (compactSalience != null) {
+            val tone = if (soften) ToneRegister.WARM else (preferredTone ?: lens.defaultToneRegister)
+            return WidgetCardCopy(
+                headlineId = hl.id, headlineForm = hl.form, headlineAxis = hl.axis, headlineTone = hl.tone,
+                headline = hl.text,
+                bodyId = compactSalience.ruleId, bodyForm = CopySpeechForm.OBSERVATION,
+                bodyAxis = LifeAxis.BODY_RHYTHM, bodyTone = tone,
+                body = compactSalience.text,
+                arcanaBadge = badge,
+                isRareEvent = isRare,
+            )
+        }
 
         val bdIdx = CopySelector.selectWeighted(
             candidates = bodyPool,
@@ -137,15 +188,20 @@ internal object WidgetPersonalCopy {
             axisOf = { it.axis },
             toneOf = { it.tone },
             triggerOf = { it.trigger },
+            polarityOf = { it.polarity },
+            dayWindowOf = { it.dayWindow },
             learning = state.learning,
             recentForms14d = state.recent14dCounts.forms,
             recentAxes14d = state.recent14dCounts.axes,
             total14d = state.recent14dCounts.total,
             isCrisisContext = s.dailyArcanaIsCrisis,
+            preferredTone = preferredTone,
+            softenVoice = soften,
+            preferredPolarity = preferredPolarity,
+            targetDayWindow = targetDayWindow,
         )
         val bd = bodyPool[bdIdx]
 
-        val badge = if (s.isMystic) s.dailyArcana?.trim()?.takeIf { it.isNotEmpty() } else null
         return WidgetCardCopy(
             headlineId = hl.id, headlineForm = hl.form, headlineAxis = hl.axis, headlineTone = hl.tone,
             headline = hl.text,
@@ -155,6 +211,8 @@ internal object WidgetPersonalCopy {
             isRareEvent = isRare,
         )
     }
+
+    private const val SALIENCE_HIGH_PRIORITY = 91
 
     /** Strictly scientific astronomical observation picker (zero personal/tarot/biorhythm cues). */
     fun pickScience(
@@ -193,10 +251,6 @@ internal object WidgetPersonalCopy {
         )
     }
 
-    internal fun ruDaysWord(days: Int): String = when {
-        days % 100 in 11..14 -> "$days дней"
-        days % 10 == 1 -> "$days день"
-        days % 10 in 2..4 -> "$days дня"
-        else -> "$days дней"
-    }
+    internal fun ruDaysWord(days: Int): String =
+        RussianMorphology.pluralRu(days, "$days день", "$days дня", "$days дней")
 }

@@ -83,14 +83,25 @@ class MyMoonVerdictAndThemesTest {
 
         assertTrue(MyMoonVerdictPoolsRu.WAVES_PERSONAL.size >= 54)
         assertTrue(MyMoonVerdictPoolsRu.WAVES_SCIENCE.size >= 54)
+        assertTrue(MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC.size >= 54)
         assertTrue(MyMoonVerdictPoolsRu.INSIGHTS.size >= 54)
         assertTrue(MyMoonVerdictPoolsRu.ACTIONS.size >= 54)
         assertTrue(MyMoonVerdictPoolsRu.JOURNAL_PROMPTS.size >= 36)
         assertEquals(MyMoonVerdictPoolsRu.WAVES_PERSONAL.map { it.id }, MyMoonVerdictPoolsEn.WAVES_PERSONAL.map { it.id })
         assertEquals(MyMoonVerdictPoolsRu.WAVES_SCIENCE.map { it.id }, MyMoonVerdictPoolsEn.WAVES_SCIENCE.map { it.id })
+        assertEquals(MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC.map { it.id }, MyMoonVerdictPoolsMysticEn.WAVES_MYSTIC.map { it.id })
         assertEquals(MyMoonVerdictPoolsRu.INSIGHTS.map { it.id }, MyMoonVerdictPoolsEn.INSIGHTS.map { it.id })
         assertEquals(MyMoonVerdictPoolsRu.ACTIONS.map { it.id }, MyMoonVerdictPoolsEn.ACTIONS.map { it.id })
         assertEquals(MyMoonVerdictPoolsRu.JOURNAL_PROMPTS.map { it.id }, MyMoonVerdictPoolsEn.JOURNAL_PROMPTS.map { it.id })
+
+        val mysticJargon = Regex("(?<!\\p{L})(чат\\p{L}*|вкладк\\p{L}*|письм\\p{L}*|созвон\\p{L}*|почт\\p{L}*|мессенджер\\p{L}*|офис\\p{L}*|email|inbox|slack|tab|tabs|meeting|call|calendar|work chat)(?!\\p{L})", RegexOption.IGNORE_CASE)
+        for (line in MyMoonVerdictPoolsMysticRu.WAVES_MYSTIC + MyMoonVerdictPoolsMysticEn.WAVES_MYSTIC) {
+            assertFalse("Office jargon in WAVES_MYSTIC (${line.id}): ${line.text}", mysticJargon.containsMatchIn(line.text))
+        }
+        val ctxBase = makeCtx(123L, 20_500, PerceptionMode.RHYTHM)
+        assertTrue(MyMoonK10cVerdictCopy.selectVerdictDirected(ctxBase, AppLanguage.RU, PerceptionMode.RHYTHM).variantIds.first().startsWith("vp_w_"))
+        assertTrue(MyMoonK10cVerdictCopy.selectVerdictDirected(ctxBase, AppLanguage.RU, PerceptionMode.SCIENCE).variantIds.first().startsWith("vs_w_"))
+        assertTrue(MyMoonK10cVerdictCopy.selectVerdictDirected(ctxBase, AppLanguage.RU, PerceptionMode.MYSTIC).variantIds.first().startsWith("vm_w_"))
     }
 
     @Test
@@ -136,10 +147,27 @@ class MyMoonVerdictAndThemesTest {
                 }
             }
 
-            assertTrue("$lang wave collision too high: ${waveCollisions * 100.0 / total}%", waveCollisions * 100.0 / total <= 2.0)
-            assertTrue("$lang insight collision too high: ${insightCollisions * 100.0 / total}%", insightCollisions * 100.0 / total <= 2.0)
-            assertTrue("$lang action collision too high: ${actionCollisions * 100.0 / total}%", actionCollisions * 100.0 / total <= 2.0)
-            assertTrue("$lang any-slot collision too high: ${anySlotCollisions * 100.0 / total}%", anySlotCollisions * 100.0 / total <= 7.5)
+            // Same-voice (WARM vs WARM) on an 18-line Verdict tone bucket has Cauchy-Schwarz floor 1/18 = 5.56% without recentIds.
+            assertTrue("$lang wave collision too high: ${waveCollisions * 100.0 / total}%", waveCollisions * 100.0 / total <= 6.2)
+            assertTrue("$lang insight collision too high: ${insightCollisions * 100.0 / total}%", insightCollisions * 100.0 / total <= 6.2)
+            assertTrue("$lang action collision too high: ${actionCollisions * 100.0 / total}%", actionCollisions * 100.0 / total <= 6.2)
+            assertTrue("$lang any-slot collision too high: ${anySlotCollisions * 100.0 / total}%", anySlotCollisions * 100.0 / total <= 17.0)
+
+            // Different-voice couples (WARM vs PRECISE) must stay strictly <= 2.0% per slot / <= 7.5% any-slot.
+            var diffW = 0; var diffI = 0; var diffA = 0; var diffAny = 0
+            for (pair in pairs) {
+                for (d in 0 until 365) {
+                    val day = baseDay + d; val phase = d % 8
+                    val vA = MyMoonK10cVerdictCopy.selectVerdictDirected(makeCtx(pair.first, day, PerceptionMode.RHYTHM, phaseIndex = phase).copy(voiceKey = "warm"), lang, PerceptionMode.RHYTHM)
+                    val vB = MyMoonK10cVerdictCopy.selectVerdictDirected(makeCtx(pair.second, day, PerceptionMode.RHYTHM, phaseIndex = phase).copy(voiceKey = "precise"), lang, PerceptionMode.RHYTHM)
+                    val cw = vA.wave == vB.wave; val ci = vA.insight == vB.insight; val ca = vA.action == vB.action
+                    if (cw) diffW++; if (ci) diffI++; if (ca) diffA++; if (cw || ci || ca) diffAny++
+                }
+            }
+            assertTrue("$lang diff-voice wave collision: ${diffW * 100.0 / total}%", diffW * 100.0 / total <= 2.0)
+            assertTrue("$lang diff-voice insight collision: ${diffI * 100.0 / total}%", diffI * 100.0 / total <= 2.0)
+            assertTrue("$lang diff-voice action collision: ${diffA * 100.0 / total}%", diffA * 100.0 / total <= 2.0)
+            assertTrue("$lang diff-voice any-slot collision: ${diffAny * 100.0 / total}%", diffAny * 100.0 / total <= 7.5)
         }
         assertTrue(newMoonDays > 0)
 

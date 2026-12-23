@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.RussianMorphology
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.sky.*
@@ -190,7 +191,7 @@ fun MoonAstronomySheet(
                     LocationPinIcon(color = LunariumColors.AccentGold, modifier = Modifier.size(14.dp))
                     if (selectedCity != null) {
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(selectedCity.displayName(isRu), color = LunariumColors.Text, fontSize = 12.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(selectedCity.displayName(isRu), color = LunariumColors.Text, fontSize = 12.5.sp, lineHeight = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(coordsText, color = LunariumColors.AccentSilver, fontSize = 11.5.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     } else {
@@ -295,7 +296,7 @@ fun MoonAstronomySheet(
             SheetSectionHeader(copy.conjunctionsSection)
             if (conjunctions.isEmpty()) Text(copy.noneInWindow, color = LunariumColors.Muted, fontSize = 11.5.sp)
             else conjunctions.forEach { c ->
-                val sep = String.format(Locale.US, "%.1f°", c.separationDeg)
+                val sep = if (isRu) "${RussianMorphology.formatDecimalRu(c.separationDeg, 1)}°" else String.format(Locale.US, "%.1f°", c.separationDeg)
                 SheetEventRow(formatNaturalDayMonth(c.epochMillis, lang), "${copy.planetName(c.planet)} ($sep) · ${copy.directionHint(c.directionHint)}", LunariumColors.Text)
             }
             if (specialMoons.isNotEmpty()) {
@@ -356,7 +357,7 @@ private fun formatWindow(w: TimeWindow?, tz: TimeZone): String =
 private fun formatAtlasLatLon(latDeg: Double, lonDeg: Double, isRu: Boolean): String {
     fun fmtDeg(v: Double): String {
         val a = abs(v)
-        return if (abs(a - a.roundToInt()) < 0.05) "${a.roundToInt()}°" else "${String.format(Locale.US, "%.1f", a)}°"
+        return if (abs(a - a.roundToInt()) < 0.05) "${a.roundToInt()}°" else "${if (isRu) RussianMorphology.formatDecimalRu(a, 1) else String.format(Locale.US, "%.1f", a)}°"
     }
     val latDir = if (latDeg >= 0) (if (isRu) "с.ш." else "N") else (if (isRu) "ю.ш." else "S")
     val lonDir = if (lonDeg >= 0) (if (isRu) "в.д." else "E") else (if (isRu) "з.д." else "W")

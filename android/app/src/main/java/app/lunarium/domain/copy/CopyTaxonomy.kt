@@ -44,6 +44,12 @@ enum class CopyValence {
     CRISIS_ONLY,
 }
 
+enum class CopyDayWindow {
+    ANY,
+    MORNING_ONLY,
+    EVENING_ONLY,
+}
+
 enum class MetaphorDomain {
     NONE,
     WATER,
@@ -116,11 +122,12 @@ data class TaggedCopyLine(
     val valence: CopyValence = CopyValence.ANY,
     val cluster: Int = 0,
     val compact: Boolean = true,
+    val dayWindow: CopyDayWindow = CopyDayWindow.ANY,
 )
 
 /**
  * Single per-day context shared by widget, pushes and My Moon so every surface speaks from the
- * same facts. [dailyArcanaIndex] is always `null` in Science mode (`perceptionModeKey == "SCIENCE"`).
+ * same facts. [dailyArcanaIndex] is always `null` in Science/Rhythm modes (`perceptionModeKey == "science"`).
  */
 data class DailyPersonalContext(
     val personSeed: Long,
@@ -145,9 +152,14 @@ data class DailyPersonalContext(
     val calibrationStateKey: String?,
     val dailyArcanaIndex: Int?,
     val dailyArcanaIsCrisis: Boolean,
+    val softenVoice: Boolean = false,
+    val dominantNoteStateKey: String? = null,
+    val daysSinceLastActive: Int = 0,
+    val consecutiveMisses: Int = 0,
+    val isSundayEvening: Boolean = false,
 ) {
     init {
-        require(perceptionModeKey != SCIENCE_MODE_KEY || dailyArcanaIndex == null) {
+        require(!perceptionModeKey.equals(SCIENCE_MODE_KEY, ignoreCase = true) || dailyArcanaIndex == null) {
             "dailyArcanaIndex must be null in Science mode"
         }
     }
@@ -163,7 +175,7 @@ data class DailyPersonalContext(
     fun toCopyMood(): CopyMood = CopyMood(hasCrisis = dailyArcanaIsCrisis, crisisInSupport = false)
 
     companion object {
-        const val SCIENCE_MODE_KEY = "SCIENCE"
+        const val SCIENCE_MODE_KEY = "science"
     }
 }
 

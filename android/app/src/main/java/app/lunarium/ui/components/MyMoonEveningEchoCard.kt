@@ -105,8 +105,9 @@ fun MyMoonEveningEchoCard(
                     text = k10cCopy.eveningEchoTitle,
                     color = textPalette.sectionHeaderGold,
                     fontSize = 15.5.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )

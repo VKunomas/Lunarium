@@ -20,13 +20,17 @@ import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySelector
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.CopyVoicePolicy
 import app.lunarium.domain.copy.CycleTrigger
 import app.lunarium.domain.copy.DailyPersonalContext
 import app.lunarium.domain.copy.FeedbackDetail
 import app.lunarium.domain.copy.LearningSummary
+import app.lunarium.domain.copy.LensManifest
 import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.SalienceRuleEngine
 import app.lunarium.domain.copy.ToneRegister
 import app.lunarium.domain.copy.VerdictFeedback
+import app.lunarium.domain.copy.WavePoolKind
 
 /** One selected voice-surface line plus tags for exposure logging and offline learning. */
 data class VoiceCopySelection(
@@ -48,6 +52,8 @@ object MyMoonK10gCopy {
         if (lang == AppLanguage.RU) MyMoonK10gVoiceCopyRu.voiceTitle(voice) else MyMoonK10gVoiceCopyEn.voiceTitle(voice)
     fun voiceDescription(voice: GuidanceVoice, lang: AppLanguage): String =
         if (lang == AppLanguage.RU) MyMoonK10gVoiceCopyRu.voiceDescription(voice) else MyMoonK10gVoiceCopyEn.voiceDescription(voice)
+    fun voicePreview(voice: GuidanceVoice, lang: AppLanguage): String =
+        if (lang == AppLanguage.RU) MyMoonK10gVoiceCopyRu.voicePreview(voice) else MyMoonK10gVoiceCopyEn.voicePreview(voice)
     fun windowTitle(window: IntradayLunarWindow, lang: AppLanguage): String =
         if (lang == AppLanguage.RU) MyMoonK10gVoiceCopyRu.windowTitle(window) else MyMoonK10gVoiceCopyEn.windowTitle(window)
     fun windowWidgetLine(window: IntradayLunarWindow, lang: AppLanguage): String =
@@ -63,8 +69,18 @@ object MyMoonK10gCopy {
         recentIds: Set<String> = emptySet(), excludeIds: Set<String> = emptySet(), avoidForms: Set<CopySpeechForm> = emptySet(),
         learning: CopyLearningProfile? = null, recentForms14d: Map<CopySpeechForm, Int> = emptyMap(),
         recentAxes14d: Map<LifeAxis, Int> = emptyMap(), total14d: Int = 0,
+        enableSalience: Boolean = false,
     ): VoiceCopySelection {
-        val isScience = perceptionMode == PerceptionMode.SCIENCE
+        val lens = LensManifest.forMode(perceptionMode)
+        val isScience = lens.wavePool == WavePoolKind.SCIENCE
+        val hasSalienceSignal = context.softenVoice || context.dominantNoteStateKey != null ||
+            context.daysSinceLastActive >= 7 || context.consecutiveMisses >= 3 || context.isSundayEvening
+        if (!isScience && (enableSalience || hasSalienceSignal)) {
+            val match = SalienceRuleEngine.evaluate(context, lang == AppLanguage.RU, recentIds + excludeIds, CopySurface.HERO_HOOK)
+            if (match != null && match.ruleId !in excludeIds) {
+                return VoiceCopySelection(match.ruleId, match.text, CopySpeechForm.OBSERVATION, LifeAxis.BODY_RHYTHM, lens.defaultToneRegister)
+            }
+        }
         val pool = if (lang == AppLanguage.RU) {
             if (isScience) MyMoonHookAndBreathingPoolsRu.scienceHeroHooks else MyMoonHookAndBreathingPoolsRu.personalHeroHooks
         } else {
@@ -72,11 +88,15 @@ object MyMoonK10gCopy {
         }
         val idx = CopySelector.selectWeighted(
             candidates = pool, idOf = { it.id }, formOf = { it.form }, allowed = { it.id !in excludeIds },
-            seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.HERO_HOOK, context.localEpochDay, voice.ordinal.toLong()),
+            seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.HERO_HOOK, context.localEpochDay, CopyVoicePolicy.voiceSalt(voice.key)),
             position = context.localEpochDay.toLong().coerceAtLeast(0L), recentIds = recentIds, avoidForms = avoidForms,
             axisOf = { it.axis }, toneOf = { it.tone }, triggerOf = { it.trigger },
             learning = if (isScience) null else learning, recentForms14d = recentForms14d,
             recentAxes14d = recentAxes14d, total14d = total14d, isCrisisContext = !isScience && context.dailyArcanaIsCrisis,
+            polarityOf = { it.polarity },
+            preferredTone = if (isScience) null else CopyVoicePolicy.preferredToneFor(voice),
+            softenVoice = !isScience && context.softenVoice,
+            preferredPolarity = if (isScience) null else context.polarity,
         )
         return pool[idx].let { VoiceCopySelection(it.id, it.text, it.form, it.axis, it.tone) }
     }
@@ -93,10 +113,13 @@ object MyMoonK10gCopy {
         val extra = mode.ordinal.toLong() * 16L + window.ordinal.toLong() * 4L + voice.ordinal.toLong()
         val idx = CopySelector.selectWeighted(
             candidates = pool, idOf = { it.id }, formOf = { it.form },
-            allowed = { it.window == null || it.window == window || isMorning },
+            allowed = { it.window == null || it.window == window },
             seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.BREATHING, context.localEpochDay, extra),
             position = context.localEpochDay.toLong().coerceAtLeast(0L), recentIds = recentIds, avoidForms = avoidForms,
             axisOf = { it.axis }, toneOf = { it.tone }, learning = learning,
+            preferredTone = CopyVoicePolicy.preferredToneFor(voice),
+            softenVoice = context.softenVoice,
+            preferredPolarity = context.polarity,
         )
         return pool[idx].let { VoiceCopySelection(it.id, it.text, it.form, it.axis, it.tone) }
     }
@@ -110,9 +133,12 @@ object MyMoonK10gCopy {
         val pool = if (lang == AppLanguage.RU) MyMoonHookAndBreathingPoolsRu.eveningEchoPrompts else MyMoonHookAndBreathingPoolsEn.eveningEchoPrompts
         val idx = CopySelector.selectWeighted(
             candidates = pool, idOf = { it.id }, formOf = { it.form }, allowed = { true },
-            seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.ECHO, context.localEpochDay, voice.ordinal.toLong()),
+            seed = CopySeed.surfaceSeed(context.personSeed, CopySurface.ECHO, context.localEpochDay, CopyVoicePolicy.voiceSalt(voice.key)),
             position = context.localEpochDay.toLong().coerceAtLeast(0L), recentIds = recentIds, avoidForms = avoidForms,
             axisOf = { it.axis }, toneOf = { it.tone }, learning = learning, isCrisisContext = context.dailyArcanaIsCrisis,
+            preferredTone = CopyVoicePolicy.preferredToneFor(voice),
+            softenVoice = context.softenVoice,
+            preferredPolarity = context.polarity,
         )
         return pool[idx].let { VoiceCopySelection(it.id, it.text, it.form, it.axis, it.tone) }
     }

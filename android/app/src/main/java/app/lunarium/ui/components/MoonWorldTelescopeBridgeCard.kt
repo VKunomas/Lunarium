@@ -62,8 +62,9 @@ fun MoonWorldTelescopeBridgeCard(
                 text = headline,
                 color = LunariumColors.Text,
                 fontSize = 17.sp,
+                lineHeight = 21.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (fc.hint.isNotBlank()) {

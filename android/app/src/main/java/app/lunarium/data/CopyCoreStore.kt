@@ -11,6 +11,8 @@ import app.lunarium.domain.copy.CycleTrigger
 import app.lunarium.domain.copy.FeedbackAccuracy
 import app.lunarium.domain.copy.FeedbackDetail
 import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.NoteSemanticSummary
+import app.lunarium.domain.copy.RuNoteSemanticAnalyzer
 import app.lunarium.domain.copy.TarotResonanceEvent
 import app.lunarium.domain.copy.ToneRegister
 import app.lunarium.domain.copy.VerdictFeedback
@@ -182,8 +184,8 @@ object CopySurfaceStateCodec {
  * [CopyInstallSalt]). Tarot exposure stays in its own store; journal and calibration are never touched.
  */
 class CopyCoreStore(context: Context) {
-    private val prefs: SharedPreferences =
-        (context.applicationContext ?: context).getSharedPreferences(CopyInstallSalt.PREFS_NAME, Context.MODE_PRIVATE)
+    private val appContext: Context = context.applicationContext ?: context
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(CopyInstallSalt.PREFS_NAME, Context.MODE_PRIVATE)
 
     fun recentIds(surface: CopySurface, today: Int): Set<String> =
         synchronized(LOCK) { CopyExposureLog.recentIds(exposures(), surface.key, today) }
@@ -199,14 +201,7 @@ class CopyCoreStore(context: Context) {
     fun recent14dCounts(today: Int): TagWindowCounts =
         synchronized(LOCK) { CopySurfaceStateCodec.tagCounts(CopySurfaceStateCodec.decodeTags(prefs.getString(KEY_TAGS, null)), today) }
 
-    fun recordExposure(
-        surface: CopySurface,
-        variantId: String,
-        form: CopySpeechForm,
-        axis: LifeAxis?,
-        tone: ToneRegister?,
-        today: Int,
-    ) = synchronized(LOCK) {
+    fun recordExposure(surface: CopySurface, variantId: String, form: CopySpeechForm, axis: LifeAxis?, tone: ToneRegister?, today: Int) = synchronized(LOCK) {
         val id = CopySurfaceStateCodec.safeToken(variantId)
         val shown = shown()
         if (CopySurfaceStateCodec.metaFor(shown, today, surface)?.variantId == id) return@synchronized
@@ -215,10 +210,7 @@ class CopyCoreStore(context: Context) {
             .putString(KEY_EXPOSURE, CopyExposureLog.encode(CopyExposureLog.record(exposures(), surface.key, listOf(id), today)))
             .putString(KEY_LAST_FORMS, CopySurfaceStateCodec.encodeLastForms(CopySurfaceStateCodec.recordLastForm(lastForms(), surface, form, today)))
             .putString(KEY_TAGS, CopySurfaceStateCodec.encodeTags(CopySurfaceStateCodec.recordTag(tags, today, surface, form, axis)))
-            .putString(
-                KEY_SHOWN,
-                CopySurfaceStateCodec.encodeShown(CopySurfaceStateCodec.recordShown(shown, ShownCopyMeta(today, surface, id, form, axis, tone))),
-            )
+            .putString(KEY_SHOWN, CopySurfaceStateCodec.encodeShown(CopySurfaceStateCodec.recordShown(shown, ShownCopyMeta(today, surface, id, form, axis, tone))))
             .apply()
     }
 
@@ -269,30 +261,31 @@ class CopyCoreStore(context: Context) {
         tone: ToneRegister? = null,
     ) = updateProfile { it.recordTarotResonance(today, event, axis, form, tone) }
 
+    fun loadNoteSemanticSummary(maxNotes: Int = 30): NoteSemanticSummary = loadNoteSemanticSummary(appContext, maxNotes)
     fun hasUsedAlternateVerdictToday(today: Int): Boolean =
         synchronized(LOCK) { CopySurfaceStateCodec.hasUsedAlternate(prefs.getInt(KEY_ALT_DAY, CopySurfaceStateCodec.NEVER), today) }
-
-    fun markAlternateVerdictToday(today: Int) {
-        synchronized(LOCK) { prefs.edit().putInt(KEY_ALT_DAY, today).apply() }
-    }
-
+    fun markAlternateVerdictToday(today: Int) { synchronized(LOCK) { prefs.edit().putInt(KEY_ALT_DAY, today).apply() } }
     private fun updateProfile(block: (CopyLearningProfile) -> CopyLearningProfile) {
-        synchronized(LOCK) {
-            val next = block(CopyLearningCodec.decode(prefs.getString(KEY_LEARNING, null)))
-            prefs.edit().putString(KEY_LEARNING, CopyLearningCodec.encode(next)).apply()
-        }
+        synchronized(LOCK) { prefs.edit().putString(KEY_LEARNING, CopyLearningCodec.encode(block(CopyLearningCodec.decode(prefs.getString(KEY_LEARNING, null))))).apply() }
     }
-
     private fun exposures() = CopyExposureLog.decode(prefs.getString(KEY_EXPOSURE, null))
     private fun lastForms() = CopySurfaceStateCodec.decodeLastForms(prefs.getString(KEY_LAST_FORMS, null))
     private fun shown() = CopySurfaceStateCodec.decodeShown(prefs.getString(KEY_SHOWN, null))
-    private companion object {
-        val LOCK = Any()
-        const val KEY_EXPOSURE = "exposure_log_v1"
-        const val KEY_LAST_FORMS = "last_forms_v1"
-        const val KEY_TAGS = "tag_hist_14d_v1"
-        const val KEY_SHOWN = "today_shown_v1"
-        const val KEY_LEARNING = "learning_profile_v1"
-        const val KEY_ALT_DAY = "verdict_alt_day_v1"
+    companion object {
+        private val LOCK = Any()
+        private const val KEY_EXPOSURE = "exposure_log_v1"
+        private const val KEY_LAST_FORMS = "last_forms_v1"
+        private const val KEY_TAGS = "tag_hist_14d_v1"
+        private const val KEY_SHOWN = "today_shown_v1"
+        private const val KEY_LEARNING = "learning_profile_v1"
+        private const val KEY_ALT_DAY = "verdict_alt_day_v1"
+        /** Analyzes recent journal & Tarot Mirror notes (newest weighted highest). */
+        fun loadNoteSemanticSummary(context: Context, maxNotes: Int = 30): NoteSemanticSummary = runCatching {
+            val ctx = context.applicationContext ?: context
+            val j = LunarJournalStore.load(ctx).take(maxNotes).map { it.note }
+            val t = LunarTarotMirrorStore(ctx).loadAll().take(maxNotes).flatMap { listOf(it.note, it.outcomeNote) }
+            val notes = (j + t).filter { it.isNotBlank() }.asReversed()
+            RuNoteSemanticAnalyzer.analyzeNotes(notes)
+        }.getOrDefault(NoteSemanticSummary.EMPTY)
     }
 }

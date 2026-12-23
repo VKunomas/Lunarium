@@ -26,6 +26,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -311,7 +312,7 @@ fun PersonalResonanceWhisperLink(
         val phaseDeg = ((info.phase * 360.0).roundToInt() % 360 + 360) % 360
         val illumPct = (info.illum * 100.0).roundToInt().coerceIn(0, 100)
         val telemetry = if (isRu) "$distStr км · фаза ${phaseDeg}° · $illumPct%" else "$distStr km · phase ${phaseDeg}° · $illumPct%"
-        Text(telemetry, color = Color(0xFFB8D4F8).copy(alpha = 0.80f), style = TextStyle(fontSize = 11.sp, fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier.padding(horizontal = 10.dp, vertical = 2.dp))
+        Text(telemetry, color = Color(0xFFB8D4F8).copy(alpha = 0.80f), style = TextStyle(fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, fontFeatureSettings = "tnum"), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = modifier.padding(horizontal = 10.dp, vertical = 2.dp))
         return
     }
     if (snapshot == null || !perceptionMode.showPersonalResonance) return
@@ -327,7 +328,7 @@ fun PersonalResonanceWhisperLink(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 2.dp),
     ) {
-        Text(text, color = tint, style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = tint, style = TextStyle(fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), maxLines = 2, overflow = TextOverflow.Ellipsis)
         WhisperVectorArrow(color = tint, pointsLeft = false, sizeDp = 13.dp)
     }
 }
@@ -350,7 +351,7 @@ private fun DockedDateHeader(shownMillis: Long, info: MoonInfo, offsetDays: Doub
             append(" · $phaseName")
         }
     }
-    Text(text, color = LunariumColors.AccentSilver.copy(alpha = alpha), fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp))
+    Text(text, color = LunariumColors.AccentSilver.copy(alpha = alpha), fontSize = 12.sp, lineHeight = 16.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 16.dp))
 }
 
 private fun shortMonthLabel(month0Based: Int, lang: AppLanguage): String = (if (lang == AppLanguage.RU) {

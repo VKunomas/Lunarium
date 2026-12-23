@@ -170,8 +170,8 @@ class CalendarHeroResonanceTest {
         assertEquals("1 июн · 03:45", formatCompactDateTime(ms, AppLanguage.RU, tokyo))
         assertEquals("May 31 · 18:45", formatCompactDateTime(ms, AppLanguage.EN, utc))
         assertEquals("Jun 1 · 03:45", formatCompactDateTime(ms, AppLanguage.EN, tokyo))
-        assertEquals("31-05-2026, 18:45", formatDateTime(ms, AppLanguage.RU, utc))
-        assertEquals("01-06-2026, 03:45", formatDateTime(ms, AppLanguage.RU, tokyo))
+        assertEquals("31.05.2026, 18:45", formatDateTime(ms, AppLanguage.RU, utc))
+        assertEquals("01.06.2026, 03:45", formatDateTime(ms, AppLanguage.RU, tokyo))
 
         val ru = stringsFor(AppLanguage.RU)
         val en = stringsFor(AppLanguage.EN)

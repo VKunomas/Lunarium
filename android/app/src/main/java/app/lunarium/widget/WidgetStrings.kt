@@ -10,6 +10,9 @@ import androidx.glance.unit.ColorProvider
 import app.lunarium.MainActivity
 import app.lunarium.domain.astronomy.*
 import app.lunarium.domain.copy.CopyDay
+import app.lunarium.domain.copy.LensManifest
+import app.lunarium.domain.copy.RussianMorphology
+import app.lunarium.domain.copy.WavePoolKind
 import app.lunarium.ui.i18n.*
 import java.util.Locale
 import java.util.TimeZone
@@ -110,7 +113,8 @@ internal data class WidgetCopy(
         SkyEventKind.METEOR_SHOWER -> astroCopy.showerName(ev.detailKey)
         SkyEventKind.PLANET_CONJUNCTION -> {
             val planet = SkyPlanet.entries.firstOrNull { it.name == ev.detailKey } ?: SkyPlanet.JUPITER
-            "${astroCopy.planetName(planet)} ${String.format(Locale.US, "%.1f°", ev.valueNumber)}"
+            val sep = if (lang == AppLanguage.RU) "${RussianMorphology.formatDecimalRu(ev.valueNumber, 1)}°" else String.format(Locale.US, "%.1f°", ev.valueNumber)
+            "${astroCopy.planetName(planet)} $sep"
         }
         SkyEventKind.FULL_MOON -> appStrings.phases[4]
         SkyEventKind.NEW_MOON -> appStrings.phases[0]
@@ -155,7 +159,7 @@ internal object WidgetStrings {
         return if (lang == AppLanguage.RU) {
             WidgetCopy(
                 lang = lang, appStrings = appStrings, astroCopy = astroCopy,
-                todayHeader = "ЛУНА СЕГОДНЯ", weekHeader = "НЕДЕЛЯ ЛУНЫ", skyRadarHeader = "НЕБЕСНЫЙ РАДАР",
+                todayHeader = "ЛУНА СЕГОДНЯ", weekHeader = "ЛУННАЯ НЕДЕЛЯ", skyRadarHeader = "СОБЫТИЯ НА НЕБЕ",
                 illumShort = "Свет", ageShort = "День", nextQuarterLabel = "Далее:", todayLabel = "Сегодня",
                 dayUnit = "д", hourUnit = "ч", minUnit = "м",
                 compactPhases = listOf("Новолуние", "Раст. серп", "1/4", "Раст. луна", "Полнолуние", "Убыв. луна", "3/4", "Убыв. серп"),
@@ -173,16 +177,17 @@ internal object WidgetStrings {
 
     fun personalStateLine(lang: AppLanguage, phaseIndex: Int, isPeak: Boolean, isMystic: Boolean): String {
         val idx = ((phaseIndex % 8) + 8) % 8
+        val useMystic = LensManifest.forMode(if (isMystic) PerceptionMode.MYSTIC else PerceptionMode.RHYTHM).wavePool == WavePoolKind.MYSTIC
         val table = when (lang) {
             AppLanguage.RU -> when {
-                isMystic && isPeak -> RU_MYSTIC_PEAK
-                isMystic -> RU_MYSTIC
+                useMystic && isPeak -> RU_MYSTIC_PEAK
+                useMystic -> RU_MYSTIC
                 isPeak -> RU_RHYTHM_PEAK
                 else -> RU_RHYTHM
             }
             AppLanguage.EN -> when {
-                isMystic && isPeak -> EN_MYSTIC_PEAK
-                isMystic -> EN_MYSTIC
+                useMystic && isPeak -> EN_MYSTIC_PEAK
+                useMystic -> EN_MYSTIC
                 isPeak -> EN_RHYTHM_PEAK
                 else -> EN_RHYTHM
             }
@@ -242,51 +247,51 @@ internal object WidgetStrings {
 
     // Zero Arcana words (no сила, мир, луна, солнце, звезда, суд) in Rhythm tables.
     private val RU_RHYTHM = listOf(
-        "Тихий старт. Берегите запас для главного",
+        "Тихое начало. Поберегите силы",
         "Время первых шагов без лишней спешки",
-        "Хороший момент закрепить начатый курс",
-        "Ресурс прибывает, фокус держится ровно",
-        "Ясность на пике. Темп лучше держать ровным",
+        "Хороший день укрепить начатое дело",
+        "Силы прибывают, мысли ложатся ясно",
+        "Ясный день. Сохраняйте ровный шаг",
         "Время делиться опытом и завершать дела",
         "Отпустите лишнее, оставьте только суть",
-        "Мягкое замедление перед новым циклом",
+        "Тихая передышка перед новым кругом",
     )
     private val RU_RHYTHM_PEAK = listOf(
-        "Личный возврат: тихое обновление",
+        "Родная фаза: время тихого обновления",
         "Личный ритм совпадает с ростом фазы",
         "Своя фаза: ясный выбор и спокойный шаг",
-        "Пик цикла: устойчивый запас энергии",
+        "Высокая волна: бодрость без спешки",
         "Личный пик ясности и собранности",
-        "Ритм в гармонии — время мягкой отдачи",
+        "Ритм в ладу — легко делиться теплом",
         "Своя фаза: легко отсечь второстепенное",
-        "Личный покой: время глубокого отдыха",
+        "Тихая заводь: время глубокого отдыха",
     )
     private val RU_MYSTIC = listOf(
-        "Тёмная гладь неба — время тихих замыслов",
-        "Тонкий серп задаёт начало новым шагам",
-        "Свет и тень в равновесии — время выбора",
-        "Фаза набирает свет — виднее суть планов",
-        "Полный свет проявляет то, что давно зрело",
-        "Свет смягчается, унося лишнее в сторону",
+        "Тёмное небо — время тихих замыслов",
+        "Тонкий серп бережно ведёт к новому",
+        "Свет и тень в равновесии — час выбора",
+        "Растущий свет тихо высвечивает суть",
+        "Полный свет проявляет то, что зрело",
+        "Свет смягчается, унося лишнее прочь",
         "Пора расплести старые нити и выдохнуть",
-        "Тихий ход неба зовёт к спокойной тишине",
+        "Тихий ход неба зовёт к покою",
     )
     private val RU_MYSTIC_PEAK = listOf(
-        "Возврат цикла: фаза тихо обновляется",
-        "Ваш знак фазы: время ясных намерений",
-        "Точка отклика: чутьё звучит особенно ясно",
-        "Прилив цикла: опора на личную фазу",
-        "Личный зенит: ясность и интуиция",
+        "Родная фаза: круг тихо обновляется",
+        "Созвучие неба: пора чистых замыслов",
+        "Созвучный час: внутренний голос чист",
+        "Высокий прилив: небо созвучно вам",
+        "Личный зенит: ясность и тихий ритм",
         "Тихий дар дня: глубина без усилий",
         "Мягкий порог: старое уходит спокойно",
-        "Возврат цикла в спокойной тишине",
+        "Завершение круга в глубокой тишине",
     )
     // Consistent US English; zero Arcana titles in Rhythm tables.
     private val EN_RHYTHM = listOf(
-        "Quiet reset. Save energy for what counts",
+        "Quiet reset. Save energy for key work",
         "Room for first steps without rushing",
         "Good moment to steady your course",
-        "Momentum builds — stay on one clear aim",
+        "Momentum builds — keep one clear aim",
         "Clarity peaks. Keep your pace measured",
         "Time to share results and close loops",
         "Release extra noise, keep what matters",
@@ -298,14 +303,14 @@ internal object WidgetStrings {
         "Phase window: clear choice, calm step",
         "Rhythm peaks: steady momentum holds",
         "Personal peak of clarity and poise",
-        "Rhythm flows — effortless follow-through",
+        "Rhythm flows — smooth follow-through",
         "Phase window: easy to clear clutter",
         "Quiet return: time for deep recovery",
     )
     private val EN_MYSTIC = listOf(
-        "Dark sky holds quiet seeds of intention",
+        "Dark sky holds quiet intention",
         "A slender crescent wakes new currents",
-        "Light and shade balance — choose gently",
+        "Light and shade balance cleanly",
         "The tide deepens, revealing your path",
         "Full glow brings hidden truths near",
         "Softening light carries excess away",

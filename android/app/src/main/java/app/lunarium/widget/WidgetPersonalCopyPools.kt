@@ -18,6 +18,8 @@ internal data class WidgetCopyBundle(
     val peakHeadlines: List<TaggedCopyLine>,
     val compactBodies: List<TaggedCopyLine>,
     val expandedBodies: List<TaggedCopyLine>,
+    val mysticCompactBodies: List<TaggedCopyLine> = emptyList(),
+    val mysticExpandedBodies: List<TaggedCopyLine> = emptyList(),
     val return0Bodies: List<TaggedCopyLine>,
     val return1Bodies: List<TaggedCopyLine>,
     val return2Bodies: List<TaggedCopyLine>,

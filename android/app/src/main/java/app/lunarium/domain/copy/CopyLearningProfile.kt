@@ -1,9 +1,8 @@
 package app.lunarium.domain.copy
 
 import kotlin.math.max
-import kotlin.math.pow
 
-/** Decaying Beta(alpha, beta) counts rounded to 1/1000 so the codec round-trips exactly. */
+/** Beta(alpha, beta) counts rounded to 1/1000 so the codec round-trips exactly. */
 data class BetaCount(val alpha: Double = 1.0, val beta: Double = 1.0) {
     val evidence: Double get() = alpha + beta - 2.0
 
@@ -22,19 +21,13 @@ data class BetaCount(val alpha: Double = 1.0, val beta: Double = 1.0) {
     }
 }
 
-/** Independently decaying set of keyed counts; only non-prior cells are stored. */
+/** Persistent set of keyed Beta counts with 0% calendar-time decay; only non-prior cells stored. */
 data class LearningBank(val day: Int = NEVER, val cells: Map<String, BetaCount> = emptyMap()) {
     fun get(key: String): BetaCount = cells[key] ?: BetaCount()
 
     fun add(today: Int, key: String, da: Double, db: Double, capacity: Int = Int.MAX_VALUE): LearningBank {
         val advance = day == NEVER || today > day
-        val base = if (advance && day != NEVER) {
-            val f = 0.5.pow((today.toLong() - day.toLong()).toDouble() / CopyLearningProfile.HALF_LIFE_DAYS)
-            cells.mapValues { it.value.decayed(f) }.filterValues { it.evidence > 0.0 }
-        } else {
-            cells
-        }
-        val next = LinkedHashMap(base)
+        val next = LinkedHashMap(cells)
         next[key] = (next[key] ?: BetaCount()).bump(da, db)
         while (next.size > capacity) {
             val weakest = next.entries.filter { it.key != key }.minByOrNull { it.value.evidence } ?: break
@@ -46,6 +39,10 @@ data class LearningBank(val day: Int = NEVER, val cells: Map<String, BetaCount> 
     fun addOpt(today: Int, key: String?, da: Double, db: Double): LearningBank =
         if (key == null) this else add(today, key, da, db)
 
+    /** Gently dampens stale anchor evidence only when shift-aware drift detection fires. */
+    fun dampen(factor: Double): LearningBank =
+        LearningBank(day, cells.mapValues { it.value.decayed(factor) }.filterValues { it.evidence > 0.0 })
+
     fun <E : Enum<E>> top(all: Collection<E>): E? =
         all.filter { get(it.name).signal > 0.0 }
             .maxWithOrNull(compareBy<E> { get(it.name).signal }.thenByDescending { it.ordinal })
@@ -56,11 +53,11 @@ data class LearningBank(val day: Int = NEVER, val cells: Map<String, BetaCount> 
 }
 
 /**
- * Offline two-contour learning profile (encoded < 4 KB, pure Kotlin).
+ * Offline two-contour shift-aware learning profile (encoded < 4 KB, pure Kotlin, 0% idle decay).
  *
  * Contour A (shared delivery): axes, speech forms, tone. Contour B1 (cycle accuracy): [triggers].
- * Contour B2 (Tarot preferences): [tarot], keyed by reading style / spread kind. B1 and B2 are
- * strictly isolated, learning never touches card draws and crisis context never gets scored.
+ * Contour B2 (Tarot preferences): [tarot]. B1 and B2 are strictly isolated; learning never touches
+ * card draws and crisis context never gets scored.
  */
 data class CopyLearningProfile(
     val axes: LearningBank = LearningBank(),
@@ -70,10 +67,27 @@ data class CopyLearningProfile(
     val tarot: LearningBank = LearningBank(),
     val lastWeakPositiveDay: Int = LearningBank.NEVER,
     val totalSignals: Int = 0,
+    val shiftState: ShiftState = ShiftState(),
 ) {
     val lastUpdateDay: Int get() = maxOf(axes.day, forms.day, tones.day, triggers.day, tarot.day)
 
+    fun daysSinceLastActive(today: Int): Int = shiftState.daysSinceLastActive(today)
+    fun consecutiveMisses(): Int = shiftState.consecutiveMisses
+    fun hasShiftedRecently(): Boolean = shiftState.hasShiftedRecently()
+
     private fun signal(): Int = minOf(totalSignals + 1, MAX_SIGNALS)
+
+    private fun applyShift(today: Int, positive: Boolean, axis: LifeAxis?, dampenTriggers: Boolean): CopyLearningProfile {
+        val eval = ShiftAwareLearning.recordSignal(
+            shiftState, today, positive, axis?.name, axes.top(LifeAxis.entries)?.name,
+        )
+        if (!eval.shouldDampenAnchor) return copy(shiftState = eval.state)
+        val f = ShiftAwareLearning.ANCHOR_DAMP_FACTOR
+        return copy(
+            axes = axes.dampen(f), forms = forms.dampen(f), tones = tones.dampen(f),
+            triggers = if (dampenTriggers) triggers.dampen(f) else triggers, shiftState = eval.state,
+        )
+    }
 
     private fun contourA(
         today: Int, axis: LifeAxis?, form: CopySpeechForm?, tone: ToneRegister?,
@@ -88,12 +102,8 @@ data class CopyLearningProfile(
         copy(triggers = active.fold(triggers) { bank, t -> bank.add(today, t.name, da, db) })
 
     fun recordEveningEcho(
-        today: Int,
-        accuracy: FeedbackAccuracy,
-        detail: FeedbackDetail?,
-        axis: LifeAxis?,
-        form: CopySpeechForm?,
-        tone: ToneRegister?,
+        today: Int, accuracy: FeedbackAccuracy, detail: FeedbackDetail?,
+        axis: LifeAxis?, form: CopySpeechForm?, tone: ToneRegister?,
         activeTriggers: Set<CycleTrigger>,
     ): CopyLearningProfile {
         val (da, db) = when (accuracy) {
@@ -102,7 +112,8 @@ data class CopyLearningProfile(
             FeedbackAccuracy.DIFFERENT -> 0.0 to 1.0
         }
         val amp = if (accuracy == FeedbackAccuracy.SPOT_ON) 0.0 else DETAIL_AMPLIFY
-        val a = contourA(
+        val shifted = applyShift(today, accuracy != FeedbackAccuracy.DIFFERENT, axis, dampenTriggers = true)
+        val a = shifted.contourA(
             today, axis, form, tone, da, db,
             axisExtra = if (detail == FeedbackDetail.TOPIC) amp else 0.0,
             formExtra = if (detail == FeedbackDetail.TONE) amp else 0.0,
@@ -113,35 +124,25 @@ data class CopyLearningProfile(
     }
 
     fun recordVerdictFeedback(
-        today: Int,
-        feedback: VerdictFeedback,
-        axis: LifeAxis?,
-        form: CopySpeechForm?,
-        tone: ToneRegister?,
-        activeTriggers: Set<CycleTrigger>,
+        today: Int, feedback: VerdictFeedback, axis: LifeAxis?, form: CopySpeechForm?,
+        tone: ToneRegister?, activeTriggers: Set<CycleTrigger>,
     ): CopyLearningProfile {
-        val da = if (feedback == VerdictFeedback.RESONATES) VERDICT_WEIGHT else 0.0
-        val db = if (feedback == VerdictFeedback.NOT_ME) VERDICT_WEIGHT else 0.0
-        return contourA(today, axis, form, tone, da, db)
+        val positive = feedback == VerdictFeedback.RESONATES
+        val da = if (positive) VERDICT_WEIGHT else 0.0
+        val db = if (!positive) VERDICT_WEIGHT else 0.0
+        val shifted = applyShift(today, positive, axis, dampenTriggers = true)
+        return shifted.contourA(today, axis, form, tone, da, db)
             .contourB1(today, activeTriggers, da, db).copy(totalSignals = signal())
     }
 
     /** Auto-correlates real state (1..5) with cycle signals; feeds ONLY Contour B1 at 0.5 weight. */
     fun recordCalibrationCorrelation(
-        today: Int,
-        bodyScore: Int,
-        emotionScore: Int,
-        mindScore: Int,
-        physicalPct: Int,
-        emotionalPct: Int,
-        intellectualPct: Int,
-        phaseMatchPct: Int?,
+        today: Int, bodyScore: Int, emotionScore: Int, mindScore: Int,
+        physicalPct: Int, emotionalPct: Int, intellectualPct: Int, phaseMatchPct: Int?,
     ): CopyLearningProfile {
         fun state(score: Int) = when { score >= 4 -> 1; score <= 2 -> -1; else -> 0 }
         fun cycle(pct: Int) = when { pct >= CYCLE_PCT_BAND -> 1; pct <= -CYCLE_PCT_BAND -> -1; else -> 0 }
-        var bank = triggers
-        var compared = 0
-        var agreed = 0
+        var bank = triggers; var compared = 0; var agreed = 0
         fun compare(trigger: CycleTrigger, predicted: Int, actual: Int) {
             if (predicted == 0 || actual == 0) return
             compared++
@@ -163,45 +164,34 @@ data class CopyLearningProfile(
             val hit = agreed * 2 > compared
             bank = bank.add(today, CycleTrigger.CALIBRATION.name, if (hit) CALIBRATION_WEIGHT else 0.0, if (hit) 0.0 else CALIBRATION_WEIGHT)
         }
-        return copy(triggers = bank, totalSignals = signal())
+        return copy(triggers = bank, totalSignals = signal(), shiftState = ShiftAwareLearning.touchActiveDay(shiftState, today))
     }
 
     /** Silent opens/taps: weak positive to Contour A, at most once per [today]. */
-    fun recordWeakPositive(
-        today: Int,
-        axis: LifeAxis?,
-        form: CopySpeechForm?,
-        tone: ToneRegister?,
-    ): CopyLearningProfile {
+    fun recordWeakPositive(today: Int, axis: LifeAxis?, form: CopySpeechForm?, tone: ToneRegister?): CopyLearningProfile {
         if (today == lastWeakPositiveDay || (axis == null && form == null && tone == null)) return this
         return contourA(today, axis, form, tone, WEAK_WEIGHT, 0.0).copy(lastWeakPositiveDay = today)
     }
 
     /** Tarot Mirror: Contour A at 0.5x and Contour B2 only; Contour B1 is never touched. */
     fun recordTarotResonance(
-        today: Int,
-        event: TarotResonanceEvent,
-        axis: LifeAxis?,
-        form: CopySpeechForm?,
-        tone: ToneRegister?,
+        today: Int, event: TarotResonanceEvent, axis: LifeAxis?, form: CopySpeechForm?, tone: ToneRegister?,
     ): CopyLearningProfile {
         val da = if (event.resonanceKey == "resonated") TAROT_FACTOR else 0.0
         val db = if (event.resonanceKey == "different") TAROT_FACTOR else 0.0
         if (da == 0.0 && db == 0.0) return this
-        var bank = tarot
+        val shifted = applyShift(today, da > 0.0, axis, dampenTriggers = false)
+        var bank = shifted.tarot
         for (key in listOf("r_" + sanitize(event.readingStyleKey), "s_" + sanitize(event.spreadKindKey))) {
             bank = bank.add(today, key, da, db, TAROT_CAPACITY)
         }
-        return contourA(today, axis, form, tone, da, db).copy(tarot = bank, totalSignals = signal())
+        return shifted.contourA(today, axis, form, tone, da, db).copy(tarot = bank, totalSignals = signal())
     }
 
     /** Combines Contour A + B1. Crisis context is flattened to `0.0` (never favors or suppresses). */
     fun scoreCandidate(
-        axis: LifeAxis?,
-        form: CopySpeechForm,
-        tone: ToneRegister?,
-        trigger: CycleTrigger?,
-        isCrisisContext: Boolean,
+        axis: LifeAxis?, form: CopySpeechForm, tone: ToneRegister?,
+        trigger: CycleTrigger?, isCrisisContext: Boolean,
     ): Double {
         if (isCrisisContext) return 0.0
         return (axis?.let { axes.get(it.name).signal } ?: 0.0) * W_AXIS +
@@ -216,48 +206,38 @@ data class CopyLearningProfile(
         )
 
     fun summarize(): LearningSummary =
-        if (totalSignals < MIN_SUMMARY_SIGNALS) {
-            LearningSummary(totalSignals, null, null, null)
-        } else {
-            LearningSummary(
-                totalSignals,
-                axes.top(LifeAxis.entries),
-                forms.top(CopySpeechForm.entries),
-                triggers.top(CycleTrigger.entries),
-            )
-        }
+        if (totalSignals < MIN_SUMMARY_SIGNALS) LearningSummary(totalSignals, null, null, null)
+        else LearningSummary(totalSignals, axes.top(LifeAxis.entries), forms.top(CopySpeechForm.entries), triggers.top(CycleTrigger.entries))
 
     companion object {
         val EMPTY = CopyLearningProfile()
-        const val HALF_LIFE_DAYS = 20.0
         const val MIN_SUMMARY_SIGNALS = 5
         internal const val MAX_SIGNALS = 9_999
         internal const val TAROT_CAPACITY = 16
-        private const val DETAIL_AMPLIFY = 0.6
-        private const val VERDICT_WEIGHT = 0.8
-        private const val CALIBRATION_WEIGHT = 0.5
-        private const val WEAK_WEIGHT = 0.35
-        private const val TAROT_FACTOR = 0.5
-        private const val CYCLE_PCT_BAND = 30
-        private const val W_AXIS = 1.0
-        private const val W_FORM = 0.8
-        private const val W_TONE = 0.6
-        private const val W_TRIGGER = 1.0
-
+        private const val DETAIL_AMPLIFY = 0.6; private const val VERDICT_WEIGHT = 0.8
+        private const val CALIBRATION_WEIGHT = 0.5; private const val WEAK_WEIGHT = 0.35
+        private const val TAROT_FACTOR = 0.5; private const val CYCLE_PCT_BAND = 30
+        private const val W_AXIS = 1.0; private const val W_FORM = 0.8
+        private const val W_TONE = 0.6; private const val W_TRIGGER = 1.0
         internal fun sanitize(key: String): String =
             key.lowercase().filter { it.isLetterOrDigit() && it.code < 128 || it == '_' }.take(24).ifEmpty { "x" }
     }
 }
 
-/** Compact deterministic `L1|weak|total|axes|forms|tones|triggers|tarot` codec (< 4096 bytes). */
+/** Deterministic `L2|weak|total|axes|forms|tones|triggers|tarot|shift` codec with `L1` migration. */
 object CopyLearningCodec {
     const val MAX_BYTES = 4096
-    private const val HEADER = "L1"
+    private const val HEADER_V2 = "L2"; private const val HEADER_V1 = "L1"
+    private val VALID_AXES = LifeAxis.entries.map { it.name }.toSet()
+    private val VALID_FORMS = CopySpeechForm.entries.map { it.name }.toSet()
+    private val VALID_TONES = ToneRegister.entries.map { it.name }.toSet()
+    private val VALID_TRIGGERS = CycleTrigger.entries.map { it.name }.toSet()
 
     fun encode(profile: CopyLearningProfile): String {
         val banks = listOf(profile.axes, profile.forms, profile.tones, profile.triggers, profile.tarot)
-        val raw = listOf(HEADER, profile.lastWeakPositiveDay, profile.totalSignals).joinToString("|") +
-            "|" + banks.joinToString("|") { encodeBank(it) }
+        val raw = listOf(HEADER_V2, profile.lastWeakPositiveDay, profile.totalSignals).joinToString("|") +
+            "|" + banks.joinToString("|") { encodeBank(it) } +
+            "|" + ShiftAwareLearning.encode(profile.shiftState)
         return if (raw.toByteArray(Charsets.UTF_8).size < MAX_BYTES) raw else encode(CopyLearningProfile.EMPTY)
     }
 
@@ -265,15 +245,21 @@ object CopyLearningCodec {
         if (raw.isNullOrBlank()) return CopyLearningProfile.EMPTY
         return try {
             val parts = raw.trim().split("|")
-            if (parts.size != 8 || parts[0] != HEADER) return CopyLearningProfile.EMPTY
+            val isV2 = parts.size == 9 && parts[0] == HEADER_V2
+            val isV1 = parts.size == 8 && parts[0] == HEADER_V1
+            if (!isV2 && !isV1) return CopyLearningProfile.EMPTY
+            val axes = decodeBank(parts[3], VALID_AXES, Int.MAX_VALUE)
+            val forms = decodeBank(parts[4], VALID_FORMS, Int.MAX_VALUE)
+            val tones = decodeBank(parts[5], VALID_TONES, Int.MAX_VALUE)
+            val triggers = decodeBank(parts[6], VALID_TRIGGERS, Int.MAX_VALUE)
+            val tarot = decodeBank(parts[7], null, CopyLearningProfile.TAROT_CAPACITY)
+            val lastDay = maxOf(axes.day, forms.day, tones.day, triggers.day, tarot.day)
+            val shift = if (isV2) ShiftAwareLearning.decode(parts[8], VALID_AXES) else ShiftState(lastActiveDay = lastDay)
             CopyLearningProfile(
-                axes = decodeBank(parts[3], LifeAxis.entries.map { it.name }.toSet(), Int.MAX_VALUE),
-                forms = decodeBank(parts[4], CopySpeechForm.entries.map { it.name }.toSet(), Int.MAX_VALUE),
-                tones = decodeBank(parts[5], ToneRegister.entries.map { it.name }.toSet(), Int.MAX_VALUE),
-                triggers = decodeBank(parts[6], CycleTrigger.entries.map { it.name }.toSet(), Int.MAX_VALUE),
-                tarot = decodeBank(parts[7], null, CopyLearningProfile.TAROT_CAPACITY),
+                axes = axes, forms = forms, tones = tones, triggers = triggers, tarot = tarot,
                 lastWeakPositiveDay = parts[1].toInt(),
                 totalSignals = parts[2].toInt().coerceIn(0, CopyLearningProfile.MAX_SIGNALS),
+                shiftState = shift,
             )
         } catch (_: NumberFormatException) {
             CopyLearningProfile.EMPTY
@@ -281,7 +267,6 @@ object CopyLearningCodec {
     }
 
     private fun milli(v: Double): Long = Math.round(v * 1000.0)
-
     private fun encodeBank(bank: LearningBank): String =
         bank.day.toString() + "~" + bank.cells.entries.sortedBy { it.key }.joinToString(",") {
             "${it.key}=${milli(it.value.alpha)}/${milli(it.value.beta)}"
@@ -293,8 +278,7 @@ object CopyLearningCodec {
         val day = raw.substring(0, sep).toInt()
         val cells = LinkedHashMap<String, BetaCount>()
         for (token in raw.substring(sep + 1).split(",")) {
-            val eq = token.indexOf('=')
-            val slash = token.indexOf('/')
+            val eq = token.indexOf('='); val slash = token.indexOf('/')
             if (eq <= 0 || slash < eq) continue
             val key = token.substring(0, eq)
             val valid = if (validKeys != null) key in validKeys else key.length <= 26 && key.all { it.isLetterOrDigit() || it == '_' }

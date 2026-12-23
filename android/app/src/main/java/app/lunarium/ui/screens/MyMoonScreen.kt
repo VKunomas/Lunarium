@@ -204,7 +204,7 @@ fun MyMoonScreen(
                     currentEval, synthesis, profileName, todayMillis, pureAstronomy, strings, k10Copy, k10bCopy,
                     lang = strings.lang, initialLens = defaultVerdictLens, gender = gender, guidanceVoice = guidanceVoice,
                     activeCalibration = activeCalibration, onOpenCalibration = { openHeroSheet(MyMoonSheetKind.CALIBRATION) },
-                    onResetCalibration = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
+                    onResetCalibration = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null; app.lunarium.widget.LunariumWidgetUpdater.updateAll(context) },
                     onActiveLensChange = onActiveLensChange, onVerdictSummaryReady = onVerdictQuoteReady,
                     dailyContext = dailyContext, copyCoreStore = copyCoreStore, perceptionMode = perceptionMode,
                 )

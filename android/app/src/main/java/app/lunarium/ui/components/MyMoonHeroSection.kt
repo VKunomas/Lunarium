@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,12 +74,22 @@ fun MyMoonHeroSection(
                 store.todayUsedForms(ctx.localEpochDay, excludeSurface = CopySurface.HERO_HOOK) +
                     store.avoidForms(CopySurface.HERO_HOOK, ctx.localEpochDay)
             }.orEmpty()
+            val learning = copyCoreStore?.loadLearningProfile()
+            val noteSem = copyCoreStore?.loadNoteSemanticSummary()
+            val cal = Calendar.getInstance()
+            val enriched = if (noteSem != null || learning != null) ctx.copy(
+                softenVoice = ctx.softenVoice || (noteSem?.shouldSoftenVoice == true),
+                dominantNoteStateKey = ctx.dominantNoteStateKey ?: noteSem?.dominantState?.name,
+                daysSinceLastActive = maxOf(ctx.daysSinceLastActive, learning?.daysSinceLastActive(ctx.localEpochDay) ?: 0),
+                consecutiveMisses = maxOf(ctx.consecutiveMisses, learning?.consecutiveMisses() ?: 0),
+                isSundayEvening = ctx.isSundayEvening || (cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY && cal.get(Calendar.HOUR_OF_DAY) >= 18),
+            ) else ctx
             MyMoonK10gCopy.selectHeroHook(
-                context = ctx, voice = guidanceVoice, perceptionMode = perceptionMode, lang = lang,
+                context = enriched, voice = guidanceVoice, perceptionMode = perceptionMode, lang = lang,
                 recentIds = copyCoreStore?.recentIdsExcludingToday(CopySurface.HERO_HOOK, ctx.localEpochDay).orEmpty(),
-                excludeIds = excludeIds, avoidForms = avoidForms,
-                learning = copyCoreStore?.loadLearningProfile(),
+                excludeIds = excludeIds, avoidForms = avoidForms, learning = learning,
                 recentForms14d = counts.forms, recentAxes14d = counts.axes, total14d = counts.total,
+                enableSalience = true,
             )
         }
     }
@@ -139,8 +150,9 @@ fun MyMoonHeroSection(
                     text = headerLabel,
                     color = textPalette.sectionHeaderGold,
                     fontSize = 16.sp,
+                    lineHeight = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(end = 10.dp),
                 )
@@ -190,7 +202,8 @@ fun MyMoonHeroSection(
                         text = MyMoonK10gCopy.windowTitle(window, lang),
                         color = textPalette.secondary,
                         fontSize = 12.sp,
-                        maxLines = 1,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     val techLine = listOfNotNull(
@@ -201,8 +214,9 @@ fun MyMoonHeroSection(
                         text = techLine,
                         color = textPalette.muted,
                         fontSize = 11.sp,
+                        lineHeight = 14.sp,
                         style = TextStyle(fontFeatureSettings = "tnum"),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -298,7 +312,7 @@ fun MyMoonEmptyActionButton(label: String, badgeCount: Int = 0, modifier: Modifi
         colors = ButtonDefaults.outlinedButtonColors(containerColor = textPalette.cardSurface, contentColor = textPalette.primary),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp), modifier = modifier,
     ) {
-        Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, fontSize = 12.5.sp, lineHeight = 15.sp, textAlign = TextAlign.Center, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (badgeCount > 0) {
             Spacer(Modifier.width(6.dp))
             Box(

@@ -25,13 +25,13 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
+import app.lunarium.data.CopyContextLoader
 import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.CopyInstallSalt
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.*
 import app.lunarium.domain.copy.*
 import app.lunarium.ui.i18n.myMoonK10CopyFor
-import java.util.Calendar
 import java.util.TimeZone
 
 private data class TodayWidgetCopyModel(
@@ -56,21 +56,24 @@ class TodayPhaseWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val nowMillis = System.currentTimeMillis()
         val tz = TimeZone.getDefault()
-        val window = IntradayLunarWindow.forHour(Calendar.getInstance(tz).apply { timeInMillis = nowMillis }.get(Calendar.HOUR_OF_DAY))
         val model = WidgetForecastMath.buildTodayModel(nowMillis)
         val copy = WidgetStrings.load(context)
         val profile = UserProfilePrefs.load(context)
-        val isScience = profile.perceptionMode == PerceptionMode.SCIENCE
-        val isMystic = profile.perceptionMode == PerceptionMode.MYSTIC
-        val snapshot = PersonalResonanceMath.computeSnapshot(profile.birthYmd, nowMillis)
-        val birthEpochDay = CopyDay.civilEpochDay(profile.birthYmd)
-        val epochDay = CopyDay.localEpochDay(nowMillis, tz)
-        val personSeed = CopySeed.personSeed(birthEpochDay, CopyInstallSalt.get(context))
-        val store = CopyCoreStore(context)
-        val copyModel = resolveCopy(
-            store, copy, profile, model, snapshot, window, isScience, isMystic,
-            personSeed, birthEpochDay, epochDay, nowMillis,
+        val lens = LensManifest.forMode(profile.perceptionMode)
+        val isScience = lens.showScienceMetrics
+        val isMystic = lens.allowArcanaBridge
+        val loaded = CopyContextLoader.load(
+            context = context,
+            nowMillis = nowMillis,
+            tz = tz,
+            profile = profile,
+            phaseIndexOverride = model.moonInfo.nameIndex,
+            lunarDayOverride = WidgetSkyFacts.lunarDay(model.ageDays),
+            illuminationOverride = model.moonInfo.illum,
         )
+        val snapshot = loaded.resonance
+        val copyModel = resolveCopy(loaded, copy, model, isScience, isMystic, nowMillis)
+        val window = loaded.window
         val skyFacts = if (!isScience && snapshot == null) WidgetSkyFacts.forModel(copy, model, tz) else null
         val moonBitmap = WidgetMoonRenderer.renderHeroBitmap(context, model.moonInfo.phase, model.moonInfo.illum)
         // Gold phase-match bar is preserved in ALL modes (including Science) whenever snapshot != null.
@@ -88,45 +91,29 @@ class TodayPhaseWidget : GlanceAppWidget() {
     }
 
     private fun resolveCopy(
-        store: CopyCoreStore,
+        loaded: app.lunarium.data.LoadedCopyContext,
         copy: WidgetCopy,
-        profile: app.lunarium.data.UserProfileState,
         model: TodayWidgetModel,
-        snapshot: PersonalResonanceSnapshot?,
-        window: IntradayLunarWindow,
         isScience: Boolean,
         isMystic: Boolean,
-        personSeed: Long,
-        birthEpochDay: Int?,
-        epochDay: Int,
         nowMillis: Long,
     ): TodayWidgetCopyModel {
+        val ctx = loaded.context
+        val store = loaded.store
+        val epochDay = ctx.localEpochDay
+        val personSeed = ctx.personSeed
         if (isScience) {
             return TodayWidgetCopyModel(
                 scienceBody = WidgetPersonalCopy.pickScience(copy.lang, personSeed, epochDay, expanded = false).body,
                 scienceExpanded = WidgetPersonalCopy.pickScience(copy.lang, personSeed, epochDay, expanded = true).body,
             )
         }
-        if (snapshot == null) return TodayWidgetCopyModel()
-
+        val snapshot = loaded.resonance ?: return TodayWidgetCopyModel()
+        val bio = loaded.biorhythm ?: return TodayWidgetCopyModel()
         val learning = store.loadLearningProfile()
-        val bio = MyMoonBiorhythmMath.compute(snapshot.birthNoonMillis, nowMillis, curveDays = 3)
         val analysis = BiorhythmClassicAnalyzer.analyze(bio)
-        val dailyArcanaIndex = if (isMystic) {
-            PersonalTarotMath.computeDailySynthesis(snapshot.birthNoonMillis, nowMillis).arcanaIndex
-        } else {
-            null
-        }
-        val dailyArcana = dailyArcanaIndex?.let { myMoonK10CopyFor(copy.lang).majorArcana.getOrNull(it)?.name }
+        val dailyArcana = loaded.dailyArcanaIndex?.let { myMoonK10CopyFor(copy.lang).majorArcana.getOrNull(it)?.name }
         val daysToReturn = snapshot.daysUntilNextReturn.coerceIn(0, 29)
-        val ctx = DailyPersonalContextBuilder.build(
-            personSeed = personSeed, birthEpochDay = birthEpochDay, localEpochDay = epochDay,
-            phaseIndex = model.moonInfo.nameIndex, lunarDay = WidgetSkyFacts.lunarDay(model.ageDays),
-            illumination = model.moonInfo.illum, daysToReturn = daysToReturn, biorhythmSnapshot = bio,
-            windowKey = window.name, perceptionModeKey = profile.perceptionMode.name,
-            voiceKey = profile.guidanceVoice.name, calibrationStateKey = null,
-            dailyArcanaIndex = dailyArcanaIndex, learning = learning,
-        )
         fun CycleTrigger.toBio(fallback: PersonalBioChannel) = when (this) {
             CycleTrigger.PHYSICAL -> PersonalBioChannel.BODY
             CycleTrigger.EMOTIONAL -> PersonalBioChannel.EMOTION
@@ -135,9 +122,7 @@ class TodayPhaseWidget : GlanceAppWidget() {
         }
         val fallbackChannel = PersonalBioChannel.dominantOf(bio.physical, bio.emotional, bio.intellectual)
         val channel = ctx.dominantTrigger.toBio(fallbackChannel)
-        val criticalChannel = if (ctx.criticalChannels.isEmpty()) {
-            null
-        } else {
+        val criticalChannel = if (ctx.criticalChannels.isEmpty()) null else {
             when (analysis.todayCriticalChannels.firstOrNull()) {
                 BiorhythmChannel.PHYSICAL -> PersonalBioChannel.BODY
                 BiorhythmChannel.EMOTIONAL -> PersonalBioChannel.EMOTION
@@ -153,22 +138,19 @@ class TodayPhaseWidget : GlanceAppWidget() {
         val shownBd = store.todayShownMeta(epochDay, CopySurface.WIDGET_BODY)?.variantId
         val otherForms = CopySurface.entries
             .filter { it != CopySurface.WIDGET_HEADLINE && it != CopySurface.WIDGET_BODY }
-            .mapNotNull { store.todayShownMeta(epochDay, it)?.form }
-            .toSet()
+            .mapNotNull { store.todayShownMeta(epochDay, it)?.form }.toSet()
         val copyState = WidgetCopyState(
             recentHeadlineIds = store.recentIds(CopySurface.WIDGET_HEADLINE, epochDay) - setOfNotNull(shownHl),
             recentBodyIds = store.recentIds(CopySurface.WIDGET_BODY, epochDay) - setOfNotNull(shownBd),
             avoidHeadlineForms = store.avoidForms(CopySurface.WIDGET_HEADLINE, epochDay),
             avoidBodyForms = store.avoidForms(CopySurface.WIDGET_BODY, epochDay),
             todayUsedIds = store.todayUsedIds(epochDay) - setOfNotNull(shownHl, shownBd),
-            todayUsedForms = otherForms,
-            recent14dCounts = store.recent14dCounts(epochDay),
-            learning = learning,
+            todayUsedForms = otherForms, recent14dCounts = store.recent14dCounts(epochDay), learning = learning,
         )
         val signal = WidgetPersonalSignal(
             isPeak = snapshot.isPeakWindow, isRising = tomorrowAlign >= snapshot.alignmentFraction,
             alignmentPct = snapshot.alignmentPercent, channel = channel,
-            birthDateKey = WidgetStrings.birthDateKey(profile.birthYmd),
+            birthDateKey = WidgetStrings.birthDateKey(loaded.profile.birthYmd),
             localEpochDay = epochDay.toLong(), isMystic = isMystic, daysToLunarReturn = daysToReturn,
             criticalChannel = criticalChannel, dailyArcana = dailyArcana,
             birthPhase = snapshot.birthPhase, todayPhase = model.moonInfo.phase,
@@ -176,8 +158,8 @@ class TodayPhaseWidget : GlanceAppWidget() {
             bioEmotional = bio.emotional, bioIntellectual = bio.intellectual,
             personSeed = personSeed, dailyArcanaIsCrisis = ctx.dailyArcanaIsCrisis,
         )
-        val compactCard = WidgetPersonalCopy.pickCard(copy.lang, signal, copyState, expanded = false)
-        val expandedCard = WidgetPersonalCopy.pickCard(copy.lang, signal, copyState, expanded = true)
+        val compactCard = WidgetPersonalCopy.pickCard(copy.lang, signal, copyState, expanded = false, personalContext = ctx)
+        val expandedCard = WidgetPersonalCopy.pickCard(copy.lang, signal, copyState, expanded = true, personalContext = ctx)
         store.recordExposure(CopySurface.WIDGET_HEADLINE, compactCard.headlineId, compactCard.headlineForm, compactCard.headlineAxis, compactCard.headlineTone, epochDay)
         store.recordExposure(CopySurface.WIDGET_BODY, compactCard.bodyId, compactCard.bodyForm, compactCard.bodyAxis, compactCard.bodyTone, epochDay)
         return TodayWidgetCopyModel(
@@ -271,14 +253,14 @@ private fun RowCardContent(
                     text = copyModel.arcanaBadge,
                     style = TextStyle(color = WidgetTheme.Gold, fontSize = (if (isExpanded) 10f else if (isNarrow) 9f else 9.5f).sp, fontWeight = FontWeight.Medium),
                     modifier = GlanceModifier.padding(end = 18.dp),
-                    maxLines = 1,
+                    maxLines = 2,
                 )
             }
             Text(
                 text = headlineText,
                 style = TextStyle(color = WidgetTheme.PrimaryText, fontSize = titleSize, fontWeight = FontWeight.Medium),
                 modifier = GlanceModifier.padding(end = if (isExpanded) 18.dp else 16.dp),
-                maxLines = 1,
+                maxLines = 2,
             )
             when {
                 skyFacts != null -> SkyFactsBlock(skyFacts, if (!isExpanded && isNarrow) skyFacts.syzygyCompact else skyFacts.syzygyFull, bodySize)
@@ -314,7 +296,7 @@ private fun ScienceBlock(
         !copyModel.scienceBody.isNullOrBlank() -> "${model.illumPercent}% · ${copyModel.scienceBody}"
         else -> "${model.illumPercent}% · ${copy.diurnalLine(window)}"
     }
-    Text(text = meta, style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = if (isExpanded || isNarrow) 11.sp else 10.5.sp), maxLines = 1)
+    Text(text = meta, style = TextStyle(color = WidgetTheme.SecondaryText, fontSize = if (isExpanded || isNarrow) 11.sp else 10.5.sp), maxLines = 2)
     if (isExpanded && !copyModel.scienceExpanded.isNullOrBlank()) {
         Spacer(GlanceModifier.height(2.dp))
         Text(text = copyModel.scienceExpanded, style = TextStyle(color = WidgetTheme.CompanionText, fontSize = 10.5.sp), maxLines = 3)
@@ -324,7 +306,7 @@ private fun ScienceBlock(
         Text(
             text = "${copy.quarterSymbol(model.nextQuarter.quarter)} ${copy.quarterName(model.nextQuarter.quarter)} · ${copy.formatShort(model.nextQuarter.epochMillis)}",
             style = TextStyle(color = WidgetTheme.Gold, fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
-            maxLines = 1,
+            maxLines = 2,
         )
     }
 }

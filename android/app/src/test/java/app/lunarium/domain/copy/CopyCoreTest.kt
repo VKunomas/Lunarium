@@ -66,7 +66,7 @@ class CopyCoreTest {
     fun surfacesKeepLegacyKeysAndAddNewUniqueKeys() {
         val keys = CopySurface.entries.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
-        assertEquals(18, keys.size)
+        assertEquals(19, keys.size)
         assertEquals("tarot_synth", CopySurface.TAROT_SYNTH.key)
         assertEquals("arcana_bridge", CopySurface.ARCANA_BRIDGE.key)
         assertEquals("widget_hl", CopySurface.WIDGET_HEADLINE.key)
