@@ -8,7 +8,7 @@
 - **Core Constraint:** 100% офлайн, pure Kotlin, ноль внешних ML/NLP SDK, профиль `< 4 КБ`.
 - **Next Concrete Step:** Заморозить `LensManifest`, `RussianMorphology`, `ShiftAwareLearning` и `RuNoteSemanticAnalyzer`, распараллелить 3 трека (`workspace: "share"`), прогнать `100×365` + `RussianCopyLintTest` + `:app:assembleLocalTest` + `verify_apk.py`.
 - **Prepares For:** `K-08a` (`CopySurface.COMPANION` и экстрактивное зеркало слов).
-- **Hard Rules:** Родной RU пишется первым (без дословного EN->RU); вежливое нейтральное «вы» (не «Вы», без мужского рода на «вы»); `.kt <= 400` строк (цель `<= 300`).
+- **Hard Rules:** Родной RU пишется первым (без дословного EN->RU); вежливое нейтральное «вы» (не «Вы», без мужского рода на «вы»); сквозной стандарт читаемости без обрезки слов `D-13` (все экраны + все виджеты, `360 dp`, шрифт `1.15–1.2×`, RU/EN); `.kt <= 400` строк (цель `<= 300`).
 - **Verification Gate:** `:app:testDebugUnitTest` (`100×365` + `RussianCopyLintTest`), `verify_k02_static.py`, `:app:assembleLocalTest`, `verify_apk.py`.
 
 ---
@@ -30,15 +30,18 @@
 
 - **Пуши и хардкод:** в `PushCopyEngine.kt`, `PushCopyPoolsRu.kt`, `LunariumNotificationCopy.kt` разделить UI-подпись (`за 12 ч`) и текст события (`через 12 ч` / `через сутки` / `уже сейчас`), исправить `в 24-12-2026, 18:30`, заменить `Locale.US` точки на запятые. Вынести советы из `MyMoonBiorhythmDetailSheet.kt:237,282`, `MyMoonK10gCalibrationCopyRu.kt:167,209-212` и старых фасадов в ядро.
 - **Аудированные дефекты RU:** `MyMoonVerdictPoolsRu.kt:71,194,277,295`, `MyMoonBiorhythmDetailSheet.kt:237,282`, `LunariumCopy.kt:130,137`, `WelcomeAndModeCopy.kt:34,41,101`, `MyMoonThemesPools.kt:156`, `MyMoonK10gMythsRuPart3.kt:52`, `ArcanaDailyBridge.kt:189,209,215,217`, `MyMoonDailyWhisperPools.kt:116,146`, `WidgetCopyPoolsRu.kt:58,111,118,234,236`, `LunarTarotSpreadCopyRu.kt:294` («аркан «Влюблённые» задаёт…»).
+- **Аудит обрезки слов (все экраны и виджеты, `D-13`):** отдельный проход по строкам всех виджетов рабочего стола (`WidgetCopyPoolsRu.kt`, `WidgetStrings.kt`) и по заголовкам/вкладкам/кнопкам/чипам/модалкам всех разделов (Небо, Календарь, Атлас, Моя Луна, Планетарий, Настройки, Таро) с устранением предсуществующих обрезаний `…` на `360 dp` + `1.15–1.2×` (RU и EN); опрятный перенос до 2 строк там, где позволяет место.
 - **`RussianMorphology.kt`:** `3-и / 23-и лунные сутки`, плюрализация, десятичные запятые.
-- **`RussianCopyLintTest`** (расширение `LunarTarotPoolsLintRuTest`): все RU-пулы + матрица рендера (`30` лунных суток, все интервалы пушей, `22` Аркана, все теги калибровки). Проверки: `две` + не-жен., `3-е/23-е сутки`, десятичные точки, предлоги перед полной датой, `Вы/Ваш`, `оффлайн`, мужской род на «вы», `ANTI_ADVICE` `«Не » <= 45%`, тавтологии, нераскрытые `{slot}`.
+- **`RussianCopyLintTest`** (расширение `LunarTarotPoolsLintRuTest`): все RU-пулы + матрица рендера (`30` лунных суток, все интервалы пушей, `22` Аркана, все теги калибровки). Проверки: `две` + не-жен., `3-е/23-е сутки`, десятичные точки, предлоги перед полной датой, `Вы/Ваш`, `оффлайн`, мужской род на «вы», `ANTI_ADVICE` `«Не » <= 45%`, тавтологии, нераскрытые `{slot}`, а также **сквозные бюджеты длины для всего приложения и всех Glance-виджетов (`D-13`)**: жёсткие лимиты символов/строк для всех слотов виджетов (Today Phase, Week Ahead, Full Moon Countdown) + заголовков, вкладок, кнопок, чипов и названий модалок в Небе, Календаре, Атласе, Моей Луне, Планетарии, Настройках и Таро (RU и EN) для исключения обрезки слов в `…` на `360 dp` + `1.15–1.2×` `fontScale`.
 
 ## 4. Треки (`workspace: "share"`) и приёмка
 - **A (Домен):** `ShiftAwareLearning`, `RuNoteSemanticAnalyzer`, `ExtractiveWordMirror`, `SalienceRuleEngine`, `LensManifest`, `RussianMorphology.kt`.
-- **B (Контент/UI):** фикс всех RU-дефектов, пуши, `WAVES_MYSTIC`, стартовый голос с превью, перенос хардкода.
-- **C (QA):** `RussianCopyLintTest`, обновление `100×365`, тесты паузы/сдвига/смягчения.
+- **B (Контент/UI):** фикс всех RU-дефектов, аудит и укорачивание длинных строк в виджетах (`WidgetCopyPoolsRu.kt`, `WidgetStrings.kt`) и UI-заголовках/кнопках (`D-13`), пуши, `WAVES_MYSTIC`, стартовый голос с превью, перенос хардкода.
+- **C (QA):** `RussianCopyLintTest` (включая бюджеты длины всех экранов и Glance-виджетов), обновление `100×365`, тесты паузы/сдвига/смягчения.
 
 - [ ] 30-дневная пауза не роняет веса; реальный сдвиг перевешивает профиль.
 - [ ] Стеммер pure Kotlin (`<= 100 КБ`), цитаты в кавычках, смягчение при тревоге/усталости работает.
 - [ ] Голос в Настройках с превью, `LensManifest` и чистый `WAVES_MYSTIC` внедрены.
+- [ ] Проведён аудит `WidgetCopyPoolsRu.kt`, `WidgetStrings.kt` и заголовков/кнопок всех экранов — предсуществующие обрезки слов `…` устранены (`D-13`).
+- [ ] `RussianCopyLintTest` проверяет жёсткие бюджеты длины строк для **всех** экранов (Небо, Календарь, Атлас, Моя Луна, Планетарий, Настройки, Таро) и **всех** Glance-виджетов (Today Phase, Week Ahead, Full Moon Countdown) в RU и EN, предотвращая обрезку в `…` на `360 dp` + `1.15–1.2×`.
 - [ ] `RussianCopyLintTest` = `0` нарушений; `:app:testDebugUnitTest`, `100×365`, `verify_k02_static.py`, `:app:assembleLocalTest`, `verify_apk.py` зелёные.

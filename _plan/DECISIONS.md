@@ -13,6 +13,7 @@
 - [2026-12-17 — D-10: Test-First Side-by-Side APK Policy & Executor-Only Builds](#2026-12-17--d-10-test-first-side-by-side-apk-policy--executor-only-builds)
 - [2026-12-23 — D-11: Strict 100% Offline Zero-Network Canon (Supersedes D-04, D-08)](#2026-12-23--d-11-strict-100-offline-zero-network-canon-supersedes-d-04-d-08)
 - [2026-12-23 — D-12: 1.1.x Versioning, Two-Layer Product Split, Rolling 2x Tarot Art & Non-Punishing Companion](#2026-12-23--d-12-11x-versioning-two-layer-product-split-rolling-2x-tarot-art--non-punishing-companion)
+- [2026-12-23 — D-13: App-Wide Typography, No-Ellipsis & Widget Readability Canon](#2026-12-23--d-13-app-wide-typography-no-ellipsis--widget-readability-canon)
 
 ---
 
@@ -77,3 +78,8 @@
 - **Decision:** Drop premature `2.0` labeling for active releases (`1.0.9 -> 1.1.0 -> 1.1.1 -> 1.1.2 -> 1.2.x`; reserve `2.0` for colossal leaps such as a 78-card deck or opt-in cloud LLM). Keep Layer 1 (personal daily synthesis) separate from Layer 2 (autonomous Tarot Hall). Run `K-10j` `2×` Tarot art as a rolling non-blocking swap (2–3 cards at a time). Adopt a non-punishing 2-axis Companion (`Цветок/Кристалл`) placed left of Planetarium (`K-08a`), and replace blind 20-day calendar decay with fact-based shift detection plus lightweight offline semantic note analysis (`K-10m`). Defer 78 cards and Celtic Cross to `v2.0+`.
 - **Why:** Accurate versioning prevents overclaiming; rolling art swaps avoid blocking high-value engineering releases; non-punishing growth and fact-based learning keep the companion calm, honest, and respectful.
 - **Rejected Alternatives:** Blocking `1.1.x` releases on all 23 `2×` cards; punishing companion wilting/death; blind 20-day forgetting decay; shipping a 78-card deck inside `1.1.x`.
+
+### 2026-12-23 — D-13: App-Wide Typography, No-Ellipsis & Widget Readability Canon
+- **Decision:** Enforce a permanent zero-ellipsis readability canon across **all** app surfaces (Sky, Calendar, Atlas/Moon World, My Moon, Planetarium, Tarot Hall, Companion, Settings, modals/sheets) **and** all Glance home-screen widgets (Today Phase, Week Ahead, Full Moon Countdown) at `360 dp` width with `1.15–1.2×` system `fontScale` in both RU and EN. Mid-word ellipsis clipping (`…`) on titles, tabs, buttons, chips, and widget lines is forbidden; use concise native phrasing, clean 2-line wrap where space permits, and automated length-budget assertions in `RussianCopyLintTest` and widget tests.
+- **Why:** Russian labels are routinely 15–30% longer than English equivalents, causing truncated words inside narrow headers, chips, and home-screen widgets when accessibility font scaling is active. Checking only Tarot copy left other screens and Glance widgets exposed.
+- **Rejected Alternatives:** Limiting length checks to Tarot headers; relying on `TextOverflow.Ellipsis` on buttons/tabs/widget lines as a fallback; enforcing `fontScale = 1.0` instead of supporting `1.15–1.2×`.
