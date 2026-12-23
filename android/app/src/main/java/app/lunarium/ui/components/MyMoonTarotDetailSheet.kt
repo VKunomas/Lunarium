@@ -13,6 +13,12 @@ import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10bCopy
 
+data class TarotSanctuaryLaunch(
+    val initialTab: TarotSanctuaryTab = TarotSanctuaryTab.DAILY,
+    val initialSpread: TarotSpreadKind = TarotSpreadKind.MOMENT_PULSE,
+    val calibration: LunarCalibrationSnapshot? = null,
+)
+
 /**
  * Full-screen Major Arcana detail sheet delegating to the 4-tab [LunarTarotSanctuarySheet].
  * Preserves public signature for existing callers (`MyMoonModalHost`, etc.).
@@ -34,6 +40,7 @@ fun MyMoonTarotDetailSheet(
     reducedMotion: Boolean = false,
     perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
     birthYmd: String? = null,
+    launch: TarotSanctuaryLaunch = TarotSanctuaryLaunch(initialTab, initialSpread, activeCalibration),
 ) {
     if (copy.majorArcana.isEmpty()) return
     LunarTarotSanctuarySheet(
@@ -43,9 +50,9 @@ fun MyMoonTarotDetailSheet(
         onDismiss = onDismiss,
         gender = gender,
         guidanceVoice = guidanceVoice,
-        activeCalibration = activeCalibration,
-        initialTab = initialTab,
-        initialSpread = initialSpread,
+        activeCalibration = launch.calibration,
+        initialTab = launch.initialTab,
+        initialSpread = launch.initialSpread,
         hapticsEnabled = hapticsEnabled,
         reducedMotion = reducedMotion,
         perceptionMode = perceptionMode,

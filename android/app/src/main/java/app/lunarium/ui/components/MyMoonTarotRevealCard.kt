@@ -33,7 +33,7 @@ import app.lunarium.ui.theme.MyMoonLeatherCard
 import kotlinx.coroutines.launch
 
 private const val HOLD_REVEAL_MS = 2000f
-private val CARD_FIXED_HEIGHT = 220.dp
+private val CARD_MIN_HEIGHT = 220.dp
 
 internal const val TAROT_TITLE_COLOR_HEX: Long = 0xFFFFF5D6L
 internal const val TAROT_PROMPT_COLOR_HEX: Long = 0xFFFFF3DAL
@@ -84,7 +84,7 @@ internal fun isDailyTarotRevealedForDay(savedYmd: String, todayYmd: String): Boo
     savedYmd.isNotBlank() && savedYmd == todayYmd
 
 /**
- * Calm Luxury fixed-height Daily Arcana card: engraved lunar card back, 2000ms contour charge,
+ * Calm Luxury flexible-height Daily Arcana card: engraved lunar card back, 2000ms contour charge,
  * smooth drain, and LunariumExpandCircleButton on reveal.
  */
 @Composable
@@ -217,7 +217,7 @@ fun MyMoonTarotRevealCard(
     MyMoonLeatherCard(
         cornerRadius = 18.dp,
         borderColor = outerBorderColor,
-        modifier = modifier.fillMaxWidth().height(CARD_FIXED_HEIGHT)
+        modifier = modifier.fillMaxWidth().heightIn(min = CARD_MIN_HEIGHT)
             .graphicsLayer { rotationY = displayRotation; cameraDistance = 12f * density }
             .clip(RoundedCornerShape(18.dp)).then(interactionMod),
     ) {
@@ -247,7 +247,7 @@ fun MyMoonTarotRevealCard(
                 )
             }
             Box(
-                modifier = Modifier.fillMaxSize().padding(7.dp)
+                modifier = Modifier.fillMaxWidth().heightIn(min = CARD_MIN_HEIGHT - 14.dp).padding(7.dp)
                     .border(0.9.dp, Color(0x9EF2D28E), RoundedCornerShape(13.dp))
                     .padding(horizontal = 11.dp, vertical = 9.dp),
             ) {

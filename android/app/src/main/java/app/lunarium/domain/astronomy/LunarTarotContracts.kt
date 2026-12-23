@@ -138,6 +138,7 @@ data class TarotSpreadReading(
     val calibrationAim: CalibrationAimTag? = null,
     val question: String = "",
     val mixedElements: Boolean = false,
+    val isPhysicalDeck: Boolean = false,
 )
 
 data class TarotMirrorEntry(
@@ -159,6 +160,10 @@ data class TarotMirrorEntry(
     val question: String = "",
     val usedVariantIds: List<String> = emptyList(),
     val voiceKey: String? = null,
+    val isPhysicalDeck: Boolean = false,
+    val outcomeNote: String = "",
+    val outcomeEpochMillis: Long? = null,
+    val outcomeDismissed: Boolean = false,
 )
 
 data class TarotSynodicAnalytics(

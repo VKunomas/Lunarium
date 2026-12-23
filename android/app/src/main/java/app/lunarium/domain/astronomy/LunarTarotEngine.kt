@@ -78,14 +78,21 @@ object LunarTarotEngine {
         activeCalibration: LunarCalibrationSnapshot? = null,
         seedSalt: Long = epochMillis,
         question: String = "",
+        manualTurnedFlags: List<Boolean>? = null,
+        isPhysicalDeck: Boolean = false,
     ): TarotSpreadReading {
         val lunarWave = TarotDeckCatalog.lunarWaveFor(moonInfo.phase, moonInfo.nameIndex)
         val lunarDay = floor(moonInfo.age).toInt().coerceIn(0, 29) + 1
         val slotKeys = TarotDeckCatalog.slotKeysFor(spreadKind, lunarWave)
         val normalizedIndices = normalizeSpreadIndices(selectedArcanaIndices, spreadKind.cardCount, seedSalt)
+        val useManualFlags = manualTurnedFlags != null && manualTurnedFlags.size == selectedArcanaIndices.size
         val cards = slotKeys.mapIndexed { idx, slotKey ->
             val meta = TarotDeckCatalog.metaFor(normalizedIndices[idx])
-            val isTurned = turnedAspectEnabled && (((meta.index * 7L + idx * 13L + seedSalt).mod(10)) < 3)
+            val isTurned = if (useManualFlags && idx < manualTurnedFlags.size) {
+                manualTurnedFlags[idx]
+            } else {
+                turnedAspectEnabled && (((meta.index * 7L + idx * 13L + seedSalt).mod(10)) < 3)
+            }
             TarotDrawnCard(idx, slotKey, meta.index, meta.cardId, isTurned)
         }
         val summary = summarizeSpread(cards, lunarWave)
@@ -97,6 +104,22 @@ object LunarTarotEngine {
             pattern = summary.pattern, voice = voice, readingStyle = readingStyle,
             calibrationState = activeCalibration?.stateTag, calibrationAim = activeCalibration?.aimTag,
             question = sanitizeQuestion(question), mixedElements = summary.mixedElements,
+            isPhysicalDeck = isPhysicalDeck,
+        )
+    }
+
+    fun flipCardInSpread(reading: TarotSpreadReading, slotIndex: Int): TarotSpreadReading {
+        if (slotIndex !in reading.cards.indices) return reading
+        val updatedCards = reading.cards.mapIndexed { idx, card ->
+            if (idx == slotIndex) card.copy(isTurned = !card.isTurned) else card
+        }
+        val summary = summarizeSpread(updatedCards, reading.lunarWave)
+        return reading.copy(
+            cards = updatedCards,
+            dominantElement = summary.dominantElement,
+            turnedCount = summary.turnedCount,
+            pattern = summary.pattern,
+            mixedElements = summary.mixedElements,
         )
     }
 
@@ -121,6 +144,7 @@ object LunarTarotEngine {
             voice = resolvedVoice, readingStyle = entry.readingStyle,
             calibrationState = entry.calibrationState, calibrationAim = null,
             question = sanitizeQuestion(entry.question), mixedElements = summary.mixedElements,
+            isPhysicalDeck = entry.isPhysicalDeck,
         )
     }
 
@@ -154,6 +178,8 @@ object LunarTarotEngine {
         moonInfo: MoonInfo,
         usedVariantIds: List<String> = emptyList(),
         voiceKey: String? = null,
+        isPhysicalDeck: Boolean = false,
+        note: String = "",
     ): TarotMirrorEntry = TarotMirrorEntry(
         id = "daily_$dayYmd", epochMillis = epochMillis, dayYmd = dayYmd, isDaily = true,
         spreadKind = TarotSpreadKind.MOMENT_PULSE, cardIndices = listOf(refraction.card.index),
@@ -162,12 +188,15 @@ object LunarTarotEngine {
         calibrationState = refraction.activeCalibration?.stateTag,
         usedVariantIds = usedVariantIds,
         voiceKey = voiceKey,
+        isPhysicalDeck = isPhysicalDeck,
+        note = note.trim().take(160),
     )
 
     fun buildSpreadMirrorEntry(
         reading: TarotSpreadReading,
         usedVariantIds: List<String> = emptyList(),
         voiceKey: String? = null,
+        note: String = "",
     ): TarotMirrorEntry = TarotMirrorEntry(
         id = reading.id, epochMillis = reading.epochMillis, dayYmd = reading.dayYmd, isDaily = false,
         spreadKind = reading.spreadKind, cardIndices = reading.cards.map { it.arcanaIndex },
@@ -176,6 +205,8 @@ object LunarTarotEngine {
         calibrationState = reading.calibrationState, question = sanitizeQuestion(reading.question),
         usedVariantIds = usedVariantIds,
         voiceKey = voiceKey,
+        isPhysicalDeck = reading.isPhysicalDeck,
+        note = note.trim().take(160),
     )
 
     fun computeSynodicAnalytics(

@@ -8,6 +8,7 @@ import app.lunarium.domain.copy.CopySeed
 import app.lunarium.domain.copy.CopySelector
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
+import kotlin.math.abs
 
 data class TarotQuestionChipItem(
     val key: String,
@@ -124,8 +125,7 @@ fun slotFacetText(
     arcana: TarotArcanaProfileCopy,
     isTurned: Boolean,
 ): String {
-    if (isTurned) return arcana.turnedAspectHint
-    return when (slotKey) {
+    val slotFacet = when (slotKey) {
         "clarity_shadow", "threshold_truth", "threshold_release", "cross_obstacle" -> arcana.shadowTrap
         "fork_path_a", "fork_path_b", "clarity_step", "threshold_growth", "threshold_harvest", "cross_outcome" -> arcana.workAndDecisions
         "dialogue_other", "dialogue_bridge" -> arcana.relationships
@@ -133,6 +133,9 @@ fun slotFacetText(
         "moment_anchor", "clarity_essence", "threshold_seed", "threshold_peak", "cross_essence" -> arcana.directResource
         else -> arcana.directResource
     }
+    if (!isTurned) return slotFacet
+    val turned = arcana.turnedAspectHint
+    return if (slotFacet == turned) turned else "$turned\n\n$slotFacet"
 }
 
 private fun resolveCalibrationTag(raw: String?): CalibrationStateTag? {
@@ -157,14 +160,16 @@ private fun resolveLivePool(
         return "cal_${tag.key}" to pool
     }
     val axes = listOf("phys" to physicalPct, "emo" to emotionalPct, "intel" to intellectualPct)
-    val lowest = axes.minByOrNull { it.second } ?: ("phys" to 50)
-    if (lowest.second <= 35) {
+    val lowest = axes.minByOrNull { it.second } ?: ("phys" to 0)
+    val highest = axes.maxByOrNull { it.second } ?: ("intel" to 0)
+    val hasLow = lowest.second <= -85
+    val hasHigh = highest.second >= 85
+    if (hasLow && (!hasHigh || abs(lowest.second) >= highest.second)) {
         val pool = if (ru) LunarTarotQuestionChipPoolsRu.bioLow.getValue(lowest.first)
         else LunarTarotQuestionChipPoolsEn.bioLow.getValue(lowest.first)
         return "bio_lo_${lowest.first}" to pool
     }
-    val highest = axes.maxByOrNull { it.second } ?: ("intel" to 50)
-    if (highest.second >= 75) {
+    if (hasHigh) {
         val pool = if (ru) LunarTarotQuestionChipPoolsRu.bioHigh.getValue(highest.first)
         else LunarTarotQuestionChipPoolsEn.bioHigh.getValue(highest.first)
         return "bio_hi_${highest.first}" to pool

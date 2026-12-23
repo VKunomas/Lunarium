@@ -203,6 +203,51 @@ class LunarTarotMirrorCodecTest {
         assertEquals(TarotReadingStyle.CLASSICAL, legacyDecoded[0].readingStyle)
         assertEquals(emptyList<String>(), legacyDecoded[0].usedVariantIds)
         assertNull(legacyDecoded[0].voiceKey)
+        assertFalse(legacyDecoded[0].isPhysicalDeck)
+        assertEquals("", legacyDecoded[0].outcomeNote)
+        assertNull(legacyDecoded[0].outcomeEpochMillis)
+        assertFalse(legacyDecoded[0].outcomeDismissed)
+    }
+
+    @Test
+    fun outcomeAndPhysicalDeckFieldsRoundTripAndFileHelpersWork() {
+        val file = File(tempFolder.root, "outcome_mirror.json")
+        val entry = TarotMirrorEntry(
+            id = "spread_phys_1",
+            epochMillis = 1_750_000_000_000L,
+            dayYmd = "2026-06-01",
+            isDaily = false,
+            spreadKind = TarotSpreadKind.SMALL_CROSS,
+            cardIndices = listOf(0, 7, 14, 21),
+            turnedFlags = listOf(false, true, false, true),
+            lunarDay = 15,
+            phaseIndex = 4,
+            waxing = false,
+            lunarWave = TarotLunarWave.FULL_ILLUMINATION,
+            readingStyle = TarotReadingStyle.CLASSICAL,
+            isPhysicalDeck = true,
+            outcomeNote = "Развернулось через \"разговор\"\nспокойно",
+            outcomeEpochMillis = 1_751_300_000_000L,
+            outcomeDismissed = true,
+        )
+        assertEquals(listOf(entry), LunarTarotMirrorCodec.decode(LunarTarotMirrorCodec.encode(listOf(entry))))
+
+        LunarTarotMirrorStore.upsertToFile(file, entry.copy(outcomeNote = "", outcomeEpochMillis = null, outcomeDismissed = false))
+        val afterDismiss = LunarTarotMirrorStore.dismissOutcomeInFile(file, "spread_phys_1")
+        assertTrue(afterDismiss.first().outcomeDismissed)
+        assertTrue(afterDismiss.first().isPhysicalDeck)
+
+        val longOutcome = "  " + "О".repeat(320) + "  "
+        val nowTs = 1_751_500_000_000L
+        val afterUpdate = LunarTarotMirrorStore.updateOutcomeInFile(file, "spread_phys_1", longOutcome, nowTs)
+        assertEquals(LunarTarotMirrorStore.MAX_OUTCOME_NOTE_LENGTH, afterUpdate.first().outcomeNote.length)
+        assertEquals(nowTs, afterUpdate.first().outcomeEpochMillis)
+        assertFalse(afterUpdate.first().outcomeDismissed)
+
+        val afterClear = LunarTarotMirrorStore.updateOutcomeInFile(file, "spread_phys_1", "   ", nowTs + 1000L)
+        assertEquals("", afterClear.first().outcomeNote)
+        assertNull(afterClear.first().outcomeEpochMillis)
+        assertFalse(afterClear.first().outcomeDismissed)
     }
 
     @Test

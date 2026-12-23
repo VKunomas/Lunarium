@@ -108,7 +108,8 @@ fun LunarCompatibilitySheet(
             .background(scrimColor)
             .clickable(interactionSource = scrimInteraction, indication = null, onClick = onDismiss)
             .statusBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .navigationBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 20.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(

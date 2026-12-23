@@ -2,7 +2,8 @@ package app.lunarium.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +27,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -76,14 +76,14 @@ internal fun FoldedTarotFace(
             blurRadius = TAROT_TEXT_SHADOW_BLUR_PX,
         )
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp)) {
         LunarTarotCardBackCanvas(
             chargeProgress = chargeProgress,
             breathAlpha = breathAlpha,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.matchParentSize(),
         )
         Box(
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+            modifier = Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = 12.dp)
                 .tarotWarmTextScrim(TAROT_TITLE_SCRIM_ALPHA)
                 .padding(horizontal = 14.dp, vertical = 4.dp),
         ) {
@@ -91,14 +91,16 @@ internal fun FoldedTarotFace(
                 text = title.uppercase(),
                 color = titleColor,
                 fontSize = 10.5.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.4.sp,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 style = TextStyle(shadow = textShadow),
             )
         }
         Box(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 12.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 10.dp, vertical = 10.dp)
                 .graphicsLayer {
                     translationX = promptShakeDp * density
                     scaleX = promptScale
@@ -111,10 +113,10 @@ internal fun FoldedTarotFace(
                 text = prompt,
                 color = promptColor,
                 fontSize = 11.5.sp,
+                lineHeight = 15.sp,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = 2,
                 style = TextStyle(shadow = textShadow),
             )
         }

@@ -1,5 +1,9 @@
 package app.lunarium.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,9 +11,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +38,8 @@ private val EngravingBgMid = Color(0xFF3A271C)
 private val BrightTarotGold = Color(0xFFF2D590)
 
 /**
- * Router composable rendering gilded Major Arcana WebP artwork (0..21) with 180° turned rotation,
- * Roman numeral pill, warm espresso-brown harmony glaze, and bright gold hairline border.
+ * Router composable rendering gilded Major Arcana WebP artwork (0..21) with animated 180° reversal,
+ * crisp TopEnd micro-badge when reversed, warm espresso-brown harmony glaze, and bright gold border.
  * Falls back to a minimal antique-gold frame with centered Roman numeral when artwork is absent.
  */
 @Composable
@@ -44,15 +50,21 @@ fun LunarTarotArcanaArt(
     isTurned: Boolean = false,
     accentGold: Color = BrightTarotGold,
     compact: Boolean = false,
+    reducedMotion: Boolean = false,
 ) {
     val idx = arcanaIndex.mod(TarotDeckCatalog.MAJOR_ARCANA_COUNT)
     val art = rememberTarotArtwork(LunarTarotArtworkCache.majorAssetPath(idx), if (compact) 220 else 440)
     val gold = if (accentGold == LunariumColors.AccentGold) BrightTarotGold else accentGold
+    val animatedAngle by animateFloatAsState(
+        targetValue = if (isTurned) 180f else 0f,
+        animationSpec = if (reducedMotion) snap() else tween(360, easing = FastOutSlowInEasing),
+        label = "arcanaArtTurn",
+    )
     Box(modifier = modifier.background(Brush.verticalGradient(listOf(EngravingBgTop, EngravingBgMid, EngravingBgTop)))) {
         if (art != null) {
             Image(
                 bitmap = art, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = if (isTurned) 180f else 0f },
+                modifier = Modifier.fillMaxSize().graphicsLayer { rotationZ = animatedAngle },
             )
             // Warm espresso glaze harmonizing artwork with My Moon leather cards.
             Box(
@@ -74,18 +86,6 @@ fun LunarTarotArcanaArt(
                     tickLen = (if (compact) 6f else 10f).dp.toPx(),
                     color = Color(0xFFFFEAB0).copy(alpha = 0.88f),
                     strokeWidth = (if (compact) 0.9f else 1.2f).dp.toPx(),
-                )
-            }
-            Box(
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = if (compact) 4.dp else 8.dp)
-                    .clip(RoundedCornerShape(999.dp)).background(Color(0xD424160F))
-                    .border(0.85.dp, gold.copy(alpha = 0.80f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = if (compact) 6.dp else 9.dp, vertical = if (compact) 1.5.dp else 2.5.dp),
-            ) {
-                Text(
-                    text = romanNumeral, color = Color(0xFFFFEAB0),
-                    fontSize = if (compact) 8.5.sp else 10.5.sp, fontWeight = FontWeight.SemiBold,
-                    letterSpacing = if (compact) 0.8.sp else 1.4.sp,
                 )
             }
         } else {
@@ -121,6 +121,16 @@ fun LunarTarotArcanaArt(
                 letterSpacing = if (compact) 1.5.sp else 2.5.sp,
                 modifier = Modifier.align(Alignment.Center),
             )
+        }
+        if (isTurned) {
+            Box(
+                modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp)
+                    .clip(CircleShape).background(Color(0xD424160F))
+                    .border(0.85.dp, LunariumColors.AccentGold.copy(alpha = 0.72f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("↓", color = Color(0xFFFFEAB0), fontSize = 10.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold)
+            }
         }
     }
 }

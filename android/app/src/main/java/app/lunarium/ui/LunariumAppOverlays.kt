@@ -18,6 +18,7 @@ import app.lunarium.data.UserProfilePrefs
 import app.lunarium.data.UserProfileState
 import app.lunarium.domain.astronomy.BirthDateEvaluation
 import app.lunarium.domain.astronomy.BreathingModeId
+import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
 import app.lunarium.domain.astronomy.OfflineCity
 import app.lunarium.domain.astronomy.VerdictFocusLens
 import app.lunarium.notifications.LunarAlarmScheduler
@@ -35,6 +36,7 @@ import app.lunarium.ui.components.OBSERVATORY_HALLS_EXIT_MS
 import app.lunarium.ui.components.PLANETARIUM_DIMMER_EASING
 import app.lunarium.ui.components.PostBirthNotificationPermissionGate
 import app.lunarium.ui.components.SettingsDialog
+import app.lunarium.ui.components.TarotSanctuaryLaunch
 import app.lunarium.ui.components.computeModalCollapseMetrics
 import app.lunarium.ui.discovery.DiscoveryHost
 import app.lunarium.ui.discovery.DiscoveryTarget
@@ -85,6 +87,7 @@ internal fun LunariumAppOverlays(
     activeMyMoonSheet: MyMoonSheetKind?,
     activeMyMoonEval: BirthDateEvaluation?,
     activeMyMoonYmd: String,
+    activeTarotLaunch: TarotSanctuaryLaunch = TarotSanctuaryLaunch(),
     activeMyMoonLens: VerdictFocusLens,
     latestVerdictQuote: String?,
     selectedBreathingMode: BreathingModeId,
@@ -99,6 +102,9 @@ internal fun LunariumAppOverlays(
     onDismissSecrets: () -> Unit,
     onDismissMyMoonSheet: () -> Unit,
     onJournalChanged: (Int) -> Unit,
+    onCalibrationChanged: () -> Unit = {},
+    onOpenBreathing: (BreathingModeId) -> Unit = {},
+    onOpenTarotFromCalibration: (BirthDateEvaluation, String, LunarCalibrationSnapshot) -> Unit = { _, _, _ -> },
     showWelcome: Boolean,
     welcomeCompletedViaSkip: Boolean,
     isAppResumed: Boolean = true,
@@ -219,8 +225,12 @@ internal fun LunariumAppOverlays(
             hapticsEnabled = hapticsEnabled,
             reducedMotion = reducedMotion,
             perceptionMode = userProfile.perceptionMode,
+            tarotLaunch = activeTarotLaunch,
             onEntriesChanged = onJournalChanged,
             onDismiss = onDismissMyMoonSheet,
+            onCalibrationChanged = onCalibrationChanged,
+            onOpenBreathing = onOpenBreathing,
+            onOpenTarotFromCalibration = onOpenTarotFromCalibration,
         )
     }
 

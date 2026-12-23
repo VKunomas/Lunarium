@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,8 +26,6 @@ import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.ui.theme.MyMoonDarkLeather
-import app.lunarium.ui.theme.drawMyMoonLeatherTexture
 import kotlin.math.roundToInt
 
 private data class BioExtremaMarker(val peakOffsetDays: Int, val peakSignedPct: Int, val lowOffsetDays: Int, val lowSignedPct: Int)
@@ -62,13 +59,12 @@ fun MyMoonBiorhythmDetailSheet(
     }
 
     val palette = LocalMyMoonTextPalette.current
-    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.78f) { requestDismiss ->
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Surface(
-                    color = Color.Transparent, shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
-                ) {
-                    Column(modifier = Modifier.fillMaxSize().drawBehind { drawMyMoonLeatherTexture(MyMoonDarkLeather) }) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp)) {
+        Surface(
+            color = Color(0xC61D1511), shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +78,7 @@ fun MyMoonBiorhythmDetailSheet(
                                     }
                                 }
                             }
-                            LunariumModalActionPair(topic = ModalHelpTopic.BIORHYTHMS, lang = lang, onClose = requestDismiss, circleFillColor = palette.insetSurface)
+                            LunariumModalActionPair(topic = ModalHelpTopic.BIORHYTHMS, lang = lang, onClose = onDismiss, circleFillColor = palette.insetSurface)
                         }
                         HorizontalDivider(color = palette.divider)
                         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -107,7 +103,6 @@ fun MyMoonBiorhythmDetailSheet(
                             BioChannelDetailCard(copy.emotionalLabel, eSigned, classic.emotional.rising, classic.emotional.isCritical, LunariumColors.AccentSilver, channelMeaning(BiorhythmChannel.EMOTIONAL, eSigned, isRu), emoMarker, lang, isRu)
                             BioChannelDetailCard(copy.intellectualLabel, iSigned, classic.intellectual.rising, classic.intellectual.isCritical, INTELLECTUAL_BLUE, channelMeaning(BiorhythmChannel.INTELLECTUAL, iSigned, isRu), intelMarker, lang, isRu)
                         }
-                    }
             }
         }
     }

@@ -6,6 +6,8 @@ import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.IntradayLunarWindow
 import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
 import app.lunarium.domain.astronomy.LunarTarotEngine
+import app.lunarium.domain.astronomy.MoonInfo
+import app.lunarium.domain.astronomy.MoonPhaseName
 import app.lunarium.domain.astronomy.TarotDeckCatalog
 import app.lunarium.domain.astronomy.TarotDrawnCard
 import app.lunarium.domain.astronomy.TarotElement
@@ -39,11 +41,11 @@ class LunarTarotCopyTest {
         assertEquals("Your Daily Arcana", en.feedCardTitle)
         assertEquals("Удерживайте, чтобы открыть карту Таро", ru.feedHoldPrompt)
         assertEquals("Hold to reveal your Tarot card", en.feedHoldPrompt)
-        assertEquals("Аркан дня", ru.tabDaily)
+        assertEquals("Сегодня", ru.tabDaily)
         assertEquals("Расклады", ru.tabSpreads)
         assertEquals("Зеркало", ru.tabMirror)
         assertEquals("Колода", ru.tabDeck)
-        assertEquals("Daily Arcana", en.tabDaily)
+        assertEquals("Daily", en.tabDaily)
         assertEquals("Spreads", en.tabSpreads)
         assertEquals("Mirror", en.tabMirror)
         assertEquals("Deck", en.tabDeck)
@@ -53,8 +55,14 @@ class LunarTarotCopyTest {
         assertEquals("Psychology", en.styleArchetypal)
         assertEquals("Symbolism", en.styleClassical)
         assertEquals("Mystic", en.styleMystic)
-        assertEquals("Обращённая грань", ru.turnedToggleTitle)
-        assertEquals("Turned aspect", en.turnedToggleTitle)
+        assertEquals("Случайные перевёрнутые карты", ru.turnedToggleTitle)
+        assertEquals("Random reversed cards", en.turnedToggleTitle)
+        assertEquals("Перевёрнутая", ru.turnedBadge)
+        assertEquals("Reversed", en.turnedBadge)
+        val ruValues = listOf(ru.tabDaily, ru.tabSpreads, ru.tabMirror, ru.tabDeck, ru.turnedToggleTitle, ru.turnedToggleSubtitle, ru.turnedBadge, ru.uprightBadge)
+        val enValues = listOf(en.tabDaily, en.tabSpreads, en.tabMirror, en.tabDeck, en.turnedToggleTitle, en.turnedToggleSubtitle, en.turnedBadge, en.uprightBadge)
+        assertTrue(ruValues.none { it.lowercase().contains("обращён") })
+        assertTrue(enValues.none { it.lowercase().contains("turned") })
         assertEquals("Срезонировало", ru.resonanceYes)
         assertEquals("Проявилось иначе", ru.resonanceDifferent)
         assertEquals("Resonated", en.resonanceYes)
@@ -306,13 +314,30 @@ class LunarTarotCopyTest {
         assertEquals(copy.innerGuidance, slotFacetText("threshold_rest", copy, false))
         assertEquals(copy.directResource, slotFacetText("moment_anchor", copy, false))
         assertEquals(copy.directResource, slotFacetText("threshold_peak", copy, false))
-        assertEquals(copy.turnedAspectHint, slotFacetText("clarity_shadow", copy, true))
-        assertEquals(copy.turnedAspectHint, slotFacetText("fork_path_a", copy, true))
+        assertEquals("${copy.turnedAspectHint}\n\n${copy.shadowTrap}", slotFacetText("clarity_shadow", copy, true))
+        assertEquals("${copy.turnedAspectHint}\n\n${copy.workAndDecisions}", slotFacetText("fork_path_a", copy, true))
         assertEquals(copy.directResource, slotFacetText("cross_essence", copy, false))
         assertEquals(copy.innerGuidance, slotFacetText("cross_support", copy, false))
         assertEquals(copy.shadowTrap, slotFacetText("cross_obstacle", copy, false))
         assertEquals(copy.workAndDecisions, slotFacetText("cross_outcome", copy, false))
-        assertEquals(copy.turnedAspectHint, slotFacetText("cross_outcome", copy, true))
+        assertEquals("${copy.turnedAspectHint}\n\n${copy.workAndDecisions}", slotFacetText("cross_outcome", copy, true))
+        val revSupport = slotFacetText("cross_support", copy, true)
+        val revObstacle = slotFacetText("cross_obstacle", copy, true)
+        val revOutcome = slotFacetText("cross_outcome", copy, true)
+        assertEquals(3, listOf(revSupport, revObstacle, revOutcome).distinct().size)
+    }
+
+    @Test
+    fun mirrorEntryBuildersPropagatePhysicalDeckAndTrimmedNote() {
+        val moon = MoonInfo(0.50, 1.0, 14.76, 4, MoonPhaseName.fromIndex(4), false, 1_750_000_000_000L, 1_752_551_400_000L, 1_751_275_700_000L)
+        val ref = TarotRefractionResult(TarotDeckCatalog.metaFor(2), TarotLunarWave.FULL_ILLUMINATION, 15, 70, true, TarotReadingStyle.ARCHETYPAL, GuidanceVoice.WARM, ProfileGender.UNSPECIFIED, null, 80, true)
+        val daily = LunarTarotEngine.buildDailyMirrorEntry(ref, 1_751_000_000_000L, "2026-06-20", moon, isPhysicalDeck = true, note = "  " + "a".repeat(200) + "  ")
+        assertTrue(daily.isPhysicalDeck)
+        assertEquals(160, daily.note.length)
+        val reading = TarotSpreadReading("s_note", TarotSpreadKind.MOMENT_PULSE, 1_751_000_000_000L, "2026-06-20", 15, 4, TarotLunarWave.FULL_ILLUMINATION, false, listOf(TarotDrawnCard(0, "moment_anchor", 2, "major_02", false)), TarotElement.WATER, 0, TarotSpreadPattern.SINGLE_ANCHOR, GuidanceVoice.WARM, TarotReadingStyle.ARCHETYPAL, null, isPhysicalDeck = true)
+        val spread = LunarTarotEngine.buildSpreadMirrorEntry(reading, note = "  Clear signal  ")
+        assertTrue(spread.isPhysicalDeck)
+        assertEquals("Clear signal", spread.note)
     }
 
     @Test

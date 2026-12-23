@@ -14,12 +14,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,8 +33,6 @@ import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.ui.theme.MyMoonDarkLeather
-import app.lunarium.ui.theme.drawMyMoonLeatherTexture
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.UUID
@@ -118,22 +116,21 @@ fun LunarCalibrationSheet(
     }
 
     val palette = LocalMyMoonTextPalette.current
-    LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.76f) { requestDismiss ->
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Surface(
-                    color = Color.Transparent, shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
-                ) {
-                    Column(modifier = Modifier.fillMaxSize().drawBehind { drawMyMoonLeatherTexture(MyMoonDarkLeather) }) {
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 20.dp)) {
+        Surface(
+            color = Color(0xC61D1511), shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                Text(MyMoonK10gCopy.calibrationSheetTitle(lang), color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${MyMoonK10gCopy.quickPulseTitle(lang)} · ${MyMoonK10gCopy.quickPulseHint(lang)}", color = palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(MyMoonK10gCopy.calibrationSheetTitle(lang), color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip)
+                                Text("${MyMoonK10gCopy.quickPulseTitle(lang)} · ${MyMoonK10gCopy.quickPulseHint(lang)}", color = palette.muted, fontSize = 12.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip)
                             }
-                            LunariumModalActionPair(topic = ModalHelpTopic.CALIBRATION, lang = lang, onClose = requestDismiss, circleFillColor = palette.insetSurface)
+                            LunariumModalActionPair(topic = ModalHelpTopic.CALIBRATION, lang = lang, onClose = onDismiss, circleFillColor = palette.insetSurface)
                         }
                         HorizontalDivider(color = palette.divider)
 
@@ -233,29 +230,31 @@ fun LunarCalibrationSheet(
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (initialSnapshot != null) {
                                 OutlinedButton(
-                                    onClick = { LunariumHaptics.tickSoftTap(view); onResetSnapshot(); requestDismiss() },
+                                    onClick = { LunariumHaptics.tickSoftTap(view); onResetSnapshot(); onDismiss() },
                                     shape = RoundedCornerShape(12.dp), border = BorderStroke(0.8.dp, palette.innerBorder),
                                     colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.insetSurface, contentColor = palette.muted),
-                                    modifier = Modifier.weight(0.42f),
-                                ) { Text(MyMoonK10gCopy.resetButton(lang), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 9.dp),
+                                    modifier = Modifier.weight(0.45f).heightIn(min = 42.dp),
+                                ) { Text(MyMoonK10gCopy.resetButton(lang), fontSize = 13.sp, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, textAlign = TextAlign.Center) }
                             }
                             OutlinedButton(
                                 onClick = {
                                     draftSnapshot?.let { snap ->
-                                        LunariumHaptics.tickSoftTap(view); saveWithCorrelation(snap); requestDismiss()
+                                        LunariumHaptics.tickSoftTap(view); saveWithCorrelation(snap); onDismiss()
                                     }
                                 },
                                 enabled = draftSnapshot != null,
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, if (draftSnapshot != null) LunariumColors.AccentGold.copy(alpha = 0.65f) else palette.innerBorder),
                                 colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.AccentGold.copy(alpha = 0.14f), contentColor = LunariumColors.AccentGold),
-                                modifier = Modifier.weight(1f),
-                            ) { Text(MyMoonK10gCopy.applyButton(lang), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
+                                modifier = Modifier.weight(1f).heightIn(min = 42.dp),
+                            ) { Text(MyMoonK10gCopy.applyButton(lang), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, softWrap = true, overflow = TextOverflow.Clip, textAlign = TextAlign.Center) }
                         }
-                    }
             }
         }
     }

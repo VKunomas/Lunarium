@@ -48,6 +48,8 @@ fun LunariumDimmerDialog(
     val context = LocalContext.current
     val density = LocalDensity.current
     val statusBarTopPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val hostNavBottomPx = WindowInsets.navigationBars.getBottom(density)
+    val hostImeBottomPx = WindowInsets.ime.getBottom(density)
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
     val scope = rememberCoroutineScope()
     val enterProgress = remember { Animatable(0f) }
@@ -75,12 +77,19 @@ fun LunariumDimmerDialog(
         SideEffect {
             (dialogView.parent as? DialogWindowProvider)?.window?.let {
                 it.setDimAmount(0f); it.setWindowAnimations(0)
+                @Suppress("DEPRECATION")
+                it.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
                 androidx.core.view.WindowCompat.setDecorFitsSystemWindows(it, decorFitsSystemWindows)
                 if (!usePlatformDefaultWidth) {
                     it.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                 }
             }
         }
+        val dialogNavBottomPx = WindowInsets.navigationBars.getBottom(density)
+        val dialogImeBottomPx = WindowInsets.ime.getBottom(density)
+        val missingNavPx = (hostNavBottomPx - dialogNavBottomPx).coerceAtLeast(0)
+        val missingImePx = (hostImeBottomPx - dialogImeBottomPx).coerceAtLeast(0)
+        val missingBottomDp = if (decorFitsSystemWindows) 0.dp else with(density) { maxOf(missingNavPx, missingImePx).toDp() }
         val p = exitProgress.value
         val enter = computeModalEnterMetrics(enterProgress.value, reducedMotion)
         val exit = computeModalCollapseMetrics(p, reducedMotion, dismissViaSwipe)
@@ -100,6 +109,7 @@ fun LunariumDimmerDialog(
             )
             Box(
                 modifier = Modifier
+                    .padding(bottom = missingBottomDp)
                     .graphicsLayer {
                         if (p > 0f) {
                             alpha = (enter.alpha * exit.contentAlpha).coerceIn(0f, 1f)
@@ -129,6 +139,7 @@ fun LunariumDimmerDialog(
 fun <T> LunariumDimmerOverlay(
     targetState: T?,
     modifier: Modifier = Modifier,
+    scrimAlpha: Float = 0.80f,
     content: @Composable (T) -> Unit,
 ) {
     val context = LocalContext.current
@@ -141,7 +152,7 @@ fun <T> LunariumDimmerOverlay(
         visible = targetState != null,
         modifier = modifier,
         scrimColor = OBSERVATORY_DARK_VEIL,
-        scrimAlpha = 0.80f,
+        scrimAlpha = scrimAlpha,
         contentAlignment = Alignment.TopStart,
         reducedMotion = reducedMotion,
         showLuminousSilhouette = true,

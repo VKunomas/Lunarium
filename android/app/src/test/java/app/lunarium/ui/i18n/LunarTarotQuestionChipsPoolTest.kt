@@ -1,6 +1,7 @@
 package app.lunarium.ui.i18n
 
 import app.lunarium.domain.astronomy.CalibrationStateTag
+import app.lunarium.domain.astronomy.MyMoonBiorhythmMath
 import app.lunarium.domain.astronomy.TarotLunarWave
 import app.lunarium.domain.astronomy.TarotSpreadKind
 import app.lunarium.domain.copy.CopyDay
@@ -181,11 +182,11 @@ class LunarTarotQuestionChipsPoolTest {
                 for (d in 0 until 100) {
                     val a = spreadQuestionChipsWithKeys(
                         TarotSpreadKind.SMALL_CROSS, TarotLunarWave.FULL_ILLUMINATION,
-                        50, 50, 50, null, lang, seeds.first, baseDay + d,
+                        0, 0, 0, null, lang, seeds.first, baseDay + d,
                     ).map { it.key }
                     val b = spreadQuestionChipsWithKeys(
                         TarotSpreadKind.SMALL_CROSS, TarotLunarWave.FULL_ILLUMINATION,
-                        50, 50, 50, null, lang, seeds.second, baseDay + d,
+                        0, 0, 0, null, lang, seeds.second, baseDay + d,
                     ).map { it.key }
                     if (a != b) differentDays++
                 }
@@ -199,14 +200,84 @@ class LunarTarotQuestionChipsPoolTest {
         val personSeed = CopySeed.personSeed(CopyDay.civilEpochDay("1991-04-12"), 0L)
         val day = CopyDay.civilEpochDay("2026-03-15")!!
         for (lang in AppLanguage.entries) {
-            val calItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 20, 90, 50, "stuck", lang, personSeed, day)[0]
-            val lowItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 20, 90, 50, null, lang, personSeed, day)[0]
-            val hiItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 50, 90, 50, null, lang, personSeed, day)[0]
-            val waveItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 50, 50, 50, null, lang, personSeed, day)[0]
+            val calItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, -90, 80, 0, "stuck", lang, personSeed, day)[0]
+            val lowItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, -90, 80, 0, null, lang, personSeed, day)[0]
+            val hiItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 0, 90, 0, null, lang, personSeed, day)[0]
+            val waveItem = spreadQuestionChipsWithKeys(TarotSpreadKind.POINT_OF_CLARITY, TarotLunarWave.NEW_SEEDING, 0, 0, 0, null, lang, personSeed, day)[0]
             assertTrue(calItem.key.startsWith("cal_stuck_"))
             assertTrue(lowItem.key.startsWith("bio_lo_phys_"))
             assertTrue(hiItem.key.startsWith("bio_hi_emo_"))
             assertTrue(waveItem.key.startsWith("wave_new_"))
         }
+    }
+
+    @Test
+    fun signedScaleBoundariesMatchSpec() {
+        val personSeed = CopySeed.personSeed(CopyDay.civilEpochDay("1991-04-12"), 0L)
+        val day = CopyDay.civilEpochDay("2026-03-15")!!
+        val cases = listOf(
+            Triple(-85, 0, 0) to "bio_lo_phys_",
+            Triple(-84, 84, 0) to "wave_new_",
+            Triple(0, 85, 0) to "bio_hi_emo_",
+            Triple(-100, 90, 0) to "bio_lo_phys_",
+            Triple(-85, 95, 0) to "bio_hi_emo_",
+            Triple(-100, 100, 0) to "bio_lo_phys_",
+            Triple(0, 0, 0) to "wave_new_",
+            Triple(100, 100, 100) to "bio_hi_",
+        )
+        for ((vals, expectedPrefix) in cases) {
+            val key = spreadQuestionChipsWithKeys(
+                TarotSpreadKind.POINT_OF_CLARITY,
+                TarotLunarWave.NEW_SEEDING,
+                vals.first,
+                vals.second,
+                vals.third,
+                null,
+                AppLanguage.RU,
+                personSeed,
+                day,
+            )[0].key
+            assertTrue("Expected prefix $expectedPrefix for $vals, got $key", key.startsWith(expectedPrefix))
+        }
+    }
+
+    @Test
+    fun realYearBiorhythmMathTriggersEveryPoolOverTenPercent() {
+        val birthDay = CopyDay.civilEpochDay("1992-07-04")!!
+        val startDay = CopyDay.civilEpochDay("2026-01-01")!!
+        val personSeed = CopySeed.personSeed(birthDay, 0L)
+        val msPerDay = 86_400_000L
+        val birthNoonMs = birthDay * msPerDay + msPerDay / 2L
+        val totalDays = 365
+        var lowDays = 0
+        var highDays = 0
+        var waveDays = 0
+
+        for (offset in 0 until totalDays) {
+            val day = startDay + offset
+            val snap = MyMoonBiorhythmMath.compute(birthNoonMs, day * msPerDay + msPerDay / 2L, curveDays = 0)
+            val key = spreadQuestionChipsWithKeys(
+                TarotSpreadKind.SMALL_CROSS,
+                TarotLunarWave.entries[offset % TarotLunarWave.entries.size],
+                snap.physicalPercent,
+                snap.emotionalPercent,
+                snap.intellectualPercent,
+                null,
+                AppLanguage.RU,
+                personSeed,
+                day,
+            )[0].key
+            when {
+                key.startsWith("bio_lo_") -> lowDays++
+                key.startsWith("bio_hi_") -> highDays++
+                key.startsWith("wave_") -> waveDays++
+                else -> error("Unexpected live chip key: $key")
+            }
+        }
+        val minRequired = totalDays / 10
+        val counts = "low=$lowDays/$totalDays high=$highDays/$totalDays wave=$waveDays/$totalDays"
+        assertTrue("bioLow <= 10% ($counts)", lowDays > minRequired)
+        assertTrue("bioHigh <= 10% ($counts)", highDays > minRequired)
+        assertTrue("lunarWave <= 10% ($counts)", waveDays > minRequired)
     }
 }
