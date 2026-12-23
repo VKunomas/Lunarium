@@ -67,55 +67,10 @@ data class MyMoonK10Copy(
     val personalHourTemplate: String,
 )
 
-private val RU_ARCANA = listOf(
-    TarotArcanaCopy("0", "Шут", "Живое начало без готовых гарантий и заученных схем."),
-    TarotArcanaCopy("I", "Маг", "Всё нужное на столе — пора переводить замысел в дело."),
-    TarotArcanaCopy("II", "Верховная Жрица", "Не спешите с ответом: в тишине слышно то, чего нет в споре."),
-    TarotArcanaCopy("III", "Императрица", "Время спелости, тепла и неторопливого труда."),
-    TarotArcanaCopy("IV", "Император", "Ясные правила и твёрдый предел снимают лишнюю суету."),
-    TarotArcanaCopy("V", "Иерофант", "Верность проверенной школе, живому смыслу и твёрдому слову."),
-    TarotArcanaCopy("VI", "Влюблённые", "Честный выбор сразу убирает внутреннюю двойственность."),
-    TarotArcanaCopy("VII", "Колесница", "Удержите единый курс — и встречные порывы пойдут в одной упряжке."),
-    TarotArcanaCopy("VIII", "Сила", "Спокойная твёрдость укрощает бурю вернее окрика."),
-    TarotArcanaCopy("IX", "Отшельник", "Недолгое уединение проясняет взгляд лучше любых советов."),
-    TarotArcanaCopy("X", "Колесо Фортуны", "Колесо качнулось: выигрывает тот, кто не цепляется за вчерашний расклад."),
-    TarotArcanaCopy("XI", "Справедливость", "Прямой разбор фактов возвращает чистоту суждения."),
-    TarotArcanaCopy("XII", "Повешенный", "Остановитесь и смените ракурс — спешка здесь слепа."),
-    TarotArcanaCopy("XIII", "Смерть", "Назовите финал вслух и перестаньте тащить отжившее."),
-    TarotArcanaCopy("XIV", "Умеренность", "Ровная мера соединяет крайности лучше рывков."),
-    TarotArcanaCopy("XV", "Дьявол", "Проверьте цену искушения и назовите свою несвободу без самообмана."),
-    TarotArcanaCopy("XVI", "Башня", "Резкая правда рушит хрупкую выдумку, не щадя самолюбия."),
-    TarotArcanaCopy("XVII", "Звезда", "После тяжёлой ночи остаётся чистый горизонт и ровный свет."),
-    TarotArcanaCopy("XVIII", "Луна", "Полоса сумерек и зыбких догадок: не спешите с выводами до рассвета."),
-    TarotArcanaCopy("XIX", "Солнце", "Прямой свет прогоняет кривотолки: простое сегодня вернее."),
-    TarotArcanaCopy("XX", "Суд", "Пора подвести честную черту и откликнуться на перемену."),
-    TarotArcanaCopy("XXI", "Мир", "Долгий путь смыкается в цельный, завершённый круг."),
-)
-
-private val EN_ARCANA = listOf(
-    TarotArcanaCopy("0", "The Fool", "No guarantees upfront: the first step asks for lightness."),
-    TarotArcanaCopy("I", "The Magician", "Every tool lies on the table — turn the plan into deed."),
-    TarotArcanaCopy("II", "The High Priestess", "Hold the answer back: silence catches what debate misses."),
-    TarotArcanaCopy("III", "The Empress", "A season of ripeness, warmth, and unhurried craft."),
-    TarotArcanaCopy("IV", "The Emperor", "Plain rules and firm limits quiet needless noise."),
-    TarotArcanaCopy("V", "The Hierophant", "Tested craft spares wasted effort on familiar ground."),
-    TarotArcanaCopy("VI", "The Lovers", "A clean choice ends inner doubleness immediately."),
-    TarotArcanaCopy("VII", "The Chariot", "Hold one lane and opposing pulls run in harness."),
-    TarotArcanaCopy("VIII", "Strength", "Steady nerve tames fury better than a raised voice."),
-    TarotArcanaCopy("IX", "The Hermit", "A brief hour alone sharpens sight better than quick advice."),
-    TarotArcanaCopy("X", "Wheel of Fortune", "The wheel has turned: whoever lets go of yesterday moves first."),
-    TarotArcanaCopy("XI", "Justice", "An unclouded look at the facts straightens judgement."),
-    TarotArcanaCopy("XII", "The Hanged Man", "Stop pushing and tilt the view — haste sees nothing here."),
-    TarotArcanaCopy("XIII", "Death", "Name the ending plainly and stop hauling what is spent."),
-    TarotArcanaCopy("XIV", "Temperance", "Even measure blends extremes better than sudden bursts."),
-    TarotArcanaCopy("XV", "The Devil", "Look coldly at the habit holding tighter than it should."),
-    TarotArcanaCopy("XVI", "The Tower", "Blunt truth knocks down a brittle fiction, pride included."),
-    TarotArcanaCopy("XVII", "The Star", "After a hard night come clean air and a steady horizon."),
-    TarotArcanaCopy("XVIII", "The Moon", "At dusk fear mimics a sign — check facts in daylight."),
-    TarotArcanaCopy("XIX", "The Sun", "Direct light clears guesses: the plain option holds."),
-    TarotArcanaCopy("XX", "Judgement", "Draw a fair line and answer the overdue change."),
-    TarotArcanaCopy("XXI", "The World", "Loose pieces lock into a finished circle."),
-)
+private fun majorArcanaFor(lang: AppLanguage): List<TarotArcanaCopy> =
+    LunarTarotCopy.allArcana(lang).map {
+        TarotArcanaCopy(numeral = it.romanNumeral, name = it.title, insight = it.directResource)
+    }
 
 private val RU_HOROSCOPE_THEMES = listOf(
     "Тихая настройка: запишите главную идею дня и не распыляйтесь на мелочи.",
@@ -147,7 +102,7 @@ private val RU_MY_MOON_K10_COPY = MyMoonK10Copy(
     horoscopeLabel = "Лунный прогноз", tarotLabel = "Карта дня", biorhythmLabel = "Биоритмы",
     physicalLabel = "Тело", emotionalLabel = "Эмоции", intellectualLabel = "Ум",
     pureAstroSummaryTemplate = "Лунный день %1\$d · Фаза сегодня: %2\$s. Режим «Строгая наука» без гороскопов и символики.",
-    horoscopeThemes = RU_HOROSCOPE_THEMES, majorArcana = RU_ARCANA,
+    horoscopeThemes = RU_HOROSCOPE_THEMES, majorArcana = majorArcanaFor(AppLanguage.RU),
     passportButton = "Паспорт", compatibilityButton = "Совместимость",
     journalButton = "Дневник", journalCountTemplate = "Записей: %d",
     passportTitle = "Лунный паспорт", passportSubtitle = "Красивая карточка вашей Луны рождения для сохранения или отправки",
@@ -205,7 +160,7 @@ private val EN_MY_MOON_K10_COPY = MyMoonK10Copy(
     horoscopeLabel = "Lunar Outlook", tarotLabel = "Card of the Day", biorhythmLabel = "Biorhythms",
     physicalLabel = "Body", emotionalLabel = "Mood", intellectualLabel = "Mind",
     pureAstroSummaryTemplate = "Lunar day %1\$d · Today's phase: %2\$s. Strict Science mode — horoscopes and symbolism hidden.",
-    horoscopeThemes = EN_HOROSCOPE_THEMES, majorArcana = EN_ARCANA,
+    horoscopeThemes = EN_HOROSCOPE_THEMES, majorArcana = majorArcanaFor(AppLanguage.EN),
     passportButton = "Passport", compatibilityButton = "Compatibility",
     journalButton = "Journal", journalCountTemplate = "%d entries",
     passportTitle = "Lunar Passport", passportSubtitle = "A shareable birth-Moon card generated completely offline",
@@ -230,7 +185,7 @@ private val EN_MY_MOON_K10_COPY = MyMoonK10Copy(
         "CONJUNCTION" to "Your birth Moons nearly align — an effortless sense of shared rhythm and intuition.",
         "HARMONIC_TRINE" to "A smooth 120° harmony where your moods and ideas naturally amplify one another.",
         "COMPLEMENTARY_OPPOSITION" to "Opposite lunar phases create magnetic balance — each illuminates what the other misses.",
-        "CRESCENT_BRIDGE" to "An adaptable pairing of neighbouring phases that grows smoothly side by side.",
+        "CRESCENT_BRIDGE" to "An adaptable pairing of neighboring phases that grows smoothly side by side.",
         "QUARTER_SPARK" to "A dynamic quarter-turn angle that sparks curiosity and healthy creative tension.",
     ),
     archetypePureAstroSummaries = mapOf(

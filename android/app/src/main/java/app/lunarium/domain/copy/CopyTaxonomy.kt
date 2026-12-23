@@ -94,9 +94,90 @@ data class DailyCopyContext(
     val dailyArcanaIsCrisis: Boolean,
 )
 
+enum class CycleTrigger { PHYSICAL, EMOTIONAL, INTELLECTUAL, NATAL_ANGLE, SKY_PHASE, CALIBRATION }
+
+enum class EnergyPolarity { RISE, STEADY, RESTORE }
+
+enum class FeedbackAccuracy { SPOT_ON, PARTIAL, DIFFERENT }
+
+enum class FeedbackDetail { TONE, TOPIC, ENERGY }
+
+enum class VerdictFeedback { RESONATES, NOT_ME }
+
+/** One tagged copy variant for weighted selection across widget, push and My Moon surfaces. */
+data class TaggedCopyLine(
+    val id: String,
+    val text: String,
+    val form: CopySpeechForm,
+    val axis: LifeAxis,
+    val tone: ToneRegister,
+    val trigger: CycleTrigger = CycleTrigger.SKY_PHASE,
+    val polarity: EnergyPolarity = EnergyPolarity.STEADY,
+    val valence: CopyValence = CopyValence.ANY,
+    val cluster: Int = 0,
+    val compact: Boolean = true,
+)
+
 /**
- * Future K-10k learning-profile event (data only; Tarot weight 0.5x, never affects card draw or
- * crisis copy).
+ * Single per-day context shared by widget, pushes and My Moon so every surface speaks from the
+ * same facts. [dailyArcanaIndex] is always `null` in Science mode (`perceptionModeKey == "SCIENCE"`).
+ */
+data class DailyPersonalContext(
+    val personSeed: Long,
+    val birthEpochDay: Int?,
+    val localEpochDay: Int,
+    val phaseIndex: Int,
+    val lunarDay: Int,
+    val illumination: Double,
+    val daysToReturn: Int?,
+    val physicalPct: Int,
+    val emotionalPct: Int,
+    val intellectualPct: Int,
+    val physicalRising: Boolean,
+    val emotionalRising: Boolean,
+    val intellectualRising: Boolean,
+    val criticalChannels: Set<CycleTrigger>,
+    val dominantTrigger: CycleTrigger,
+    val polarity: EnergyPolarity,
+    val windowKey: String,
+    val perceptionModeKey: String,
+    val voiceKey: String,
+    val calibrationStateKey: String?,
+    val dailyArcanaIndex: Int?,
+    val dailyArcanaIsCrisis: Boolean,
+) {
+    init {
+        require(perceptionModeKey != SCIENCE_MODE_KEY || dailyArcanaIndex == null) {
+            "dailyArcanaIndex must be null in Science mode"
+        }
+    }
+
+    fun toDailyCopyContext(): DailyCopyContext = DailyCopyContext(
+        personSeed = personSeed,
+        birthEpochDay = birthEpochDay,
+        localEpochDay = localEpochDay,
+        dailyArcanaIndex = dailyArcanaIndex,
+        dailyArcanaIsCrisis = dailyArcanaIsCrisis,
+    )
+
+    fun toCopyMood(): CopyMood = CopyMood(hasCrisis = dailyArcanaIsCrisis, crisisInSupport = false)
+
+    companion object {
+        const val SCIENCE_MODE_KEY = "SCIENCE"
+    }
+}
+
+/** Human-readable "Lunar Pattern" summary; fields stay `null` until `totalSignals >= 5`. */
+data class LearningSummary(
+    val totalSignals: Int,
+    val topAxis: LifeAxis?,
+    val topForm: CopySpeechForm?,
+    val topTrigger: CycleTrigger?,
+)
+
+/**
+ * Learning-profile event (Tarot weight 0.5x, never affects card draw or crisis copy). Consumed by
+ * `CopyLearningProfile.recordTarotResonance`; [resonanceKey] is `resonated` or `different`.
  */
 data class TarotResonanceEvent(
     val entryId: String,

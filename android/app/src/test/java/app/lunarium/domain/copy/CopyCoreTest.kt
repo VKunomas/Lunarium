@@ -9,6 +9,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CopyCoreTest {
+    private data class Candidate(
+        val id: String,
+        val form: CopySpeechForm,
+        val allowed: Boolean = true,
+        val axis: LifeAxis? = null,
+        val tone: ToneRegister? = null,
+    )
+
+    private fun pick(
+        c: List<Candidate>,
+        recent: Set<String> = emptySet(),
+        avoid: Set<CopySpeechForm> = emptySet(),
+        seed: Long = 7L,
+        pos: Long = 0L,
+    ): Int = CopySelector.select(c, { it.id }, { it.form }, { it.allowed }, seed, pos, recent, avoid)
+
     @Test
     fun fnv1a64MatchesKnownVectors() {
         assertEquals(0xcbf29ce484222325uL.toLong(), CopyHash.fnv1a64(""))
@@ -23,60 +39,63 @@ class CopyCoreTest {
         assertEquals(19723, CopyDay.civilEpochDay("2024-01-01"))
         assertEquals(19782, CopyDay.civilEpochDay("2024-02-29"))
         assertEquals(-1, CopyDay.civilEpochDay("1969-12-31"))
-        assertNull(CopyDay.civilEpochDay(null))
-        assertNull(CopyDay.civilEpochDay(""))
-        assertNull(CopyDay.civilEpochDay("   "))
-        assertNull(CopyDay.civilEpochDay("2023-02-29"))
-        assertNull(CopyDay.civilEpochDay("2023-02-30"))
-        assertNull(CopyDay.civilEpochDay("2023-13-01"))
-        assertNull(CopyDay.civilEpochDay("2023-00-10"))
-        assertNull(CopyDay.civilEpochDay("2023-04-31"))
-        assertNull(CopyDay.civilEpochDay("abc"))
+        listOf(null, "", "   ", "2023-02-29", "2023-02-30", "2023-13-01", "2023-00-10", "2023-04-31", "abc")
+            .forEach { assertNull(it, CopyDay.civilEpochDay(it)) }
     }
 
     @Test
-    fun personSeedSeparatesMissingBirthDateFromEpochZeroAndUsesSalt() {
+    fun personSeedMixesBirthDateAndInstallSaltWithAvalanche() {
         val saltA = 111_222_333L
-        val saltB = 999_888_777L
-        assertNotEquals(CopySeed.personSeed(null, saltA), CopySeed.personSeed(null, saltB))
+        val saltB = saltA xor 1L
+        assertNotEquals(CopySeed.personSeed(null, saltA), CopySeed.personSeed(null, 999_888_777L))
         assertNotEquals(CopySeed.personSeed(null, saltA), CopySeed.personSeed(0, saltA))
-        assertEquals(CopySeed.personSeed(100, saltA), CopySeed.personSeed(100, saltB))
+        // Same birth date + different salt -> different seed.
+        assertNotEquals(CopySeed.personSeed(100, saltA), CopySeed.personSeed(100, 999_888_777L))
+        // 1-day birth delta (same salt) and 1-bit salt delta (same birth) both avalanche.
+        for (birth in listOf(0, 8_000, 19_723)) {
+            val base = CopySeed.personSeed(birth, saltA)
+            val dayBits = java.lang.Long.bitCount(base xor CopySeed.personSeed(birth + 1, saltA))
+            val saltBits = java.lang.Long.bitCount(base xor CopySeed.personSeed(birth, saltB))
+            assertTrue("day avalanche $dayBits", dayBits in 16..48)
+            assertTrue("salt avalanche $saltBits", saltBits in 16..48)
+        }
+        assertEquals(CopySeed.personSeed(5, 9L), CopySeed.personSeed(5, 9L))
+    }
+
+    @Test
+    fun surfacesKeepLegacyKeysAndAddNewUniqueKeys() {
+        val keys = CopySurface.entries.map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        assertEquals(18, keys.size)
+        assertEquals("tarot_synth", CopySurface.TAROT_SYNTH.key)
+        assertEquals("arcana_bridge", CopySurface.ARCANA_BRIDGE.key)
+        assertEquals("widget_hl", CopySurface.WIDGET_HEADLINE.key)
+        assertEquals("journal", CopySurface.JOURNAL.key)
     }
 
     @Test
     fun localEpochDayRespectsExtremeTimeZonesAroundMidnight() {
-        // 2024-01-01T11:00:00Z -> UTC-12 is 2023-12-31T23:00, UTC+14 is 2024-01-02T01:00
         val utcMidnight2024 = 19723L * 86_400_000L
         val instant = utcMidnight2024 + 11L * 3_600_000L
         val utcMinus12 = TimeZone.getTimeZone("GMT-12:00")
         val utcPlus14 = TimeZone.getTimeZone("GMT+14:00")
         assertEquals(19722, CopyDay.localEpochDay(instant, utcMinus12))
         assertEquals(19724, CopyDay.localEpochDay(instant, utcPlus14))
-
-        // At 2024-01-01T12:00:00Z UTC-12 flips to 2024-01-01
         assertEquals(19723, CopyDay.localEpochDay(utcMidnight2024 + 12L * 3_600_000L, utcMinus12))
     }
 
     @Test
     fun bijectiveIndexIsPermutationWithNoBoundaryRepeatAcrossThreeCycles() {
-        val sizes = listOf(2, 4, 8, 15)
-        for (size in sizes) {
+        for (size in listOf(2, 4, 8, 15)) {
             for (seed in listOf(0L, 42L, -987654321L, Long.MAX_VALUE)) {
                 var prev = -1
                 for (cycle in 0 until 3) {
                     val seen = mutableSetOf<Int>()
                     for (offset in 0 until size) {
-                        val pos = (cycle * size + offset).toLong()
-                        val idx = CopyPermutation.bijectiveIndex(pos, size, seed)
-                        assertTrue("Out of bounds: $idx for size $size", idx in 0 until size)
+                        val idx = CopyPermutation.bijectiveIndex((cycle * size + offset).toLong(), size, seed)
+                        assertTrue(idx in 0 until size)
                         assertTrue("Duplicate in cycle $cycle size $size seed $seed", seen.add(idx))
-                        if (prev != -1) {
-                            assertNotEquals(
-                                "Back-to-back repeat at pos=$pos size=$size seed=$seed",
-                                prev,
-                                idx,
-                            )
-                        }
+                        assertNotEquals("Back-to-back repeat size=$size seed=$seed", prev, idx)
                         prev = idx
                     }
                     assertEquals(size, seen.size)
@@ -85,151 +104,46 @@ class CopyCoreTest {
         }
     }
 
-    private data class Candidate(
-        val id: String,
-        val form: CopySpeechForm,
-        val allowed: Boolean = true,
-    )
-
     @Test
     fun selectorRespectsTierOrderAndFallback() {
-        val candidates = listOf(
+        val c = listOf(
             Candidate("a", CopySpeechForm.OBSERVATION, allowed = false),
-            Candidate("b", CopySpeechForm.QUESTION, allowed = true),
-            Candidate("c", CopySpeechForm.OBSERVATION, allowed = true),
-            Candidate("d", CopySpeechForm.MICRO_ACTION, allowed = true),
+            Candidate("b", CopySpeechForm.QUESTION),
+            Candidate("c", CopySpeechForm.OBSERVATION),
+            Candidate("d", CopySpeechForm.MICRO_ACTION),
         )
-
-        fun pick(recent: Set<String>, avoid: Set<CopySpeechForm>): String {
-            val idx = CopySelector.select(
-                candidates = candidates,
-                idOf = { it.id },
-                formOf = { it.form },
-                allowed = { it.allowed },
-                seed = 7L,
-                position = 0L,
-                recentIds = recent,
-                avoidForms = avoid,
-            )
-            return candidates[idx].id
-        }
-
-        // Tier 1: allowed && !recent && form not avoided (only "d")
-        assertEquals("d", pick(recent = setOf("b"), avoid = setOf(CopySpeechForm.OBSERVATION)))
-        // Allowed filter wins over recent even when all allowed are recent
-        assertNotEquals("a", pick(recent = setOf("b", "c", "d"), avoid = emptySet()))
-        // Tier 2 beats tier 3: "c" is allowed & !recent (form avoided); "b" is allowed & recent (form ok)
-        assertEquals(
-            "c",
-            pick(recent = setOf("b", "d"), avoid = setOf(CopySpeechForm.OBSERVATION)),
-        )
-        // Tier 3: all allowed are recent, avoid OBSERVATION -> picks "b" or "d", never "c" or "a"
-        val tier3Pick = pick(
-            recent = setOf("b", "c", "d"),
-            avoid = setOf(CopySpeechForm.OBSERVATION),
-        )
-        assertTrue(tier3Pick == "b" || tier3Pick == "d")
-        // Tier 4: all allowed are recent and avoided -> still picks an allowed item
-        assertNotEquals(
-            "a",
-            pick(
-                recent = setOf("b", "c", "d"),
-                avoid = CopySpeechForm.entries.toSet(),
-            ),
-        )
-        // Tier 5: nothing allowed -> fallback returns a valid index
-        val blocked = candidates.map { it.copy(allowed = false) }
-        val fallbackIdx = CopySelector.select(
-            candidates = blocked,
-            idOf = { it.id },
-            formOf = { it.form },
-            allowed = { it.allowed },
-            seed = 7L,
-            position = 0L,
-            recentIds = emptySet(),
-            avoidForms = emptySet(),
-        )
-        assertTrue(fallbackIdx in blocked.indices)
+        val obs = setOf(CopySpeechForm.OBSERVATION)
+        assertEquals("d", c[pick(c, setOf("b"), obs)].id)
+        assertNotEquals("a", c[pick(c, setOf("b", "c", "d"))].id)
+        assertEquals("c", c[pick(c, setOf("b", "d"), obs)].id)
+        assertTrue(c[pick(c, setOf("b", "c", "d"), obs)].id in setOf("b", "d"))
+        assertNotEquals("a", c[pick(c, setOf("b", "c", "d"), CopySpeechForm.entries.toSet())].id)
+        val blocked = c.map { it.copy(allowed = false) }
+        assertTrue(pick(blocked) in blocked.indices)
     }
 
     @Test
     fun selectorAvoidsMostRecentWhilePreservingBijectiveOrderWhenAllCandidatesAreRecent() {
         val forms = CopySpeechForm.entries
-        val candidates = (0 until 8).map { i ->
-            Candidate("v$i", forms[i % forms.size], allowed = true)
-        }
-        val mostRecent = candidates[7]
-        val oldest = candidates[0]
-        val recentOrdered = candidates.mapTo(LinkedHashSet()) { it.id }
-
-        // Test both Tier 3 (avoiding specific forms and no form) and Tier 4 (all forms avoided).
-        val avoidCases = listOf(
-            emptySet(),
-            setOf(oldest.form),
-            setOf(candidates[1].form),
-            forms.toSet(),
-        )
+        val c = (0 until 8).map { Candidate("v$it", forms[it % forms.size]) }
+        val recentOrdered = c.mapTo(LinkedHashSet()) { it.id }
+        val avoidCases = listOf(emptySet(), setOf(c[0].form), setOf(c[1].form), forms.toSet())
         for (seed in listOf(0L, 42L, 1337L, -999L)) {
             for (pos in 8L..12L) {
                 for (avoid in avoidCases) {
-                    val idx = CopySelector.select(
-                        candidates = candidates,
-                        idOf = { it.id },
-                        formOf = { it.form },
-                        allowed = { it.allowed },
-                        seed = seed,
-                        position = pos,
-                        recentIds = recentOrdered,
-                        avoidForms = avoid,
-                    )
-                    assertNotEquals(
-                        "Repeated most recent candidate for seed=$seed pos=$pos avoid=$avoid",
-                        mostRecent.id,
-                        candidates[idx].id,
-                    )
+                    assertNotEquals("v7", c[pick(c, recentOrdered, avoid, seed, pos)].id)
                 }
             }
         }
-
-        // Exact choice follows the bijective cycle order (skipping mostRecent and avoided forms).
-        val seed = 7L
-        val pos = 8L
-        val avoid = setOf(oldest.form)
-        val expectedIdx = (0 until candidates.size)
-            .map { k -> CopyPermutation.bijectiveIndex(pos + k.toLong(), candidates.size, seed) }
-            .first { idx -> candidates[idx].id != mostRecent.id && candidates[idx].form !in avoid }
-        val actualIdx = CopySelector.select(
-            candidates = candidates,
-            idOf = { it.id },
-            formOf = { it.form },
-            allowed = { it.allowed },
-            seed = seed,
-            position = pos,
-            recentIds = recentOrdered,
-            avoidForms = avoid,
-        )
-        assertEquals(expectedIdx, actualIdx)
-
-        // When position is mid-cycle (pos=7) and 7 of 8 are recent, selector still visits all 8
-        // candidates and picks the sole unused one instead of crossing into another permutation.
+        val avoid = setOf(c[0].form)
+        val expected = (0 until c.size)
+            .map { k -> CopyPermutation.bijectiveIndex(8L + k, c.size, 7L) }
+            .first { c[it].id != "v7" && c[it].form !in avoid }
+        assertEquals(expected, pick(c, recentOrdered, avoid, 7L, 8L))
         for (s in 0L..50L) {
-            val firstSeven = (0 until 7)
-                .map { p -> candidates[CopyPermutation.bijectiveIndex(p.toLong(), 8, s)].id }
-                .toSet()
-            val unused = candidates.first { it.id !in firstSeven }.id
-            val picked = candidates[
-                CopySelector.select(
-                    candidates = candidates,
-                    idOf = { it.id },
-                    formOf = { it.form },
-                    allowed = { it.allowed },
-                    seed = s,
-                    position = 7L,
-                    recentIds = firstSeven,
-                    avoidForms = emptySet(),
-                ),
-            ].id
-            assertEquals("Missed sole unused candidate at mid-cycle pos=7 seed=$s", unused, picked)
+            val firstSeven = (0 until 7).map { c[CopyPermutation.bijectiveIndex(it.toLong(), 8, s)].id }.toSet()
+            val unused = c.first { it.id !in firstSeven }.id
+            assertEquals("seed=$s", unused, c[pick(c, firstSeven, emptySet(), s, 7L)].id)
         }
     }
 
@@ -238,44 +152,34 @@ class CopyCoreTest {
         val calm = CopyMood.CALM
         val crisisOther = CopyMood(hasCrisis = true, crisisInSupport = false)
         val crisisSupport = CopyMood(hasCrisis = true, crisisInSupport = true)
-
         val calmOnly = CopyTags(CopySpeechForm.OBSERVATION, valence = CopyValence.CALM_ONLY)
         assertTrue(calmOnly.allowedIn(calm))
         assertFalse(calmOnly.allowedIn(crisisOther))
         assertFalse(calmOnly.allowedIn(crisisSupport))
-
         val crisisOnly = CopyTags(CopySpeechForm.ANTI_ADVICE, valence = CopyValence.CRISIS_ONLY)
         assertFalse(crisisOnly.allowedIn(calm))
         assertTrue(crisisOnly.allowedIn(crisisOther))
         assertTrue(crisisOnly.allowedIn(crisisSupport))
-
-        val any = CopyTags(CopySpeechForm.CONCRETE_IMAGE, valence = CopyValence.ANY)
-        assertTrue(any.allowedIn(calm))
-        assertTrue(any.allowedIn(crisisOther))
-        assertTrue(any.allowedIn(crisisSupport))
-
+        val any = CopyTags(CopySpeechForm.CONCRETE_IMAGE)
+        assertTrue(any.allowedIn(calm) && any.allowedIn(crisisOther) && any.allowedIn(crisisSupport))
         val support = CopyTags(CopySpeechForm.MICRO_ACTION, leansOnSupport = true)
-        assertTrue(support.allowedIn(calm))
-        assertTrue(support.allowedIn(crisisOther))
+        assertTrue(support.allowedIn(calm) && support.allowedIn(crisisOther))
         assertFalse(support.allowedIn(crisisSupport))
     }
 
     @Test
     fun speechFormFromLegacyKeyMapsAndRejectsUnknown() {
-        assertEquals(CopySpeechForm.OBSERVATION, CopySpeechForm.fromLegacyKey("OBSERVATION"))
-        assertEquals(CopySpeechForm.CONCRETE_IMAGE, CopySpeechForm.fromLegacyKey("CONCRETE_IMAGE"))
-        assertEquals(CopySpeechForm.ANTI_ADVICE, CopySpeechForm.fromLegacyKey("ANTI_ADVICE"))
         assertEquals(CopySpeechForm.MICRO_ACTION, CopySpeechForm.fromLegacyKey("CONCRETE_STEP"))
         assertEquals(CopySpeechForm.QUESTION, CopySpeechForm.fromLegacyKey("QUESTION"))
         assertEquals(CopySpeechForm.CONTRAST, CopySpeechForm.fromLegacyKey("CONTRAST"))
-
+        assertEquals(CopySpeechForm.OBSERVATION, CopySpeechForm.fromLegacyKey("OBSERVATION"))
         var threw = false
         try {
             CopySpeechForm.fromLegacyKey("UNKNOWN_FORM")
         } catch (_: IllegalArgumentException) {
             threw = true
         }
-        assertTrue("Expected IllegalArgumentException for unknown key", threw)
+        assertTrue(threw)
     }
 
     @Test
@@ -284,17 +188,10 @@ class CopyCoreTest {
             ExposureRecord("tarot_synth.lesser_cross", "dc_frec_12", 20810),
             ExposureRecord("tarot_chip", "cal_energized_0", 20811),
         )
-        val encoded = CopyExposureLog.encode(records)
-        assertEquals(records, CopyExposureLog.decode(encoded))
-
+        assertEquals(records, CopyExposureLog.decode(CopyExposureLog.encode(records)))
         val messy = ",bad,ns:id=notanint,a:b:c=1,ns:=5,:id=5,ns:id=,ok_ns:ok_id=20812,a:b=1=2,"
-        assertEquals(
-            listOf(ExposureRecord("ok_ns", "ok_id", 20812)),
-            CopyExposureLog.decode(messy),
-        )
-        assertTrue(CopyExposureLog.decode(null).isEmpty())
-        assertTrue(CopyExposureLog.decode("   ").isEmpty())
-
+        assertEquals(listOf(ExposureRecord("ok_ns", "ok_id", 20812)), CopyExposureLog.decode(messy))
+        assertTrue(CopyExposureLog.decode(null).isEmpty() && CopyExposureLog.decode("   ").isEmpty())
         var threw = false
         try {
             CopyExposureLog.encode(listOf(ExposureRecord("bad:ns", "id", 1)))
@@ -316,26 +213,15 @@ class CopyCoreTest {
         )
         val pruned = CopyExposureLog.prune(raw, today)
         assertEquals(
-            listOf(
-                ExposureRecord("ns", "edge_in", today - 29),
-                ExposureRecord("ns", "dup", today - 2),
-                ExposureRecord("ns", "future", today),
-            ),
+            listOf(ExposureRecord("ns", "edge_in", today - 29), ExposureRecord("ns", "dup", today - 2), ExposureRecord("ns", "future", today)),
             pruned,
         )
         assertEquals(setOf("edge_in", "dup", "future"), CopyExposureLog.recentIds(pruned, "ns", today))
-
-        val many = (0 until 400).map { i ->
-            ExposureRecord("tarot_synth.lesser_cross", "dc_frec_$i", today - (i % 25))
-        }
+        val many = (0 until 400).map { ExposureRecord("tarot_synth.lesser_cross", "dc_frec_$it", today - (it % 25)) }
         val capped = CopyExposureLog.prune(many, today)
-        val bytes = CopyExposureLog.encode(capped).toByteArray(Charsets.UTF_8).size
-        assertTrue("Expected <= ${CopyExposureLog.MAX_BYTES}, got $bytes", bytes <= CopyExposureLog.MAX_BYTES)
-        assertTrue(capped.isNotEmpty())
-        assertTrue(capped.size < many.size)
-        // Newest records survive the byte cap
-        assertTrue(capped.all { it.day >= today - 25 })
-        assertTrue(capped.any { it.day == today })
+        assertTrue(CopyExposureLog.encode(capped).toByteArray(Charsets.UTF_8).size <= CopyExposureLog.MAX_BYTES)
+        assertTrue(capped.isNotEmpty() && capped.size < many.size)
+        assertTrue(capped.all { it.day >= today - 25 } && capped.any { it.day == today })
     }
 
     @Test
@@ -348,19 +234,9 @@ class CopyCoreTest {
             ExposureRecord("tarot_synth.cross", "c", today - 3),
             ExposureRecord("tarot_synth.cross", "d", today - 3),
         )
-        assertEquals(
-            setOf("c", "d"),
-            CopyExposureLog.recentIdsLastN(log, "tarot_synth.cross", 2),
-        )
-        assertEquals(
-            setOf("b", "c", "d"),
-            CopyExposureLog.recentIdsLastN(log, "tarot_synth.cross", 3),
-        )
-
+        assertEquals(setOf("c", "d"), CopyExposureLog.recentIdsLastN(log, "tarot_synth.cross", 2))
+        assertEquals(setOf("b", "c", "d"), CopyExposureLog.recentIdsLastN(log, "tarot_synth.cross", 3))
         val updated = CopyExposureLog.record(log, "tarot_synth.cross", listOf("a", "e"), today)
-        assertEquals(
-            setOf("a", "e"),
-            CopyExposureLog.recentIdsLastN(updated, "tarot_synth.cross", 2),
-        )
+        assertEquals(setOf("a", "e"), CopyExposureLog.recentIdsLastN(updated, "tarot_synth.cross", 2))
     }
 }

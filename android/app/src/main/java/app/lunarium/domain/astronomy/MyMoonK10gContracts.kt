@@ -201,7 +201,8 @@ object LunarCalibrationMath {
 }
 
 object BiorhythmClassicAnalyzer {
-    private const val CRITICAL_NEAR_ZERO = 0.085f
+    /** Single shared near-zero band for widget, chart and detail sheet critical days. */
+    const val CRITICAL_NEAR_ZERO = 0.085f
     private const val TIE_EPSILON = 1e-5f
 
     fun analyze(snapshot: BiorhythmSnapshot): BiorhythmClassicAnalysis {
@@ -255,10 +256,11 @@ object BiorhythmClassicAnalyzer {
         return isCriticalPoint(curve.getOrNull(idx - 1), curve[idx], curve.getOrNull(idx + 1))
     }
 
-    private fun isCriticalPoint(prev: Float?, curr: Float, next: Float?): Boolean {
-        if (abs(curr) <= CRITICAL_NEAR_ZERO) return true
-        val fromPrev = prev != null && prev * curr <= 0f && abs(curr) < abs(prev) - TIE_EPSILON
-        val toNext = next != null && curr * next <= 0f && abs(curr) <= abs(next) + TIE_EPSILON
+    /** The ONE critical-day rule: near zero, or the closest sample to a zero crossing. */
+    fun isCriticalPoint(prev: Float?, cur: Float, next: Float?): Boolean {
+        if (abs(cur) <= CRITICAL_NEAR_ZERO) return true
+        val fromPrev = prev != null && prev * cur <= 0f && abs(cur) < abs(prev) - TIE_EPSILON
+        val toNext = next != null && cur * next <= 0f && abs(cur) <= abs(next) + TIE_EPSILON
         return fromPrev || toNext
     }
 }

@@ -1,91 +1,138 @@
 package app.lunarium.ui.i18n
 
+import app.lunarium.domain.copy.CopyDay
+import app.lunarium.domain.copy.CopyLearningProfile
+import app.lunarium.domain.copy.CopySeed
+import app.lunarium.domain.copy.CopySelector
+import app.lunarium.domain.copy.CopySpeechForm
+import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.ToneRegister
+import java.util.TimeZone
+
+/** One chosen whisper plus its tags, so callers can log the exposure and attribute learning. */
+data class WhisperSelection(
+    val id: String,
+    val text: String,
+    val form: CopySpeechForm,
+    val axis: LifeAxis,
+    val tone: ToneRegister,
+)
+
+/**
+ * Daily "My Moon" whisper, routed through the shared copy core: local calendar day (not UTC),
+ * person seed from birth date plus install salt, and [CopySelector.selectWeighted] with recent ids,
+ * speech-form avoidance, 14-day counts and the optional learning profile.
+ */
 object MyMoonDailyWhisper {
     private const val MS_PER_DAY = 86_400_000L
 
-    private val RU_TIERS: List<List<String>> = listOf(
-        listOf(
-            "Сегодня на небе зеркальная тень вашей Луны — хороший день для тишины и смелых мечтаний.",
-            "Луна сейчас в другом настроении, а значит, принесёт свежий взгляд на привычные дела.",
-            "Необычный контраст фаз: позвольте себе сделать что-то не по расписанию.",
-            "Далёкая фаза зовёт не спешить и оставить место приятным случайностям.",
-        ),
-        listOf(
-            "Лёгкая искра новизны в воздухе — сегодня легко поменять угол зрения и улыбнуться.",
-            "Небо слегка дразнит переменами: маленькая прогулка под звёздами всё расставит по местам.",
-            "Фазы только присматриваются друг к другу — берите от дня только то, что радует.",
-            "Хороший момент отпустить лишнюю суету и прислушаться к своим тихим идеям.",
-        ),
-        listOf(
-            "Между вашей Луной и сегодняшней — мягкое равновесие, как тёплый разговор в сумерках.",
-            "Половина пути к полному созвучию: доверьтесь спокойному ритму и не торопите события.",
-            "День держит гармоничный баланс между делом и мечтой — хватит сил и на то, и на другое.",
-            "Свет на небе делится пополам, подсказывая выбирать золотую середину.",
-        ),
-        listOf(
-            "Небо сегодня на вашей волне — задуманное складывается удивительно гладко.",
-            "Ваша лунная нота звучит особенно ясно: смело делитесь теплом с теми, кто рядом.",
-            "Почти родной свет над горизонтом — интуиция сегодня подсказывает вернее любых карт.",
-            "Приятное совпадение ритмов: маленькие знаки дня работают в вашу пользу.",
-        ),
-        listOf(
-            "Ваша Луна почти один в один с сегодняшней — редкий день, когда можно загадать смелое желание.",
-            "Чистое созвучие с небом: будьте внимательны к хорошим предчувствиям, они не случайны.",
-            "Сегодня Луна светится почти так же, как в ваш день — ваш внутренний компас настроен идеально.",
-            "Почти полное лунное эхо: звёзды мягко подмигивают вашим самым тёплым планам.",
-        ),
+    /** Phase similarity 0..100 -> band 0 (far), 1 (midway), 2 (close). */
+    fun bandFor(similarityPercent: Int): Int = when (similarityPercent.coerceIn(0, 100) / 20) {
+        0, 1 -> 0
+        2 -> 1
+        else -> 2
+    }
+
+    fun selectWhisper(
+        lang: AppLanguage,
+        similarityPercent: Int,
+        todayEpochMillis: Long = System.currentTimeMillis(),
+        birthYmd: String?,
+        installSalt: Long = 0L,
+        timeZone: TimeZone = TimeZone.getDefault(),
+        recentIds: Set<String> = emptySet(),
+        avoidForms: Set<CopySpeechForm> = emptySet(),
+        learning: CopyLearningProfile? = null,
+        recentForms14d: Map<CopySpeechForm, Int> = emptyMap(),
+        recentAxes14d: Map<LifeAxis, Int> = emptyMap(),
+        total14d: Int = 0,
+    ): WhisperSelection = selectWhisperForDay(
+        lang = lang,
+        similarityPercent = similarityPercent,
+        localEpochDay = CopyDay.localEpochDay(todayEpochMillis, timeZone),
+        birthEpochDay = CopyDay.civilEpochDay(birthYmd),
+        installSalt = installSalt,
+        recentIds = recentIds,
+        avoidForms = avoidForms,
+        learning = learning,
+        recentForms14d = recentForms14d,
+        recentAxes14d = recentAxes14d,
+        total14d = total14d,
     )
 
-    private val EN_TIERS: List<List<String>> = listOf(
-        listOf(
-            "Tonight wears the mirror image of your birth Moon — a gentle day for quiet wonder.",
-            "A contrasting phase overhead invites a fresh perspective on ordinary routines.",
-            "Opposite lights bring playful surprises; leave a little room in your plans today.",
-            "A distant phase whispers to slow down and let serendipity take the scenic route.",
-        ),
-        listOf(
-            "A faint spark of novelty is in the air — easy to shift gears and smile at something small.",
-            "The sky nudges toward gentle change; an unhurried evening walk will clear the mind.",
-            "Your rhythms are nodding from afar — keep only what feels light and effortless today.",
-            "A calm invitation to set busywork aside and follow a quiet curiosity.",
-        ),
-        listOf(
-            "Halfway in tune with tonight's sky — a steady balance between action and daydreaming.",
-            "Your birth Moon and tonight's phase meet in the middle like an easy dusk conversation.",
-            "A poised lunar rhythm today: no need to rush what is already unfolding nicely.",
-            "Light and shadow share the stage evenly, favouring thoughtful, unhurried choices.",
-        ),
-        listOf(
-            "Tonight's Moon hums along on your wavelength — small plans click together smoothly.",
-            "A familiar glow overhead sharpens your intuition more than any checklist could.",
-            "Close lunar harmony today: a warm word or gesture travels farther than you expect.",
-            "The sky leans kindly in your favour — notice the quiet green lights along the way.",
-        ),
-        listOf(
-            "Tonight mirrors your birth Moon almost to the curve — a rare moment for a bold wish.",
-            "Near-perfect lunar resonance: trust those bright hunches, they know the way.",
-            "Your personal Moon and tonight's sky shine in unison — your inner compass is spot on.",
-            "An unmistakable celestial echo overhead; the night quietly applauds your favourite plans.",
-        ),
-    )
+    fun selectWhisperForDay(
+        lang: AppLanguage,
+        similarityPercent: Int,
+        localEpochDay: Int,
+        birthEpochDay: Int?,
+        installSalt: Long = 0L,
+        recentIds: Set<String> = emptySet(),
+        avoidForms: Set<CopySpeechForm> = emptySet(),
+        learning: CopyLearningProfile? = null,
+        recentForms14d: Map<CopySpeechForm, Int> = emptyMap(),
+        recentAxes14d: Map<LifeAxis, Int> = emptyMap(),
+        total14d: Int = 0,
+    ): WhisperSelection {
+        val band = bandFor(similarityPercent)
+        val candidates = MyMoonDailyWhisperPools.linesFor(lang)
+            .filter { it.cluster == MyMoonDailyWhisperPools.ANY_BAND || it.cluster == band }
+        val person = CopySeed.personSeed(birthEpochDay, installSalt)
+        val index = CopySelector.selectWeighted(
+            candidates = candidates,
+            idOf = { it.id },
+            formOf = { it.form },
+            allowed = { true },
+            seed = CopySeed.surfaceSeed(person, CopySurface.WHISPER, localEpochDay),
+            position = localEpochDay.toLong().coerceAtLeast(0L),
+            recentIds = recentIds,
+            avoidForms = avoidForms,
+            axisOf = { it.axis },
+            toneOf = { it.tone },
+            learning = learning,
+            recentForms14d = recentForms14d,
+            recentAxes14d = recentAxes14d,
+            total14d = total14d,
+        )
+        val line = candidates[index]
+        return WhisperSelection(line.id, line.text, line.form, line.axis, line.tone)
+    }
 
+    /**
+     * Stateless entry point kept for existing callers: [birthNoonMillis] is the birth-date noon, so
+     * its UTC day number is the civil birth day. Today's day follows the device time zone.
+     */
     fun pickWhisper(
         lang: AppLanguage,
         similarityPercent: Int,
         todayEpochMillis: Long = System.currentTimeMillis(),
         birthNoonMillis: Long,
-    ): String {
-        val tier = (similarityPercent.coerceIn(0, 100) / 20).coerceIn(0, 4)
-        val dayIndex = floorDiv(todayEpochMillis, MS_PER_DAY)
-        val birthDay = floorDiv(birthNoonMillis, MS_PER_DAY)
-        val idx = (((dayIndex + birthDay) % 4L + 4L) % 4L).toInt()
-        val tiers = if (lang == AppLanguage.RU) RU_TIERS else EN_TIERS
-        return tiers[tier][idx]
-    }
+    ): String = selectWhisperForDay(
+        lang = lang,
+        similarityPercent = similarityPercent,
+        localEpochDay = CopyDay.localEpochDay(todayEpochMillis, TimeZone.getDefault()),
+        birthEpochDay = Math.floorDiv(birthNoonMillis, MS_PER_DAY).toInt(),
+    ).text
 
-    private fun floorDiv(a: Long, b: Long): Long {
-        var q = a / b
-        if ((a xor b) < 0L && q * b != a) q -= 1L
-        return q
-    }
+    /** Same as [pickWhisper] with an explicit time zone and the full anti-repeat inputs. */
+    fun whisperFor(
+        lang: AppLanguage,
+        similarityPercent: Int,
+        todayEpochMillis: Long,
+        birthNoonMillis: Long,
+        timeZone: TimeZone,
+        installSalt: Long = 0L,
+        recentIds: Set<String> = emptySet(),
+        avoidForms: Set<CopySpeechForm> = emptySet(),
+        learning: CopyLearningProfile? = null,
+    ): WhisperSelection = selectWhisperForDay(
+        lang = lang,
+        similarityPercent = similarityPercent,
+        localEpochDay = CopyDay.localEpochDay(todayEpochMillis, timeZone),
+        birthEpochDay = Math.floorDiv(birthNoonMillis, MS_PER_DAY).toInt(),
+        installSalt = installSalt,
+        recentIds = recentIds,
+        avoidForms = avoidForms,
+        learning = learning,
+    )
 }

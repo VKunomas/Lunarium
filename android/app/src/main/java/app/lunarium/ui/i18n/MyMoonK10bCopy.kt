@@ -121,7 +121,7 @@ private val EN_MY_MOON_K10B_COPY = MyMoonK10bCopy(
         "RADIANT_FLOW" to "High angular alignment with your birth Moon paired with elevated 23/28/33-day cycle values.",
         "FOCUSED_MOMENTUM" to "Solid birth-phase coherence and constructive momentum across your primary biorhythm curves.",
         "BALANCED_HARMONY" to "Moderate phase separation from your birth epoch with a balanced three-cycle composite.",
-        "GENTLE_REFLECTION" to "Low phase proximity to your birth Moon and a trough across cycles — favour lighter pacing.",
+        "GENTLE_REFLECTION" to "Low phase proximity to your birth Moon and a trough across cycles — favor lighter pacing.",
     ),
     verdictFactorsHint = "Blends birth Moon, today's phase, biorhythms, and Daily Arcana",
     verdictPureAstroFactorsHint = "Computed from birth Moon phase, illumination, and 23/28/33-day cycles",

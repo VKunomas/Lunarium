@@ -91,15 +91,24 @@ enum class CopySurface(val key: String) {
     WHISPER("whisper"),
     ECHO("echo"),
     ARCANA_BRIDGE("arcana_bridge"),
+    WIDGET_HEADLINE("widget_hl"),
+    WIDGET_BODY("widget_body"),
+    PUSH_EVENT("push_event"),
+    HERO_HOOK("hero_hook"),
+    THEMES("themes"),
+    CALIBRATION("calibration"),
+    BREATHING("breathing"),
+    JOURNAL("journal"),
 }
 
 object CopySeed {
     private val BIRTH_DOMAIN_HASH: Long = CopyHash.fnv1a64("birth")
     private val SALT_DOMAIN_HASH: Long = CopyHash.fnv1a64("salt")
 
+    /** Mixes BOTH birth date and install salt so same-birthday users still diverge. */
     fun personSeed(birthEpochDay: Int?, installSalt: Long): Long =
         if (birthEpochDay != null) {
-            CopyHash.combine(BIRTH_DOMAIN_HASH, birthEpochDay.toLong())
+            CopyHash.combine(BIRTH_DOMAIN_HASH, birthEpochDay.toLong(), installSalt)
         } else {
             CopyHash.combine(SALT_DOMAIN_HASH, installSalt)
         }
@@ -240,5 +249,76 @@ object CopySelector {
             tier4Fallback != -1 -> tier4Fallback
             else -> tier5
         }
+    }
+
+    internal const val EXPLORATION_PERCENT = 15L
+    internal const val BUBBLE_MIN_TOTAL = 6
+    internal const val BUBBLE_SHARE_CAP = 0.35
+
+    /**
+     * Learning-aware selection. Hard filters (never relaxed): `allowed`, 30-day self-repeat and
+     * consecutive speech form; the 14-day anti-bubble cap is relaxed before they are. Inside the
+     * eligible pool a deterministic 15% exploration bucket, a null/neutral [learning] profile and
+     * crisis context all fall back to the pure bijective permutation order (same pick as [select]).
+     */
+    fun <T> selectWeighted(
+        candidates: List<T>,
+        idOf: (T) -> String,
+        formOf: (T) -> CopySpeechForm,
+        allowed: (T) -> Boolean,
+        seed: Long,
+        position: Long,
+        recentIds: Set<String>,
+        avoidForms: Set<CopySpeechForm>,
+        axisOf: (T) -> LifeAxis? = { null },
+        toneOf: (T) -> ToneRegister? = { null },
+        triggerOf: (T) -> CycleTrigger? = { null },
+        learning: CopyLearningProfile? = null,
+        recentForms14d: Map<CopySpeechForm, Int> = emptyMap(),
+        recentAxes14d: Map<LifeAxis, Int> = emptyMap(),
+        total14d: Int = 0,
+        isCrisisContext: Boolean = false,
+    ): Int {
+        require(candidates.isNotEmpty()) { "candidates must not be empty" }
+        val n = candidates.size
+        val order = CopyPermutation.cyclePermutation(position / n.toLong(), n, seed)
+        val start = (position % n.toLong()).toInt()
+        val rank = IntArray(n)
+        for (k in 0 until n) rank[order[(start + k) % n]] = k
+
+        fun share(count: Int?): Double = ((count ?: 0) + 1).toDouble() / (total14d + 1).toDouble()
+        fun overShared(item: T): Boolean = total14d >= BUBBLE_MIN_TOTAL && (
+            share(recentForms14d[formOf(item)]) > BUBBLE_SHARE_CAP ||
+                axisOf(item)?.let { share(recentAxes14d[it]) > BUBBLE_SHARE_CAP } == true
+            )
+
+        val base = candidates.indices.filter { i ->
+            val item = candidates[i]
+            allowed(item) && idOf(item) !in recentIds && formOf(item) !in avoidForms
+        }
+        val pool = base.filterNot { overShared(candidates[it]) }.ifEmpty { base }
+        if (pool.isEmpty()) {
+            return select(candidates, idOf, formOf, allowed, seed, position, recentIds, avoidForms)
+        }
+        val byPermutation = pool.minBy { rank[it] }
+        val bucket = java.lang.Long.remainderUnsigned(CopyHash.mix64(seed xor position), 100L)
+        if (learning == null || bucket < EXPLORATION_PERCENT) return byPermutation
+
+        fun score(i: Int): Double {
+            val item = candidates[i]
+            return learning.scoreCandidate(
+                axisOf(item), formOf(item), toneOf(item), triggerOf(item), isCrisisContext,
+            )
+        }
+        var best = byPermutation
+        var bestScore = score(best)
+        for (i in pool) {
+            val s = score(i)
+            if (s > bestScore || (s == bestScore && rank[i] < rank[best])) {
+                best = i
+                bestScore = s
+            }
+        }
+        return best
     }
 }

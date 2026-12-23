@@ -15,12 +15,30 @@ data class LunarJournalEntry(
     val mood: JournalMood,
     val note: String,
     val updatedAtMillis: Long,
-)
+    /** Structured Evening Echo accuracy: `SPOT_ON`, `PARTIAL` or `DIFFERENT`. */
+    val echoAccuracy: String? = null,
+    /** Optional Evening Echo detail: `TONE`, `TOPIC` or `ENERGY`. */
+    val echoDetail: String? = null,
+) {
+    /**
+     * Editing a note must never erase a structured rating: when this entry carries no
+     * [echoAccuracy], both echo fields are inherited from [existing] (same id).
+     */
+    fun preserveEchoFields(existing: LunarJournalEntry?): LunarJournalEntry =
+        if (existing == null || existing.id != id || echoAccuracy != null) {
+            this
+        } else {
+            copy(echoAccuracy = existing.echoAccuracy, echoDetail = echoDetail ?: existing.echoDetail)
+        }
+}
 
 /**
  * Pure-Kotlin JSON array codec for [LunarJournalEntry] (no `org.json.*` or Android stubs).
  */
 object LunarJournalCodec {
+    private val ECHO_ACCURACY_KEYS = setOf("SPOT_ON", "PARTIAL", "DIFFERENT")
+    private val ECHO_DETAIL_KEYS = setOf("TONE", "TOPIC", "ENERGY")
+
     fun encode(entries: List<LunarJournalEntry>): String {
         val sb = StringBuilder(entries.size * 160 + 2).append('[')
         entries.forEachIndexed { index, e ->
@@ -35,6 +53,8 @@ object LunarJournalCodec {
             appendStr(sb, "mood", e.mood.name).append(',')
             appendStr(sb, "note", e.note).append(',')
             appendNum(sb, "updatedAtMillis", e.updatedAtMillis)
+            e.echoAccuracy?.let { sb.append(','); appendStr(sb, "echoAccuracy", it) }
+            e.echoDetail?.let { sb.append(','); appendStr(sb, "echoDetail", it) }
             sb.append('}')
         }
         return sb.append(']').toString()
@@ -124,6 +144,8 @@ object LunarJournalCodec {
                 mood = JournalMood.entries.firstOrNull { it.name == moodName } ?: JournalMood.CALM,
                 note = fields["note"] as? String ?: "",
                 updatedAtMillis = (fields["updatedAtMillis"] as? Long) ?: epochMillis,
+                echoAccuracy = (fields["echoAccuracy"] as? String)?.takeIf { it in ECHO_ACCURACY_KEYS },
+                echoDetail = (fields["echoDetail"] as? String)?.takeIf { it in ECHO_DETAIL_KEYS },
             )
         }
 
@@ -217,7 +239,9 @@ object LunarJournalStore {
     }
 
     fun upsertToFile(file: File, entry: LunarJournalEntry): List<LunarJournalEntry> {
-        val next = sortEntries(loadFromFile(file).filterNot { it.id == entry.id } + entry)
+        val existing = loadFromFile(file)
+        val merged = entry.preserveEchoFields(existing.firstOrNull { it.id == entry.id })
+        val next = sortEntries(existing.filterNot { it.id == entry.id } + merged)
         file.parentFile?.mkdirs()
         file.writeText(LunarJournalCodec.encode(next), Charsets.UTF_8)
         return next
