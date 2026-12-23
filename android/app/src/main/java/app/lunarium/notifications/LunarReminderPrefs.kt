@@ -7,6 +7,7 @@ import android.content.SharedPreferences
 import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.LunarCalendarMath
 import app.lunarium.domain.astronomy.LunarReminderConfig
+import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.widget.FullMoonCountdownWidgetReceiver
 import app.lunarium.widget.TodayPhaseWidgetReceiver
@@ -64,6 +65,10 @@ object LunarReminderPrefs {
     fun readLanguage(context: Context): AppLanguage =
         AppLanguage.fromCode(prefs(context).getString(KEY_LANG, "ru"))
 
+    /** Single source of truth for notification framing mode (`SCIENCE`, `RHYTHM`, `MYSTIC`). */
+    fun readPerceptionMode(context: Context): PerceptionMode =
+        UserProfilePrefs.load(context).perceptionMode
+
     fun defaultConfig(
         lastFiredEventKey: String? = null,
         birthNoonMillis: Long? = null,
@@ -106,7 +111,7 @@ object LunarReminderPrefs {
             dailySecondImpulseEnabled = dailyPersonal && sp.getBoolean(KEY_DAILY_SECOND_IMPULSE, DEFAULT_DAILY_SECOND_IMPULSE_ENABLED),
             dailySecondImpulseHour = sp.getInt(KEY_DAILY_SECOND_IMPULSE_HOUR, DEFAULT_DAILY_SECOND_IMPULSE_HOUR).coerceIn(0, 23),
             birthNoonMillis = birthNoonMillis,
-            pureAstronomy = profile.pureAstronomy,
+            pureAstronomy = profile.perceptionMode.isPureAstronomy,
             utcOffsetMillis = utcOffsetMillis,
         )
     }

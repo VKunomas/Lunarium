@@ -32,14 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 import app.lunarium.data.UserProfileState
-import app.lunarium.domain.astronomy.GuidanceVoice
-import app.lunarium.domain.astronomy.LunarCalendarMath
-import app.lunarium.domain.astronomy.LunarReminderConfig
-import app.lunarium.domain.astronomy.LunarReminderMath
-import app.lunarium.domain.astronomy.OfflineCity
-import app.lunarium.domain.astronomy.PerceptionMode
-import app.lunarium.domain.astronomy.ProfileGender
-import app.lunarium.domain.astronomy.VerdictFocusLens
+import app.lunarium.domain.astronomy.*
 import app.lunarium.notifications.LunarAlarmScheduler
 import app.lunarium.notifications.LunarReminderPrefs
 import app.lunarium.ui.haptics.LunariumHaptics
@@ -136,39 +129,22 @@ fun SettingsDialog(
     val isPreset = initialCfg.normalizedLeadHours in LunarReminderConfig.PRESET_LEAD_HOURS
     var showCustomEditor by remember { mutableStateOf(!isPreset) }
     var customIsDays by remember { mutableStateOf(isPreset || initialCfg.normalizedLeadHours % 24 == 0) }
-    var customInput by remember {
-        mutableStateOf(
-            if (isPreset) "" else if (initialCfg.normalizedLeadHours % 24 == 0) (initialCfg.normalizedLeadHours / 24).toString() else initialCfg.normalizedLeadHours.toString(),
-        )
-    }
+    var customInput by remember { mutableStateOf(if (isPreset) "" else if (initialCfg.normalizedLeadHours % 24 == 0) (initialCfg.normalizedLeadHours / 24).toString() else initialCfg.normalizedLeadHours.toString()) }
     var permissionDeniedHint by remember { mutableStateOf(false) }
     var pendingEnable by remember { mutableStateOf<(() -> Unit)?>(null) }
-
     fun toggleSection(id: SettingsSectionId) { expandedSection = if (expandedSection == id) null else id }
-
     fun applyReminderChange(full: Boolean, newM: Boolean, eclipse: Boolean, lead: Int) {
-        fullEnabled = full; newEnabled = newM; eclipseEnabled = eclipse
-        leadHours = LunarReminderConfig.clampLeadHours(lead)
-        LunarReminderPrefs.saveTogglesAndLead(context, full, newM, eclipse, leadHours)
-        LunarAlarmScheduler.reschedule(context)
+        fullEnabled = full; newEnabled = newM; eclipseEnabled = eclipse; leadHours = LunarReminderConfig.clampLeadHours(lead)
+        LunarReminderPrefs.saveTogglesAndLead(context, full, newM, eclipse, leadHours); LunarAlarmScheduler.reschedule(context)
     }
-
-    fun applyPersonalChange(
-        lunarReturn: Boolean, dailyPersonal: Boolean, hour: Int,
-        secondEnabled: Boolean = dailySecondEnabled, secondHour: Int = dailySecondHour,
-    ) {
-        lunarReturnEnabled = lunarReturn; dailyPersonalEnabled = dailyPersonal
-        dailyPersonalHour = hour.coerceIn(0, 23); dailySecondEnabled = secondEnabled; dailySecondHour = secondHour.coerceIn(0, 23)
-        LunarReminderPrefs.savePersonalConfig(context, lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, dailySecondHour)
-        LunarAlarmScheduler.reschedule(context)
+    fun applyPersonalChange(lunarReturn: Boolean, dailyPersonal: Boolean, hour: Int, secondEnabled: Boolean = dailySecondEnabled, secondHour: Int = dailySecondHour) {
+        lunarReturnEnabled = lunarReturn; dailyPersonalEnabled = dailyPersonal; dailyPersonalHour = hour.coerceIn(0, 23); dailySecondEnabled = secondEnabled; dailySecondHour = secondHour.coerceIn(0, 23)
+        LunarReminderPrefs.savePersonalConfig(context, lunarReturnEnabled, dailyPersonalEnabled, dailyPersonalHour, dailySecondEnabled, dailySecondHour); LunarAlarmScheduler.reschedule(context)
     }
-
     fun applyCustomLead() {
-        val raw = customInput.toIntOrNull() ?: return
-        if (raw <= 0) return
+        val raw = customInput.toIntOrNull()?.takeIf { it > 0 } ?: return
         val clamped = (if (customIsDays) raw * 24 else raw).coerceIn(1, LunarReminderConfig.MAX_LEAD_HOURS)
-        if (customIsDays && raw * 24 > clamped) customInput = (clamped / 24).toString()
-        else if (!customIsDays && raw > clamped) customInput = clamped.toString()
+        if (customIsDays && raw * 24 > clamped) customInput = (clamped / 24).toString() else if (!customIsDays && raw > clamped) customInput = clamped.toString()
         applyReminderChange(fullEnabled, newEnabled, eclipseEnabled, clamped)
     }
 
@@ -261,6 +237,8 @@ fun SettingsDialog(
                     defaultVerdictLens = userProfile.defaultVerdictLens, gender = userProfile.gender, onDefaultLensChange = onDefaultLensChange,
                     onGenderChange = onGenderChange, guidanceVoice = userProfile.guidanceVoice, onGuidanceVoiceChange = onGuidanceVoiceChange,
                 )
+                    HorizontalDivider(color = settingsTheme.border)
+                    SettingsLearningResetRow(lang = lang)
                 }
 
                 SettingsAccordionCard(

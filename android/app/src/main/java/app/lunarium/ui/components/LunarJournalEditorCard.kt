@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -18,10 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
+import app.lunarium.data.CopyInstallSalt
 import app.lunarium.data.JournalMood
-import app.lunarium.domain.astronomy.MoonInfo
-import app.lunarium.domain.astronomy.ProfileGender
-import app.lunarium.domain.astronomy.VerdictFocusLens
+import app.lunarium.data.UserProfilePrefs
+import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.*
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10Copy
@@ -30,7 +34,9 @@ import app.lunarium.ui.i18n.myMoonK10cCopyFor
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -57,16 +63,60 @@ fun JournalEditorCard(
     gender: ProfileGender = ProfileGender.UNSPECIFIED,
     verdictQuote: String? = null,
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
     val k10cCopy = remember(lang) { myMoonK10cCopyFor(lang) }
+    val copyStore = remember(context) { CopyCoreStore(context) }
+    val nowMillis = remember { System.currentTimeMillis() }
+    val localEpochDay = remember(nowMillis) { CopyDay.localEpochDay(nowMillis, TimeZone.getDefault()) }
     val liveLunarDay = remember(liveMoon.age) { floor(liveMoon.age).toInt().coerceIn(0, 29) + 1 }
     val liveIllumPct = remember(liveMoon.illum) { (liveMoon.illum * 100.0).roundToInt().coerceIn(0, 100) }
     val liveDayLabel = remember(copy.passportLunarDayTemplate, liveLunarDay, locale) {
         String.format(locale, copy.passportLunarDayTemplate, liveLunarDay)
     }
-    val reflectionPrompt = remember(lang, gender, liveMoon.nameIndex, activeLens) {
-        MyMoonK10cVerdictCopy.journalReflectionPrompt(lang, gender, liveMoon.nameIndex, activeLens)
+    val promptSelection = remember(context, lang, liveMoon.nameIndex, liveLunarDay, localEpochDay, activeLens) {
+        val profile = UserProfilePrefs.load(context)
+        val birthDay = CopyDay.civilEpochDay(profile.birthYmd)
+        val personSeed = CopySeed.personSeed(birthDay, CopyInstallSalt.get(context))
+        val birthNoon = profile.birthYmd?.let { LunarCalendarMath.parseAndValidateBirthDate(it, isRussianFormat = false) }
+        val synthesis = birthNoon?.let { PersonalTarotMath.computeDailySynthesis(it, nowMillis) }
+        val isScience = profile.perceptionMode == PerceptionMode.SCIENCE
+        val learning = copyStore.loadLearningProfile()
+        val copyCtx = DailyPersonalContextBuilder.build(
+            personSeed = personSeed,
+            birthEpochDay = birthDay,
+            localEpochDay = localEpochDay,
+            phaseIndex = liveMoon.nameIndex,
+            lunarDay = liveLunarDay,
+            illumination = liveMoon.illum,
+            daysToReturn = null,
+            biorhythmSnapshot = synthesis?.biorhythm,
+            windowKey = IntradayLunarWindow.forHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)).key,
+            perceptionModeKey = if (isScience) DailyPersonalContext.SCIENCE_MODE_KEY else profile.perceptionMode.name,
+            voiceKey = profile.guidanceVoice.key,
+            calibrationStateKey = null,
+            dailyArcanaIndex = if (isScience) null else synthesis?.arcanaIndex,
+            learning = learning,
+        )
+        MyMoonK10cVerdictCopy.selectJournalPrompt(
+            context = copyCtx,
+            lang = lang,
+            recentIds = copyStore.recentIds(CopySurface.JOURNAL, localEpochDay),
+            avoidForms = copyStore.avoidForms(CopySurface.JOURNAL, localEpochDay),
+            learning = learning,
+        )
     }
+    LaunchedEffect(promptSelection.id, localEpochDay) {
+        copyStore.recordExposure(
+            CopySurface.JOURNAL,
+            promptSelection.id,
+            promptSelection.form,
+            promptSelection.axis,
+            promptSelection.tone,
+            localEpochDay,
+        )
+    }
+    val reflectionPrompt = promptSelection.text
     val trimmedQuote = remember(verdictQuote) { verdictQuote?.trim().orEmpty() }
     val palette = LocalMyMoonTextPalette.current
 
@@ -211,7 +261,10 @@ fun JournalEditorCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onCancel) { Text(copy.journalCancelButton, color = palette.muted, fontSize = 12.5.sp) }
                     OutlinedButton(
-                        onClick = onSave,
+                        onClick = {
+                            if (note.isNotBlank()) copyStore.recordWeakPositive(localEpochDay, CopySurface.JOURNAL)
+                            onSave()
+                        },
                         border = BorderStroke(1.dp, LunariumColors.AccentGold),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = LunariumColors.AccentGold),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),

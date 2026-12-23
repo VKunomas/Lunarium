@@ -1,0 +1,306 @@
+package app.lunarium.ui.i18n
+
+import app.lunarium.domain.copy.CopySpeechForm
+import app.lunarium.domain.copy.CopySpeechForm.ANTI_ADVICE
+import app.lunarium.domain.copy.CopySpeechForm.CONCRETE_IMAGE
+import app.lunarium.domain.copy.CopySpeechForm.CONTRAST
+import app.lunarium.domain.copy.CopySpeechForm.MICRO_ACTION
+import app.lunarium.domain.copy.CopySpeechForm.OBSERVATION
+import app.lunarium.domain.copy.CopySpeechForm.QUESTION
+import app.lunarium.domain.copy.CycleTrigger
+import app.lunarium.domain.copy.CycleTrigger.EMOTIONAL
+import app.lunarium.domain.copy.CycleTrigger.INTELLECTUAL
+import app.lunarium.domain.copy.CycleTrigger.PHYSICAL
+import app.lunarium.domain.copy.CycleTrigger.SKY_PHASE
+import app.lunarium.domain.copy.EnergyPolarity
+import app.lunarium.domain.copy.EnergyPolarity.RESTORE
+import app.lunarium.domain.copy.EnergyPolarity.RISE
+import app.lunarium.domain.copy.EnergyPolarity.STEADY
+import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.LifeAxis.BODY_RHYTHM
+import app.lunarium.domain.copy.LifeAxis.BONDS_WARMTH
+import app.lunarium.domain.copy.LifeAxis.BOUNDARIES_SILENCE
+import app.lunarium.domain.copy.LifeAxis.ORDER_CLOSURE
+import app.lunarium.domain.copy.LifeAxis.PERSPECTIVE_TIME
+import app.lunarium.domain.copy.LifeAxis.WORK_FOCUS
+import app.lunarium.domain.copy.TaggedCopyLine
+import app.lunarium.domain.copy.ToneRegister
+import app.lunarium.domain.copy.ToneRegister.FOCUSED
+import app.lunarium.domain.copy.ToneRegister.PRECISE
+import app.lunarium.domain.copy.ToneRegister.WARM
+
+private fun pt(id: String, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister, k: PushEventKind? = null) =
+    PushTitleLine(id, t, f, a, tn, k)
+
+private fun pb(id: String, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister, tr: CycleTrigger, p: EnergyPolarity) =
+    TaggedCopyLine(id, t, f, a, tn, tr, p)
+
+private fun pe(id: String, k: PushEventKind, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister) =
+    PushEventLine(id, k, t, f, a, tn)
+
+/** US-EN push pools: 36 personal titles, 72 personal bodies (Rhythm-safe), 18 Science titles, 36 Science bodies, 12 event titles, 36 event bodies. */
+internal val PUSH_COPY_POOL_EN = PushCopyPool(
+    personalTitles = listOf(
+        pt("en_t01", "Today's Rhythm", OBSERVATION, BODY_RHYTHM, WARM),
+        pt("en_t02", "Morning Focus", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pt("en_t03", "Quiet Bearing", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        pt("en_t04", "One Anchor", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("en_t05", "Tone of the Day", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("en_t06", "Wider Frame", CONTRAST, PERSPECTIVE_TIME, PRECISE),
+        pt("en_t07", "Note on Pace", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("en_t08", "Where Attention Goes", QUESTION, WORK_FOCUS, PRECISE),
+        pt("en_t09", "Unforced Pause", ANTI_ADVICE, BOUNDARIES_SILENCE, WARM),
+        pt("en_t10", "Clean Edge", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pt("en_t11", "Plain Warmth", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("en_t12", "Across the Week", CONTRAST, PERSPECTIVE_TIME, FOCUSED),
+        pt("en_t13", "Physical Cadence", OBSERVATION, BODY_RHYTHM, WARM),
+        pt("en_t14", "Main Move", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pt("en_t15", "Room for Silence", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pt("en_t16", "Close One Thread", MICRO_ACTION, ORDER_CLOSURE, PRECISE),
+        pt("en_t17", "Warmth in Speech", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("en_t18", "Second Angle", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pt("en_t19", "Steady Breath", MICRO_ACTION, BODY_RHYTHM, WARM),
+        pt("en_t20", "Skip the Scatter", ANTI_ADVICE, WORK_FOCUS, FOCUSED),
+        pt("en_t21", "Today's Line", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+        pt("en_t22", "One Loose End", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("en_t23", "Who Matters Today", QUESTION, BONDS_WARMTH, WARM),
+        pt("en_t24", "Time Keeps Quiet", CONTRAST, PERSPECTIVE_TIME, WARM),
+        pt("en_t25", "Steady Ground", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("en_t26", "First Draft", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pt("en_t27", "Less Noise", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pt("en_t28", "Mark It Done", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("en_t29", "A Kind Line", MICRO_ACTION, BONDS_WARMTH, WARM),
+        pt("en_t30", "Daylight Horizon", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM),
+        pt("en_t31", "Unhurried Start", CONTRAST, BODY_RHYTHM, WARM),
+        pt("en_t32", "Deep Work", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pt("en_t33", "Private Space", QUESTION, BOUNDARIES_SILENCE, WARM),
+        pt("en_t34", "Clear Order", OBSERVATION, ORDER_CLOSURE, PRECISE),
+        pt("en_t35", "Measured Warmth", CONTRAST, BONDS_WARMTH, WARM),
+        pt("en_t36", "Longer View", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+    ),
+    personalBodies = listOf(
+        // WORK_FOCUS (12)
+        pb("en_b01", "Clarity today grows out of one finished block of work rather than ten open ones.", OBSERVATION, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b02", "Your mind catches subtle links easily today: a fair day to untangle that deferred task.", OBSERVATION, WORK_FOCUS, FOCUSED, INTELLECTUAL, RISE),
+        pb("en_b03", "Which single task would bring the most relief if it were closed before dinner?", QUESTION, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b04", "Which errand are you still carrying out of habit rather than real value?", QUESTION, WORK_FOCUS, WARM, SKY_PHASE, RESTORE),
+        pb("en_b05", "Start with the roughest draft: twenty-five minutes with alerts silenced will move it.", MICRO_ACTION, WORK_FOCUS, FOCUSED, INTELLECTUAL, RISE),
+        pb("en_b06", "Write three priorities on paper and tuck the rest of the list away until tomorrow.", MICRO_ACTION, WORK_FOCUS, PRECISE, PHYSICAL, STEADY),
+        pb("en_b07", "Do not polish the first pass too early; today rewards a sound working outline.", ANTI_ADVICE, WORK_FOCUS, PRECISE, INTELLECTUAL, RESTORE),
+        pb("en_b08", "Hold off on a new commitment until the current step is genuinely wrapped.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_b09", "A clear desk and one open window on screen set pace better than any crowded plan.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, INTELLECTUAL, RISE),
+        pb("en_b10", "A pencil line starts light and sure, and ink comes only after the shape holds.", CONCRETE_IMAGE, WORK_FOCUS, WARM, SKY_PHASE, STEADY),
+        pb("en_b11", "Speed promises plenty, yet a steady tempo saves more hours by evening.", CONTRAST, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b12", "Less rush in the opening hour leaves more reserve when the day runs long.", CONTRAST, WORK_FOCUS, WARM, PHYSICAL, RESTORE),
+        // BODY_RHYTHM (12)
+        pb("en_b13", "Your physical cadence prefers even pacing today; sudden sprints will drain reserves early.", OBSERVATION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("en_b14", "Energy responds well to a gradual warmup today: begin with a walk or gentle stretch.", OBSERVATION, BODY_RHYTHM, FOCUSED, PHYSICAL, RISE),
+        pb("en_b15", "What does your body ask to pause before your mind notices the fatigue?", QUESTION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("en_b16", "When did you last drink water and eat a meal away from every screen?", QUESTION, BODY_RHYTHM, PRECISE, PHYSICAL, STEADY),
+        pb("en_b17", "Take ten slow exhales by an open window before stepping into the schedule.", MICRO_ACTION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("en_b18", "Walk briskly for fifteen minutes; a change of view resets restless tension.", MICRO_ACTION, BODY_RHYTHM, FOCUSED, PHYSICAL, RISE),
+        pb("en_b19", "Do not mistake scrolling for rest; the body recovers in stillness and easy movement.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, PHYSICAL, RESTORE),
+        pb("en_b20", "Do not grade today against yesterday's peak; real stamina travels in waves.", ANTI_ADVICE, BODY_RHYTHM, WARM, SKY_PHASE, STEADY),
+        pb("en_b21", "A glass of cool water works more quietly than coffee and keeps pace steadier.", CONCRETE_IMAGE, BODY_RHYTHM, WARM, PHYSICAL, STEADY),
+        pb("en_b22", "Like a pendulum finding center, the day gathers momentum from an unhurried breath.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, PHYSICAL, RISE),
+        pb("en_b23", "Turning in earlier tonight yields more than one extra late hour at a bright screen.", CONTRAST, BODY_RHYTHM, PRECISE, PHYSICAL, RESTORE),
+        pb("en_b24", "Crisp alternation between effort and pause protects stamina far better than one long push.", CONTRAST, BODY_RHYTHM, FOCUSED, PHYSICAL, STEADY),
+        // BONDS_WARMTH (12)
+        pb("en_b25", "Emotional tone carries extra weight today; small shifts in phrasing are heard clearly.", OBSERVATION, BONDS_WARMTH, WARM, EMOTIONAL, STEADY),
+        pb("en_b26", "Direct, plain language lands better than long prefaces in conversations today.", OBSERVATION, BONDS_WARMTH, PRECISE, EMOTIONAL, RISE),
+        pb("en_b27", "Who deserves a short thank-you today with no agenda attached?", QUESTION, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("en_b28", "What shifts in a key conversation if you finish listening before shaping a reply?", QUESTION, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b29", "Send one warm note to someone close with no question inside it, just presence.", MICRO_ACTION, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("en_b30", "If a talk starts circling, suggest returning to it after a short walk.", MICRO_ACTION, BONDS_WARMTH, PRECISE, EMOTIONAL, RESTORE),
+        pb("en_b31", "Do not argue to win where stating your position calmly is already enough.", ANTI_ADVICE, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b32", "Do not guess unspoken expectations in silence; one calm question clears the air.", ANTI_ADVICE, BONDS_WARMTH, WARM, EMOTIONAL, RESTORE),
+        pb("en_b33", "A warm mug set on a shared table speaks more clearly than lengthy reassurance.", CONCRETE_IMAGE, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("en_b34", "Two voices stay clear when they leave a little air between sentences.", CONCRETE_IMAGE, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b35", "One honest sentence today outweighs ten polite promises.", CONTRAST, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b36", "Softness in tone does not cancel firmness in choice; today they pair easily.", CONTRAST, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        // BOUNDARIES_SILENCE (12)
+        pb("en_b37", "Sensitivity to noise runs higher today; quiet stretches restore clarity faster than advice.", OBSERVATION, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, RESTORE),
+        pb("en_b38", "A boundary named early lands lightly and spares both sides wasted guesswork.", OBSERVATION, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("en_b39", "Which request deserves a calm not-today rather than silent resentment?", QUESTION, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, RESTORE),
+        pb("en_b40", "How many minutes of real quiet do you need to hear your own cadence again?", QUESTION, BOUNDARIES_SILENCE, WARM, SKY_PHASE, RESTORE),
+        pb("en_b41", "Place your phone face down for twenty minutes and sit near natural light.", MICRO_ACTION, BOUNDARIES_SILENCE, WARM, PHYSICAL, RESTORE),
+        pb("en_b42", "Block one private hour on your calendar now before minor errands fill it.", MICRO_ACTION, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("en_b43", "Do not apologize for taking a breather; one brief, calm line is plenty.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b44", "Do not open work threads in the first minute after waking up.", ANTI_ADVICE, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, RISE),
+        pb("en_b45", "A quietly closed door resets a room faster than a long speech.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_b46", "The rest between notes is not empty; it is what lets the melody register.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM, EMOTIONAL, RESTORE),
+        pb("en_b47", "A crisp no today protects the evening better than a reluctant maybe.", CONTRAST, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, STEADY),
+        pb("en_b48", "Someone else's urgency does not automatically become your assignment.", CONTRAST, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, RISE),
+        // ORDER_CLOSURE (12)
+        pb("en_b49", "The day favors tying up loose ends; finished details lighten the mind at once.", OBSERVATION, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("en_b50", "Anything left half-decided is easier to name plainly and archive today.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_b51", "Which unfinished trifle is quietly occupying the most mental shelf space?", QUESTION, ORDER_CLOSURE, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b52", "What can you cross off cleanly without hurting the quality of your week?", QUESTION, ORDER_CLOSURE, FOCUSED, SKY_PHASE, RESTORE),
+        pb("en_b53", "Pick one lingering message or file and finish it in ten focused minutes.", MICRO_ACTION, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, RISE),
+        pb("en_b54", "Clear every item off your desk except what you need before tonight.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, PHYSICAL, STEADY),
+        pb("en_b55", "Do not launch a major overhaul before closing two standing promises.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, INTELLECTUAL, RESTORE),
+        pb("en_b56", "Do not ask memory to hold what belongs inside one short written note.", ANTI_ADVICE, ORDER_CLOSURE, WARM, INTELLECTUAL, STEADY),
+        pb("en_b57", "A squared stack of papers brings quiet relief without a word spoken.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, PHYSICAL, STEADY),
+        pb("en_b58", "A window latches with a soft click, and the whole room settles down.", CONCRETE_IMAGE, ORDER_CLOSURE, WARM, EMOTIONAL, RESTORE),
+        pb("en_b59", "One resolved item calms the mind more than three bright new plans.", CONTRAST, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, RISE),
+        pb("en_b60", "A firm date and clear owner spare more friction than good intentions.", CONTRAST, ORDER_CLOSURE, PRECISE, INTELLECTUAL, STEADY),
+        // PERSPECTIVE_TIME (12)
+        pb("en_b61", "What feels urgent up close often sorts itself cleanly across a thirty-day span.", OBSERVATION, PERSPECTIVE_TIME, WARM, SKY_PHASE, STEADY),
+        pb("en_b62", "This is a fair moment to check bearing: are you moving fast past what matters?", OBSERVATION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, RISE),
+        pb("en_b63", "Will this small friction still stand out seven days from now?", QUESTION, PERSPECTIVE_TIME, PRECISE, EMOTIONAL, RESTORE),
+        pb("en_b64", "Which choice from recent weeks has already proved itself in practice?", QUESTION, PERSPECTIVE_TIME, WARM, SKY_PHASE, RISE),
+        pb("en_b65", "Wait until morning for the verdict; jot down only the plain facts of today.", MICRO_ACTION, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, RESTORE),
+        pb("en_b66", "Scan next week's calendar and protect one unscheduled evening right now.", MICRO_ACTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_b67", "Do not demand an instant answer from a question that needs two calm days.", ANTI_ADVICE, PERSPECTIVE_TIME, WARM, SKY_PHASE, RESTORE),
+        pb("en_b68", "Do not confuse a packed schedule with meaningful hours spent.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b69", "A river bends its bank not through one surge, but through steady, quiet flow.", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM, SKY_PHASE, STEADY),
+        pb("en_b70", "Long late light softens sharp edges and reveals the outline of the whole day.", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM, EMOTIONAL, RISE),
+        pb("en_b71", "Rushing narrows a choice to two extremes; a pause restores the third lane.", CONTRAST, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, STEADY),
+        pb("en_b72", "One small repeatable step today outpaces an occasional sprint a month from now.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, PHYSICAL, RISE),
+    ),
+    scienceTitles = listOf(
+        pt("en_st01", "Astronomy Brief", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pt("en_st02", "Phase & Illumination", OBSERVATION, WORK_FOCUS, PRECISE),
+        pt("en_st03", "Evening Observation", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE),
+        pt("en_st04", "Orbital Geometry", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pt("en_st05", "Light & Shadow", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        pt("en_st06", "Earth-Moon Distance", OBSERVATION, PERSPECTIVE_TIME, FOCUSED),
+        pt("en_st07", "Lunar Cycle Today", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("en_st08", "Terminator Line", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pt("en_st09", "Angular Diameter", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pt("en_st10", "Optical Note", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pt("en_st11", "Sky Mechanics Fact", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pt("en_st12", "Cycle Comparison", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pt("en_st13", "Synodic Count", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pt("en_st14", "Elongation Angle", OBSERVATION, WORK_FOCUS, PRECISE),
+        pt("en_st15", "Celestial Mechanics", CONTRAST, PERSPECTIVE_TIME, PRECISE),
+        pt("en_st16", "Observer Log", MICRO_ACTION, BODY_RHYTHM, FOCUSED),
+        pt("en_st17", "Point on Orbit", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pt("en_st18", "Relief Contrast", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+    ),
+    scienceBodies = listOf(
+        // 36 strictly scientific observations (6 per CopySpeechForm)
+        pb("en_s01", "Current phase is {phase}: disk illumination stands at {illum}, lunar day {day} (age {age} d).", OBSERVATION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s02", "Earth-Moon distance is roughly {dist} km today, spanning an apparent diameter of {diam}′.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s03", "On day {day} of the synodic cycle, {illum} of the near side reflects direct sunlight.", OBSERVATION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s04", "Mean elongation sits near {elong} today during the {phase} phase.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s05", "Lunar age has reached {age} days inside the 29.53-day average synodic month.", OBSERVATION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s06", "The disk shows {illum} illumination at a geocentric range of {dist} km.", OBSERVATION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s07", "Compared with the 384,400 km mean, today's {dist} km range produces a {diam}′ disk.", CONTRAST, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s08", "Around {phase} ({illum}), illuminated area changes faster near the quarters than near syzygy.", CONTRAST, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s09", "Perigee (~356,500 km) and apogee (~406,700 km) frame today's orbital distance of {dist} km.", CONTRAST, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s10", "Apparent width ({diam}′) shifts by about 14% across each anomalistic month.", CONTRAST, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s11", "Low solar angles at {illum} throw sharper crater shadows than a full overhead disk.", CONTRAST, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s12", "The sidereal month (27.32 d) runs shorter than the synodic month (29.53 d); today is day {day}.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s13", "Along the terminator during {phase}, crater rims cast elongated dark wedges across the plains.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s14", "Even at {illum}, the unlit disk can glow faintly with sunlight bounced off Earth.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s15", "At {dist} km, reflected light from the lunar surface reaches Earth in under 1.4 seconds.", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s16", "Libration gently tilts the visible disk, revealing narrow bands near the limb.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s17", "On day {day}, the boundary between daylight and shadow crosses basalt basins and crater walls.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s18", "An angular span of {diam}′ nearly matches the solar disk, enabling total eclipses.", CONCRETE_IMAGE, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s19", "Notice the roughly 13° eastward shift against background stars from evening to evening.", QUESTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s20", "Does altitude above the horizon shift at the same clock hour near {elong} elongation?", QUESTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s21", "Can you separate dark maria from brighter highlands with the naked eye at {illum}?", QUESTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s22", "Is earthshine visible on the dim section of the disk during deep twilight tonight?", QUESTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s23", "Have you compared the apparent {diam}′ disk near the horizon versus overhead?", QUESTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s24", "How far will the terminator travel over the next 24 hours past {age} days of age?", QUESTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s25", "Scan along the terminator with binoculars at {illum} to catch terraced rims and peaks.", MICRO_ACTION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s26", "Note moonrise today and check tomorrow: it shifts later by roughly 50 minutes.", MICRO_ACTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s27", "Log today's {dist} km distance to compare against the next perigee or apogee date.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s28", "View the {phase} disk during blue twilight for cleaner contrast across the maria.", MICRO_ACTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s29", "Keep exposure fixed at {illum} and stack photos across a week to trace shadow drift.", MICRO_ACTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s30", "Inspect bright craters right on the shadow line; at age {age} d their relief shifts hourly.", MICRO_ACTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s31", "The {phase} shape is not caused by Earth's shadow; that happens only at orbital nodes.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s32", "There is no permanent dark side: at {illum} the far hemisphere receives sunlight in turn.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s33", "A huge horizon disk is a visual illusion; its measured angular width stays {diam}′.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s34", "Distance shifts around {dist} km alter brightness and width, not the phase sequence.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s35", "Ocean tides respond to gravity and orbital alignment, never to atmospheric tint.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s36", "On day {day}, observers worldwide share the same phase tilted to their local latitude.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s37", "Surface brightness at {illum} does not scale linearly with the lit fraction of the disk.", OBSERVATION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s38", "Average lunar regolith albedo is about 0.12 — roughly matching weathered dark asphalt.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s39", "The orbit tilts 5.1° to the ecliptic, explaining why eclipses skip most full and new phases.", OBSERVATION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s40", "One full axial spin takes 27.32 days, matching the sidereal orbital period.", OBSERVATION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s41", "Near {elong} elongation, solar wind strikes bare regolith without a global magnetic shield.", OBSERVATION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s42", "Surface temperatures swing sharply across the terminator, from +120 °C sunlit to −170 °C dark.", CONTRAST, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s43", "Earth outweighs its satellite roughly 81 to 1, yet lunar gravity drives ocean tides worldwide.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s44", "Bright highlands carry denser craters than the darker basalt maria poured 3–4 billion years ago.", CONTRAST, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s45", "With no atmosphere to scatter light, shadow edges at {illum} stay razor sharp.", CONTRAST, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s46", "Size differences between perigee and apogee show clearly in photos, less so to unaided eyes.", CONTRAST, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s47", "Retro-reflection off porous dust makes the full disk nearly ten times brighter than a quarter.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s48", "Bright ejecta rays from Tycho sweep across half the disk over older lava plains.", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s49", "During {phase}, high ridge peaks near the shadow line can glow like isolated pinpoints.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s50", "Bootprints and lander tracks endure millions of years where neither wind nor rain erodes them.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s51", "Eastward orbital drift covers roughly half a degree per hour — about one disk width.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s52", "Do you notice shadows shifting inside large craters between evening and pre-dawn views?", QUESTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s53", "How many seconds does the full disk take to sink behind a flat horizon at your latitude?", QUESTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s54", "Have you compared sky darkness beside the disk at {illum} versus a moonless night?", QUESTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s55", "Does the disk pick up a warmer tint while sitting low through thicker atmospheric air?", QUESTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s56", "Can you spot the Sea of Tranquility and Ocean of Storms without optics at {illum}?", QUESTION, ORDER_CLOSURE, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s57", "Hold a pinky out at arm's length: the {diam}′ disk fits easily behind your fingernail.", MICRO_ACTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s58", "Lower camera exposure manually for surface detail; auto mode almost always blows out the maria.", MICRO_ACTION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s59", "Measure altitude above the horizon in stacked fists and repeat three evenings later.", MICRO_ACTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s60", "Note the nearest bright star tonight; twenty-four hours later the disk sits well east of it.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s61", "Give your eyes five minutes in dim light before tracing fine contrast along the limb.", MICRO_ACTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s62", "A blue moon simply marks a second full phase in one calendar month, not a color change.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s63", "Lunar maria hold no liquid water; they are wide sheets of ancient cooled basalt.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s64", "Lunar day {day} shapes night-sky observing conditions, not local weather systems on Earth.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("en_s65", "Even at {dist} km, tidal friction keeps one face locked while slowly widening the orbit.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("en_s66", "A pale halo ringing the disk comes from Earth's high ice crystals, not lunar atmosphere.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+    ),
+    eventTitles = listOf(
+        pt("en_et01", "Full Moon", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.FULL_MOON),
+        pt("en_et02", "Peak Illumination", CONCRETE_IMAGE, WORK_FOCUS, WARM, PushEventKind.FULL_MOON),
+        pt("en_et03", "Full Phase Near", CONTRAST, BODY_RHYTHM, FOCUSED, PushEventKind.FULL_MOON),
+        pt("en_et04", "New Moon", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.NEW_MOON),
+        pt("en_et05", "New Cycle Begins", CONCRETE_IMAGE, ORDER_CLOSURE, WARM, PushEventKind.NEW_MOON),
+        pt("en_et06", "Dark Phase", CONTRAST, BOUNDARIES_SILENCE, FOCUSED, PushEventKind.NEW_MOON),
+        pt("en_et07", "Lunar Eclipse", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.LUNAR_ECLIPSE),
+        pt("en_et08", "Earth's Shadow", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, PushEventKind.LUNAR_ECLIPSE),
+        pt("en_et09", "Eclipse Window", CONTRAST, ORDER_CLOSURE, FOCUSED, PushEventKind.LUNAR_ECLIPSE),
+        pt("en_et10", "Your Lunar Return", OBSERVATION, BODY_RHYTHM, WARM, PushEventKind.LUNAR_RETURN),
+        pt("en_et11", "Birth Phase Match", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, PushEventKind.LUNAR_RETURN),
+        pt("en_et12", "Personal Cycle Mark", CONTRAST, ORDER_CLOSURE, FOCUSED, PushEventKind.LUNAR_RETURN),
+    ),
+    eventBodies = listOf(
+        // FULL_MOON (9)
+        pe("en_e01", PushEventKind.FULL_MOON, "Full Moon arrives {lead} — exact peak illumination occurs at {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e02", PushEventKind.FULL_MOON, "The disk reaches full brightness {lead}; peak phase is set for {when}.", OBSERVATION, BODY_RHYTHM, WARM),
+        pe("en_e03", PushEventKind.FULL_MOON, "Direct sunlight spans the entire near side ({lead}). Exact moment: {when}.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pe("en_e04", PushEventKind.FULL_MOON, "Earth aligns directly between Sun and disk {lead}, peaking at {when}.", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pe("en_e05", PushEventKind.FULL_MOON, "If skies clear, watch the full disk rise near sunset. Peak is {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pe("en_e06", PushEventKind.FULL_MOON, "Mid-cycle brightness is almost here: {lead}, exact time {when}.", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e07", PushEventKind.FULL_MOON, "Crater shadows flatten at full phase, while bright impact rays stand out. Peak: {when} ({lead}).", ANTI_ADVICE, WORK_FOCUS, PRECISE),
+        pe("en_e08", PushEventKind.FULL_MOON, "The midpoint of this synodic month falls at {when} ({lead}).", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pe("en_e09", PushEventKind.FULL_MOON, "An even silver disk without long shadows peaks {lead}, at {when}.", CONCRETE_IMAGE, BODY_RHYTHM, WARM),
+        // NEW_MOON (9)
+        pe("en_e10", PushEventKind.NEW_MOON, "New Moon arrives {lead} — exact conjunction takes place at {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e11", PushEventKind.NEW_MOON, "A fresh synodic cycle opens {lead}; calculated peak is {when}.", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pe("en_e12", PushEventKind.NEW_MOON, "Dark, unlit skies offer clean views of faint constellations. Peak: {when} ({lead}).", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pe("en_e13", PushEventKind.NEW_MOON, "Illumination dips to zero before waxing resumes: {lead}, exact time {when}.", CONTRAST, BODY_RHYTHM, PRECISE),
+        pe("en_e14", PushEventKind.NEW_MOON, "Set aside a quiet minute to mark the fresh start. Exact moment: {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, WARM),
+        pe("en_e15", PushEventKind.NEW_MOON, "A hairline crescent appears only a day or two after {when} ({lead}).", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e16", PushEventKind.NEW_MOON, "Which single habit or project belongs at the top after {when} ({lead})?", QUESTION, ORDER_CLOSURE, WARM),
+        pe("en_e17", PushEventKind.NEW_MOON, "The new lunar count begins cleanly at {when} ({lead}).", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pe("en_e18", PushEventKind.NEW_MOON, "Without glare across the sky, faint deep-sky targets show better. Moment: {when} ({lead}).", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        // LUNAR_ECLIPSE (9)
+        pe("en_e19", PushEventKind.LUNAR_ECLIPSE, "A lunar eclipse unfolds {lead}; maximum phase arrives at {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e20", PushEventKind.LUNAR_ECLIPSE, "Earth's shadow crosses the disk {lead}. Calculated maximum: {when}.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pe("en_e21", PushEventKind.LUNAR_ECLIPSE, "Full phase coincides with an orbital node {lead}, peaking at {when}.", CONTRAST, ORDER_CLOSURE, FOCUSED),
+        pe("en_e22", PushEventKind.LUNAR_ECLIPSE, "No special filters are needed to watch a lunar eclipse. Peak is {when} ({lead}).", ANTI_ADVICE, BODY_RHYTHM, PRECISE),
+        pe("en_e23", PushEventKind.LUNAR_ECLIPSE, "Check cloud cover ahead of time: maximum shadow hits at {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pe("en_e24", PushEventKind.LUNAR_ECLIPSE, "Will the disk pick up a copper tint from your horizon around {when} ({lead})?", QUESTION, PERSPECTIVE_TIME, WARM),
+        pe("en_e25", PushEventKind.LUNAR_ECLIPSE, "The sky calendar logs a lunar eclipse peaking at {when} ({lead}).", OBSERVATION, ORDER_CLOSURE, PRECISE),
+        pe("en_e26", PushEventKind.LUNAR_ECLIPSE, "Sun, Earth, and disk line up tightly {lead}, maximum at {when}.", CONCRETE_IMAGE, PERSPECTIVE_TIME, FOCUSED),
+        pe("en_e27", PushEventKind.LUNAR_ECLIPSE, "Every night-side observer shares the eclipse moment at {when} ({lead}).", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+        // LUNAR_RETURN (9)
+        pe("en_e28", PushEventKind.LUNAR_RETURN, "The orbital phase matches your birth day {lead}; exact return is {when}.", OBSERVATION, BODY_RHYTHM, WARM),
+        pe("en_e29", PushEventKind.LUNAR_RETURN, "Your personal lunar cycle completes a full turn {lead}, at {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("en_e30", PushEventKind.LUNAR_RETURN, "The exact sunlight angle from your birth repeats at {when} ({lead}).", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pe("en_e31", PushEventKind.LUNAR_RETURN, "Once per synodic month the disk revisits your natal phase — next at {when} ({lead}).", CONTRAST, PERSPECTIVE_TIME, FOCUSED),
+        pe("en_e32", PushEventKind.LUNAR_RETURN, "Jot down a brief note on the past month before {when} ({lead}).", MICRO_ACTION, ORDER_CLOSURE, WARM),
+        pe("en_e33", PushEventKind.LUNAR_RETURN, "What shifted since the last return, and what stays with you past {when} ({lead})?", QUESTION, PERSPECTIVE_TIME, WARM),
+        pe("en_e34", PushEventKind.LUNAR_RETURN, "Treat this as a calm calendar benchmark rather than a loud omen: {when} ({lead}).", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pe("en_e35", PushEventKind.LUNAR_RETURN, "Your monthly personal mark refreshes {lead}, at {when}.", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pe("en_e36", PushEventKind.LUNAR_RETURN, "A familiar angle of light returns overhead at {when} ({lead}).", CONCRETE_IMAGE, BODY_RHYTHM, WARM),
+    ),
+)

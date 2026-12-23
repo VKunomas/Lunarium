@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,13 +22,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
+import app.lunarium.data.TagWindowCounts
 import app.lunarium.domain.astronomy.BiorhythmChannel
 import app.lunarium.domain.astronomy.BiorhythmClassicAnalyzer
 import app.lunarium.domain.astronomy.PersonalDailySynthesis
+import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.DailyPersonalContext
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10Copy
 import app.lunarium.ui.i18n.MyMoonK10bCopy
 import app.lunarium.ui.i18n.MyMoonK10gCopy
+import app.lunarium.ui.i18n.selectTheme
 import app.lunarium.ui.theme.DarkLeatherTextPalette
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
@@ -233,12 +239,32 @@ fun MyMoonLunarAspectCard(
     k10bCopy: MyMoonK10bCopy,
     modifier: Modifier = Modifier,
     @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
+    lang: AppLanguage = AppLanguage.RU,
+    dailyContext: DailyPersonalContext? = null,
+    copyCoreStore: CopyCoreStore? = null,
 ) {
     val lunarDayBadge = remember(copy.passportLunarDayTemplate, synthesis.lunarDay) {
         String.format(Locale.US, copy.passportLunarDayTemplate, synthesis.lunarDay)
     }
-    val horoscopeTheme = remember(copy.horoscopeThemes, synthesis.horoscopeIndex) {
-        if (copy.horoscopeThemes.isEmpty()) "" else copy.horoscopeThemes[synthesis.horoscopeIndex % copy.horoscopeThemes.size]
+    val themeSelection = remember(dailyContext, synthesis.todayPhaseIndex, lang, copyCoreStore) {
+        dailyContext?.let { ctx ->
+            val counts = copyCoreStore?.recent14dCounts(ctx.localEpochDay) ?: TagWindowCounts.EMPTY
+            selectTheme(
+                phaseIndex = synthesis.todayPhaseIndex, context = ctx, lang = lang,
+                recentIds = copyCoreStore?.recentIdsExcludingToday(CopySurface.THEMES, ctx.localEpochDay).orEmpty(),
+                avoidForms = copyCoreStore?.avoidForms(CopySurface.THEMES, ctx.localEpochDay).orEmpty(),
+                learning = copyCoreStore?.loadLearningProfile(),
+                recentForms14d = counts.forms, recentAxes14d = counts.axes, total14d = counts.total,
+            )
+        }
+    }
+    LaunchedEffect(dailyContext?.localEpochDay, themeSelection?.id) {
+        val ctx = dailyContext ?: return@LaunchedEffect
+        val sel = themeSelection ?: return@LaunchedEffect
+        copyCoreStore?.recordExposure(CopySurface.THEMES, sel.id, sel.form, sel.axis, sel.tone, ctx.localEpochDay)
+    }
+    val horoscopeTheme = themeSelection?.text ?: remember(copy.horoscopeThemes, synthesis.todayPhaseIndex) {
+        if (copy.horoscopeThemes.isEmpty()) "" else copy.horoscopeThemes[((synthesis.todayPhaseIndex % copy.horoscopeThemes.size) + copy.horoscopeThemes.size) % copy.horoscopeThemes.size]
     }
     val textPalette = DarkLeatherTextPalette
     MyMoonLeatherCard(

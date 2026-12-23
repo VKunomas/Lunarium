@@ -15,13 +15,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopyDay
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
@@ -31,6 +34,7 @@ import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import app.lunarium.ui.theme.myMoonBronzeModalGlow
 import java.util.Calendar
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -54,7 +58,24 @@ fun LunarCalibrationSheet(
     onOpenTarotWithCalibration: (LunarCalibrationSnapshot) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val view = LocalView.current
+    val copyStore = remember(context) { CopyCoreStore(context) }
+
+    fun saveWithCorrelation(snap: LunarCalibrationSnapshot) {
+        copyStore.recordCalibrationCorrelation(
+            today = CopyDay.localEpochDay(snap.epochMillis, TimeZone.getDefault()),
+            bodyScore = sliderToScore5(snap.bodyEnergy),
+            emotionScore = sliderToScore5(snap.emotionalGrounding),
+            mindScore = sliderToScore5(snap.mentalClarity),
+            physicalPct = synthesis.biorhythm.physicalPercent,
+            emotionalPct = synthesis.biorhythm.emotionalPercent,
+            intellectualPct = synthesis.biorhythm.intellectualPercent,
+            phaseMatchPct = synthesis.resonanceScorePercent,
+        )
+        onSaveSnapshot(snap)
+    }
+
     var stateTag by remember(initialSnapshot) { mutableStateOf(initialSnapshot?.stateTag) }
     var aimTag by remember(initialSnapshot) { mutableStateOf(initialSnapshot?.aimTag) }
     var deepExpanded by remember(initialSnapshot) { mutableStateOf(initialSnapshot?.isDeep == true) }
@@ -200,8 +221,8 @@ fun LunarCalibrationSheet(
                             if (guidanceModel != null) {
                                 LunarCalibrationResultCard(
                                     model = guidanceModel, lang = lang, pureAstronomy = pureAstronomy,
-                                    onLaunchBreathing = { mode -> draftSnapshot?.let(onSaveSnapshot); onLaunchBreathing(mode) },
-                                    onOpenTarotWithCalibration = { snap -> onSaveSnapshot(snap); onOpenTarotWithCalibration(snap) },
+                                    onLaunchBreathing = { mode -> draftSnapshot?.let(::saveWithCorrelation); onLaunchBreathing(mode) },
+                                    onOpenTarotWithCalibration = { snap -> saveWithCorrelation(snap); onOpenTarotWithCalibration(snap) },
                                 )
                             }
                         }
@@ -222,7 +243,7 @@ fun LunarCalibrationSheet(
                             OutlinedButton(
                                 onClick = {
                                     draftSnapshot?.let { snap ->
-                                        LunariumHaptics.tickSoftTap(view); onSaveSnapshot(snap); requestDismiss()
+                                        LunariumHaptics.tickSoftTap(view); saveWithCorrelation(snap); requestDismiss()
                                     }
                                 },
                                 enabled = draftSnapshot != null,
@@ -271,4 +292,12 @@ private fun CalibrationSliderRow(label: String, value: Int, onValueChange: (Int)
             colors = SliderDefaults.colors(thumbColor = LunariumColors.AccentGold, activeTrackColor = LunariumColors.AccentGold.copy(alpha = 0.72f), inactiveTrackColor = palette.divider),
         )
     }
+}
+
+private fun sliderToScore5(value: Int): Int = when (value.coerceIn(0, 100)) {
+    in 0..19 -> 1
+    in 20..39 -> 2
+    in 40..60 -> 3
+    in 61..80 -> 4
+    else -> 5
 }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.CopyInstallSalt
 import app.lunarium.data.LunarTarotAntiRepeatStore
 import app.lunarium.data.LunarTarotMirrorStore
@@ -29,6 +30,8 @@ import app.lunarium.data.UserProfilePrefs
 import app.lunarium.domain.astronomy.*
 import app.lunarium.domain.copy.CopyDay
 import app.lunarium.domain.copy.CopySeed
+import app.lunarium.domain.copy.TarotResonanceEvent
+import app.lunarium.domain.copy.ToneRegister
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunarTarotCopy
@@ -75,6 +78,7 @@ fun LunarTarotSanctuarySheet(
     val phaseLabel = strings.phases[moonInfo.nameIndex.coerceIn(0, strings.phases.lastIndex)]
     val mirrorStore = remember(context) { LunarTarotMirrorStore(context) }
     val antiRepeatStore = remember(context) { LunarTarotAntiRepeatStore(context) }
+    val copyStore = remember(context) { CopyCoreStore(context) }
     val localEpochDay = remember(nowMillis) { CopyDay.localEpochDay(nowMillis, TimeZone.getDefault()) }
     val effectiveBirthYmd = remember(birthYmd, context) {
         birthYmd?.takeIf { it.isNotBlank() } ?: UserProfilePrefs.load(context).birthYmd
@@ -190,7 +194,26 @@ fun LunarTarotSanctuarySheet(
                             TarotSanctuaryTab.MIRROR -> LunarTarotMirrorTab(
                                 mirrorEntries, moonInfo, lang, ui, guidanceVoice, gender, reducedMotion,
                                 personSeed = personSeed, localEpochDay = localEpochDay,
-                                onUpdateResonance = { id, res, note -> mirrorEntries = mirrorStore.updateResonance(id, res, note) },
+                                onUpdateResonance = { id, res, note ->
+                                    mirrorEntries = mirrorStore.updateResonance(id, res, note)
+                                    val updated = mirrorEntries.firstOrNull { it.id == id }
+                                    if (updated != null && (res == TarotResonanceTag.RESONATED || res == TarotResonanceTag.DIFFERENT)) {
+                                        val entryDay = CopyDay.civilEpochDay(updated.dayYmd) ?: localEpochDay
+                                        val event = TarotResonanceEvent(
+                                            entryId = updated.id,
+                                            localEpochDay = entryDay,
+                                            spreadKindKey = updated.spreadKind.key,
+                                            arcanaIndices = updated.cardIndices,
+                                            readingStyleKey = updated.readingStyle.key,
+                                            voiceKey = updated.voiceKey,
+                                            calibrationStateKey = updated.calibrationState?.key,
+                                            resonanceKey = res.key,
+                                            usedVariantIds = updated.usedVariantIds,
+                                        )
+                                        val tone = ToneRegister.entries.firstOrNull { it.name.equals(updated.voiceKey, ignoreCase = true) }
+                                        copyStore.recordTarotResonance(localEpochDay, event, axis = null, form = null, tone = tone)
+                                    }
+                                },
                                 onOpenArcana = { idx -> inspectedArcanaIndex = idx; selectedTab = TarotSanctuaryTab.DAILY },
                                 onShareSpread = { reading, compactText -> LunarTarotCardExporter.shareSpread(context, reading, moonInfo, lang, synthesisOverride = compactText) },
                                 onSaveSpreadPng = { reading, compactText -> if (LunarTarotCardExporter.saveSpreadToGallery(context, reading, moonInfo, lang, synthesisOverride = compactText)) toastMsg = ui.exportedToast },

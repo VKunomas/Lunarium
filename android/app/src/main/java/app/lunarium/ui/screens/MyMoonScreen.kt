@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.LunarCalibrationStore
 import app.lunarium.data.LunarJournalStore
 import app.lunarium.domain.astronomy.*
@@ -97,6 +98,7 @@ fun MyMoonScreen(
     val k10bCopy = remember(strings.lang) { myMoonK10bCopyFor(strings.lang) }
     val k10cCopy = remember(strings.lang) { myMoonK10cCopyFor(strings.lang) }
     val calibrationStore = remember(context) { LunarCalibrationStore(context) }
+    val copyCoreStore = remember(context) { CopyCoreStore(context) }
 
     var evaluation by remember {
         val savedYmd = birthYmd ?: prefs.getString(KEY_BIRTH_YMD, null)
@@ -188,11 +190,14 @@ fun MyMoonScreen(
             val lunarDay = remember(todayDayKey) { kotlin.math.floor(MoonCalculator.info(todayMillis).age).toInt().coerceIn(0, 29) + 1 }
             val isDailyTurned = remember(synthesis.arcanaIndex, lunarDay, synthesis.resonanceScorePercent, tarotTurnedEnabled) { LunarTarotEngine.computeDailyTurnedFlag(synthesis.arcanaIndex, lunarDay, synthesis.resonanceScorePercent, tarotTurnedEnabled) }
             var activeCalibration by remember(todayYmd, calibrationHistory) { mutableStateOf(calibrationStore.loadToday(todayYmd)) }
+            val dailyContext = remember(currentEval.ymdStorage, synthesis, todayDayKey, perceptionMode, guidanceVoice, activeCalibration, copyCoreStore) {
+                buildMyMoonDailyContext(context, copyCoreStore, currentEval, synthesis, todayMillis, perceptionMode, guidanceVoice, activeCalibration)
+            }
             val openHeroSheet: (MyMoonSheetKind) -> Unit = { kind -> LunariumHaptics.tickSoftTap(view); onOpenSheet(kind, currentEval, savedYmd) }
             val suggestedMode = remember(activeLens, synthesis) { MyMoonLensVerdictMath.suggestBreathingMode(Calendar.getInstance().get(Calendar.HOUR_OF_DAY), activeLens, synthesis) }
 
             Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_hero")) {
-                MyMoonHeroSection(currentEval, synthesis, profileName, strings.lang, gender, strings, k10bCopy, guidanceVoice = guidanceVoice, pureAstronomy = pureAstronomy, copy = k10Copy)
+                MyMoonHeroSection(currentEval, synthesis, profileName, strings.lang, gender, strings, k10bCopy, guidanceVoice = guidanceVoice, pureAstronomy = pureAstronomy, copy = k10Copy, dailyContext = dailyContext, copyCoreStore = copyCoreStore, perceptionMode = perceptionMode)
             }
             Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_verdict")) {
                 MyMoonVerdictCard(
@@ -201,6 +206,7 @@ fun MyMoonScreen(
                     activeCalibration = activeCalibration, onOpenCalibration = { showCalibrationSheet = true },
                     onResetCalibration = { calibrationHistory = calibrationStore.clearToday(todayYmd); activeCalibration = null },
                     onActiveLensChange = onActiveLensChange, onVerdictSummaryReady = onVerdictQuoteReady,
+                    dailyContext = dailyContext, copyCoreStore = copyCoreStore, perceptionMode = perceptionMode,
                 )
             }
 
@@ -234,7 +240,7 @@ fun MyMoonScreen(
             }
             val breathingBlock: @Composable () -> Unit = {
                 Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_breathing")) {
-                    MyMoonBreathingCard(suggestedMode, strings.lang, { mode -> LunariumHaptics.tickSoftTap(view); onOpenBreathing(mode) }, guidanceVoice = guidanceVoice, gender = gender, pureAstronomy = pureAstronomy)
+                    MyMoonBreathingCard(suggestedMode, strings.lang, { mode -> LunariumHaptics.tickSoftTap(view); onOpenBreathing(mode) }, guidanceVoice = guidanceVoice, gender = gender, pureAstronomy = pureAstronomy, dailyContext = dailyContext, copyCoreStore = copyCoreStore)
                 }
             }
             tarotBlock(); bioBlock(); breathingBlock()
@@ -242,7 +248,7 @@ fun MyMoonScreen(
             val echoHourNow = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
             if (echoHourNow >= 19) {
                 Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_echo")) {
-                    MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy)
+                    MyMoonEveningEchoCard(strings.lang, gender, strings, k10Copy, onSaved = { count -> journalEntries = LunarJournalStore.load(context); onJournalEntriesChanged(count) }, guidanceVoice = guidanceVoice, activeCalibration = activeCalibration, pureAstronomy = pureAstronomy, dailyContext = dailyContext, copyCoreStore = copyCoreStore)
                 }
             }
             Box(Modifier.fillMaxWidth().excludeFromSkyTaps("mm_pattern")) {

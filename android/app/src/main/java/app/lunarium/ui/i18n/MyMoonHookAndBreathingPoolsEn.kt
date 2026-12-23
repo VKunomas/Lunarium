@@ -1,0 +1,217 @@
+package app.lunarium.ui.i18n
+
+import app.lunarium.domain.astronomy.BreathingModeId
+import app.lunarium.domain.astronomy.IntradayLunarWindow
+import app.lunarium.domain.copy.TaggedCopyLine
+
+/**
+ * Tagged US-EN pools for Wave 3A: 216 personal Hero Hooks (6 axes × 6 forms × 3 tones × 2),
+ * 48 strictly scientific Hero Hooks, 48 protocol/window-aware Breathing invitations, and
+ * 42 grounded Evening Echo reflection prompts. Shared IDs match RU for cross-language anti-repeat.
+ */
+internal object MyMoonHookAndBreathingPoolsEn {
+    private const val HOOKS_PER_AXIS = 36
+    private const val HOOKS_PER_FORM = 6
+    private val MORNING_WINDOWS = listOf(IntradayLunarWindow.MORNING_VECTOR, IntradayLunarWindow.MIDDAY_CHECKIN, null)
+    private val ALL_WINDOWS = listOf(IntradayLunarWindow.MORNING_VECTOR, IntradayLunarWindow.MIDDAY_CHECKIN, IntradayLunarWindow.EVENING_SHIFT, IntradayLunarWindow.NIGHT_ECHO)
+    private val SLEEP_WINDOWS = listOf(IntradayLunarWindow.EVENING_SHIFT, IntradayLunarWindow.NIGHT_ECHO, IntradayLunarWindow.NIGHT_ECHO, IntradayLunarWindow.EVENING_SHIFT)
+
+    val personalHeroHooks: List<TaggedCopyLine> = MyMoonHookAndBreathingPoolsRu.buildHooks("hh_", listOf(
+        // WORK_FOCUS (0..35)
+        "Today's decisive task is rarely the loudest one.", "One clean hour without switching beats three scattered ones.",
+        "Steady progress carries further than repeated restarts.", "A shorter list makes the right start obvious.",
+        "A rough draft eases more tension than another plan.", "The week pivots on choosing one clear beginning.",
+        "Which single step moves the work rather than just the list?", "What task are you delaying only to make it look polished?",
+        "Why keep five tabs alive when only one matters now?", "What is the smallest honest start available right now?",
+        "Which small distraction steals your first clear hour?", "What would stay on top if you cut half your tasks?",
+        "Open the file you need before checking incoming threads.", "Pick one finish mark for the next ninety minutes.",
+        "Save small edits until the main frame actually stands.", "Write your very next step in one short plain line.",
+        "Keep only the active piece in front of you right now.", "Match today's goal to the hours actually on your clock.",
+        "Do not reorganize the list before finishing line one.", "Do not add a second task on the wave of your first win.",
+        "Do not mistake a fast reply for real headway.", "Do not wait for ideal energy to start an imperfect draft.",
+        "Do not fill a short pause by scrolling other people's news.", "Do not spend your sharpest hour tidying folders.",
+        "One desk lamp on and a clean sheet beside your hand.", "A narrow beam shows the trail better than broad glare.",
+        "One plain line on a blank page sets the day's tempo.", "A quiet bench catches small flaws before they compound.",
+        "A workbench holding one tool saves half the motion.", "The first straight brick matters more than the whole sketch.",
+        "Noise feels busy, real output arrives quietly.", "Speed without aim drifts farther than a calm step.",
+        "Ten finished minutes weigh more than an hour of planning.", "A solid minimum beats a broken ideal every time.",
+        "A clear later saves you from a frantic halfway.", "Fewer open loops build stronger attention on what counts.",
+        // BODY_RHYTHM (36..71)
+        "Your body flags overload before your calendar does.", "Fatigue builds quietly and bills you all at once.",
+        "One slow exhale shifts tempo faster than extra coffee.", "Steady days lean on pauses as much as on pushes.",
+        "Shallow breathing reveals haste before thoughts catch up.", "Recovery belongs inside the work, not only after it.",
+        "Where is tension sitting right now: jaw, shoulders, or pace?", "Is today's reserve real, or borrowed from tomorrow?",
+        "How long has it been since you looked past a screen?", "What pace would your body pick without outside urgency?",
+        "What restores footing first: water, a walk, or quiet?", "Which hour today is easiest to slow down on purpose?",
+        "Drop your shoulders and take three slow, even exhales.", "Stand by a window and rest your eyes on a far edge.",
+        "Drink a glass of water before the next call starts.", "Walk ten minutes outside without touching your phone.",
+        "Loosen your grip when you catch yourself forcing speed.", "Leave late tasks outside the door of a short walk.",
+        "Do not answer low energy with a fresh burst of haste.", "Do not ignore a yawn when a small break fits right now.",
+        "Do not compare today's tone to yesterday's high mark.", "Do not push a needed pause off until tomorrow.",
+        "Do not ask for a sprint on an uneven day.", "Do not replace quiet rest with endless scrolling.",
+        "A steady pulse after stairs is a quiet daily compass.", "A warm mug in both hands anchors you in the hour.",
+        "An open window changes the air faster than debate.", "A slower sidewalk pace resets your inner metronome.",
+        "Solid ground underfoot speaks louder than any theory.", "An unhurried noon feels lighter than a packed morning.",
+        "The mind rushes ahead while the body pays the bill.", "Sharp surges mislead; even pacing gets you home.",
+        "Midday asks for an exhale, morning for a clean start.", "Respecting a limit is skill, never weakness.",
+        "A quiet pause yields more than stubborn strain.", "A natural pace outlasts borrowed urgency.",
+        // BONDS_WARMTH (72..107)
+        "Warmth is built from small gestures more than speeches.", "Tone reaches the room before the literal words do.",
+        "Around clear people, you never have to decode hints.", "Brief, real presence closes distance faster than excuses.",
+        "Simple attention lands deeper than grand promises.", "Plain kindness connects faster than polished courtesy.",
+        "Who would appreciate two calm lines from you today?", "Where could listening do more work than arguing?",
+        "What honest note have you been saving for later?", "What softens if you state your feeling plainly?",
+        "With whom can you lower your guard today?", "Which small kindness costs you no extra strain?",
+        "Message the person who crossed your mind warmly today.", "Verify what someone meant before reacting sharply.",
+        "Say thank you for one concrete thing instead of a blur.", "Place your phone face down during the next conversation.",
+        "Ask for what you need directly and without hints.", "Leave one beat of silence after someone finishes speaking.",
+        "Do not invent a slight when one question clears it up.", "Do not answer a sharp remark in the very same second.",
+        "Do not stack small frustrations until they boil over.", "Do not save a chat at the price of your own calm.",
+        "Do not measure closeness by daily message counts.", "Do not hide real fatigue behind a forced smile.",
+        "Two mugs on the table with no agenda attached.", "Warm light in a window outshines loud neon signs.",
+        "An unhurried voice sounds like steady shelter.", "A timely nod weighs more than a long speech.",
+        "An open kitchen door beats a dozen stiff replies.", "A calm glance removes half the unspoken guesswork.",
+        "Listening to reply feels noisy; listening to hear feels warm.", "A gentle tone keeps a firm point completely intact.",
+        "Big promises weigh heavy; tiny gestures hold the thread.", "Asking directly beats a week of quiet guessing.",
+        "Closeness grows in clarity, never in mind reading.", "A calm \"I am here\" carries further than advice.",
+        // BOUNDARIES_SILENCE (108..143)
+        "Someone else's rush does not own your calendar.", "Silence shows which thoughts actually belong to you.",
+        "A clear boundary protects trust better than endurance.", "Constant availability wears focus thin without warning.",
+        "Not every incoming ping deserves an immediate answer.", "A brief pause before replying saves the whole evening.",
+        "Which yes today lacks real energy behind it?", "Whose chore are you carrying by habit instead of yours?",
+        "Where does quiet serve better than one more talk?", "What changes if you reply tonight instead of instantly?",
+        "Which line is ready to be stated in a calm tone?", "What noise are you willing to skip until tomorrow?",
+        "Switch on silent mode for one uninterrupted hour.", "Write a polite no in a single short sentence.",
+        "Hold off on tense threads until your head is clear.", "Take thirty minutes free of screens and outside takes.",
+        "Say \"let me check\" instead of an automatic yes.", "Close extra group chats until your main step is done.",
+        "Do not apologize for keeping a sane tempo.", "Do not adopt someone else's mood as your assignment.",
+        "Do not open messages when you have no energy to reply.", "Do not confuse being polite with erasing yourself.",
+        "Do not keep proving a point where one line suffices.", "Do not pack every quiet gap with outside voices.",
+        "A light garden gate lets the right things through.", "A clean windowsill behind glass above a noisy street.",
+        "A quiet room softens echoes faster than argument.", "A clear line on a map holds steady in the fog.",
+        "Peace begins where unnecessary ringing stops.", "Thick glass lets daylight in and leaves the wind out.",
+        "Generosity is a choice; availability is just habit.", "Calm silence beats a long defensive reply.",
+        "A crisp no feels cleaner than a tired maybe.", "Quiet makes sharper calls than volume ever can.",
+        "Boundaries keep company safe rather than distant.", "Inner calm outweighs passing outside approval.",
+        // ORDER_CLOSURE (144..179)
+        "Open loose ends drain focus longer than big jobs.", "Closing one loop frees more room than adding a plan.",
+        "One finished thread steadies the mind all afternoon.", "Order begins with one clear shelf, not the whole house.",
+        "Unfinished scraps hum softly in the background all day.", "A clean ending matters more than a flashy opening.",
+        "Which lingering errand is ready to close or drop?", "What eases tension in ten minutes of quiet sorting?",
+        "Which pending reply still hangs in the back of your mind?", "What started strong yet no longer deserves your time?",
+        "Which corner of your desk asks for a quick reset?", "What belongs strictly in today and nowhere else?",
+        "Close one overdue email, note, or quiet promise.", "Put three stray items back before your next break.",
+        "Capture today's main takeaway in one short sentence.", "Cancel one meeting that no longer earns its hour.",
+        "Finish the last line where the draft is nearly done.", "Separate \"must do today\" from \"safe to move.\"",
+        "Do not launch a fresh project atop an open mess.", "Do not carry in memory what fits on a tiny note.",
+        "Do not kick a tiny loose end into next week again.", "Do not turn simple tidying into endless sorting.",
+        "Do not drag yesterday's full list into a fresh morning.", "Do not wait for a perfect day to restore plain order.",
+        "A closed notebook dated cleanly on its last page.", "A neat stack sorted into \"reply\" and \"done.\"",
+        "A clear tabletop showing only what matters now.", "A latched bag by the door with nothing extra packed.",
+        "The soft click of a finished folder shutting clean.", "One straight edge on a desk where calm begins.",
+        "Starting sounds loud; closing feels quiet and light.", "Two finished lines outweigh ten half-started ones.",
+        "Dropping dead weight is lighter than carrying pride.", "One tidy corner resets mood faster than a new idea.",
+        "Ordered steps save more energy than hurried sprints.", "Closed loops lighten the load; fresh starts add weight.",
+        // PERSPECTIVE_TIME (180..215)
+        "Up close, a snag fills the screen; from afar, a corner.", "Six months out, your vector counts more than one bump.",
+        "One rough hour does not define the whole week.", "A wider frame quietly cuts half the worry loose.",
+        "Time sorts value more calmly than loud opinions.", "Distance brings an honest view free of extra drama.",
+        "How will this moment read a full month from now?", "What truly stays important by the end of the season?",
+        "Could this be a brief wobble rather than a dead end?", "What would you tell a close friend in this exact spot?",
+        "What deserves keeping from today, and what letting go?", "Where does a wide lens beat squinting up close?",
+        "Write three words naming your anchor for the week.", "Step back once and look at the entire board.",
+        "Save big conclusions for a rested morning mind.", "Compare today's worry to a similar day you cleared.",
+        "Look out toward the horizon or rooftops for two minutes.", "Leave a small note to revisit seven days from now.",
+        "Do not judge the entire road by one steep bend.", "Do not lock in a long choice during short fatigue.",
+        "Do not mix past mistakes into today's fresh options.", "Do not force an answer that needs room to settle.",
+        "Do not stretch a small glitch into a full crisis.", "Do not shut tomorrow's doors out of yesterday's sting.",
+        "A high-floor view where street noise fades to a hum.", "The whole route map rather than one crack underfoot.",
+        "A clear distant shore straightening your heading.", "An open field beyond the turn where breath widens.",
+        "A wide horizon reminding you there is still room.", "A wall clock ticking steadily past passing haste.",
+        "Close up, the day is errands; afar, it forms a shape.", "Urgency compresses time; attention widens it.",
+        "Debate fades into fog while a clear bearing stays.", "Moments feel stark; full seasons soften the edges.",
+        "Zooming out hands your calm directly back to you.", "Not everything urgent matters, and vital things speak softly.",
+    ), HOOKS_PER_AXIS, HOOKS_PER_FORM)
+
+    val scienceHeroHooks: List<TaggedCopyLine> = MyMoonHookAndBreathingPoolsRu.buildHooks("hs_", listOf(
+        "Disk illumination shifts steadily, framing a clear daily scale.", "The terminator sharpens crater relief brighter than full phase.",
+        "Direct daylight in your first hour anchors circadian rhythm.", "Phase angle tracks how far the Moon sits from the Sun.",
+        "The synodic cycle spans 29.5 days at an even pace.", "Brief focus breaks cut visual fatigue before midday.",
+        "Apparent lunar diameter varies by a few arcminutes each orbit.", "Sustained attention naturally moves in ninety-minute waves.",
+        "Did you check when the Moon rises above your horizon today?", "How crisp does your vision feel after two screen-free minutes?",
+        "How much dimmer should indoor lighting turn after dusk?", "Can you spot faint earthshine on the young crescent tonight?",
+        "How much water and natural light have you logged before noon?", "Is the Moon visible in clear daylight before sunset today?",
+        "Which single task calls for your sharpest cognitive window?", "Where does a twenty-second gaze shift fit into your schedule?",
+        "Step by a window once to read real outdoor light levels.", "Look at a distant landmark twenty seconds to relax eye strain.",
+        "Note sunset time so you can soften screen glare smoothly.", "Check phase and illumination before heading out tonight.",
+        "Lower display brightness an hour before winding down.", "Reserve one clear work block for your alert peak window.",
+        "Take five slow exhales to steady your resting heart rate.", "Compare the Moon's contrast tonight with two nights ahead.",
+        "Do not treat brief fatigue as a broken weekly schedule.", "Do not crank screen brightness in a dark room after dusk.",
+        "Do not overload working memory with five parallel tasks.", "Do not rely solely on photos when the real sky is clear.",
+        "Do not trade natural daylight entirely for desk lamps.", "Do not force nonstop concentration without short eye breaks.",
+        "Do not delay a visual reset once focus starts drifting.", "Do not confuse a lunar day's length with a solar day.",
+        "The shadow line along the terminator carries the crispest detail.", "An elliptical orbit shifts lunar distance slightly every week.",
+        "A bright crescent above rooftops stands out in dry air.", "Long evening shadows deepen right along the boundary of light.",
+        "A thin waxing crescent hugs the low western horizon at dusk.", "Window daylight marks a sharp contrast between morning and dusk.",
+        "Dark lunar maria stay recognizable across every clear phase.", "Earthshine is simply sunlight bouncing off Earth onto the Moon.",
+        "Direct observation beats guesswork: check the visible phase.", "Morning benefits from light and motion; evening from dim calm.",
+        "Smooth maria read dark while highlands reflect brighter light.", "Daily rhythm holds steadier when effort alternates with pause.",
+        "One glance at the sky informs more than reading forecasts.", "At small elongation the Moon hugs sunset; wider, it shines long.",
+        "Distance changes apparent size without changing phase order.", "A calmer evening light curve supports an easier morning wake.",
+    ), 8, 8)
+
+    val breathingInvitations: List<BreathingCopyLine> =
+        MyMoonHookAndBreathingPoolsRu.buildBreathing("br_mi", BreathingModeId.MORNING_IMPULSE, listOf(
+            "Crisp 3-1-2 rhythm: wake up your mind cleanly in one minute.", "Three brisk breath rounds start the morning without rushing.",
+            "Fresh inhale, brief pause, clean exhale — set an alert tempo.", "Step into the day evenly: six bright cycles restore momentum.",
+            "A clean spark to launch your morning before the kettle boils.", "Clear screen fog and stand tall through steady rhythmic breathing.",
+            "A sharp morning stride starts with open shoulders and clean breath.", "Fifty seconds of 3-1-2 brings crisp clarity to your first hour.",
+            "Shake off grogginess through an energizing, even breath cycle.", "In for three, pause one, out for two — a clean start ahead.",
+            "A brief breath warm-up aims attention at your main morning move.", "Rhythmic pacing lifts tone and focus without jarring effort.",
+        ), 12, MORNING_WINDOWS) +
+        MyMoonHookAndBreathingPoolsRu.buildBreathing("br_cf", BreathingModeId.CLEAR_FOCUS, listOf(
+            "An even 4-4-4-4 box rhythm gathers attention before key work.", "Four equal sides cut static and bring sharp clarity right back.",
+            "One quiet minute to calibrate before a tough task or talk.", "Align scattered thoughts: even counting steadies working memory.",
+            "Twelve calm seconds per round keep focus firm without strain.", "A four-count pause clarifies which priority truly leads.",
+            "Box pacing restores control when too many tabs pull at once.", "Silent structured breath: eyes closed, thinking clear and flat.",
+            "One steady cycle resets composure faster than a long break.", "Hold an even square rhythm so small errands stop pulling focus.",
+            "Quick pre-decision reset: inhale, hold, exhale, and pause.", "Balanced pacing steadies perspective and trims extra noise.",
+        ), 12, ALL_WINDOWS) +
+        MyMoonHookAndBreathingPoolsRu.buildBreathing("br_an", BreathingModeId.ANXIETY_RESET, listOf(
+            "Double inhale plus a long exhale eases body tension fast.", "A minute of tactile pacing steadies pulse and brings footing back.",
+            "Release rising restlessness through a slow, unhurried exhale.", "The quick top-off inhale opens your chest and loosens tightness.",
+            "Follow the soft pulse whenever racing thoughts gather speed.", "One calm cycle grounds your body and restores solid footing.",
+            "Stretch the exhale past the inhale — your nerves read that cue.", "Shift focus from busy feeds to steady tactile rhythm instead.",
+            "A quiet pause after exhale separates real tasks from background noise.", "Breathe wide and softly: shoulders drop by the third round.",
+            "A gentle midday reset with zero audio and zero screen glare.", "Short pacing softens sharp reactions and gives room to choose.",
+        ), 12, ALL_WINDOWS) +
+        MyMoonHookAndBreathingPoolsRu.buildBreathing("br_sl", BreathingModeId.LUNAR_SLEEP, listOf(
+            "Calm 4-7-8 pacing slows breathing and steadies body rhythm.", "A long eight-count exhale gently releases built-up tension.",
+            "A quiet closing cycle helps you switch from tasks into rest.", "Four unhurried rounds restore an even pulse and calm stillness.",
+            "Soft 4-7-8 pacing eases your evening cleanly toward sleep.", "Close your eyes before bedtime: long exhales drop the day's rush.",
+            "A few tactile rounds help thoughts settle so you drift off calmly.", "Evening 4-7-8 sets a gentle bridge into deep overnight rest.",
+            "Set the screen down before bedtime and lengthen every exhale.", "Soft haptic pulses keep count while your body gets ready for sleep.",
+            "Even night pacing slows heart rate quietly with zero effort.", "Leave open loops outside the door — time for quiet sleep ahead.",
+        ), 4, SLEEP_WINDOWS)
+
+    val eveningEchoPrompts: List<TaggedCopyLine> = MyMoonHookAndBreathingPoolsRu.buildEcho(listOf(
+        "The day's real shift often hides in one quiet decision.", "What moved cleanly today without needing frantic pressure?",
+        "Name one task you are content to save cleanly for morning.", "Do not grade the day solely by unchecked lines left over.",
+        "A dark screen and one short sentence on what mattered.", "Noise filled many hours, while one clear move carried weight.", "Which work decision today are you quietly glad you made?",
+        "Warmth and tiredness ask for the same thing tonight: plain rest.", "When did your body give you the clearest honest signal today?",
+        "Take three slow exhales and drop any tightness in your shoulders.", "Do not scold yourself for a slow pace when reserves ran low.",
+        "Warm water and dimmer lamps mark the close of the day.", "Tension stacks all day yet fades in one quiet minute.", "What helped you stay steady without pushing past your limit?",
+        "One calm talk outweighs ten hurried messages sent on the fly.", "Who or what brought you a genuine pocket of warmth today?",
+        "Hold onto one kind moment from the hours behind you.", "Do not replay awkward phrases from earlier chats tonight.",
+        "Warm light in a nearby window reminds you you are not alone.", "Fast replies filled the feed; quiet care stayed in memory.", "What small joy from today deserves a quiet nod tonight?",
+        "Evening quiet reveals what actually belongs to you.", "Where did you keep a boundary gently intact today?",
+        "Leave unread threads parked safely until morning light.", "Do not carry someone else's tension into your evening space.",
+        "A softly closed door leaves street noise outside.", "Giving everything drains; keeping quiet time restores.", "Which stray bit of noise did you gladly skip today?",
+        "Every closed loop clears space for an easier morning.", "Which nagging loose end feels ready to call done tonight?",
+        "Note one clear takeaway you want to carry into tomorrow.", "Do not drag open checklists into your rest window.",
+        "A closed notebook draws a clean period on the page.", "Started tasks outnumber finished ones; closure brings relief.", "What feels lighter and clearer tonight than this morning?",
+        "Sharp edges soften once daylight turns into evening.", "Viewed from next week, what actually counted most today?",
+        "Jot three plain words naming what this day meant.", "Do not draw sweeping conclusions from one single evening.",
+        "The night sky holds more room than any single deadline.", "Daylight highlights errands; evening reveals the whole shape.", "What calm lesson is worth carrying cleanly into tomorrow?",
+    ))
+}

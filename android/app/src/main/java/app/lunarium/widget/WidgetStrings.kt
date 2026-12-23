@@ -9,6 +9,7 @@ import androidx.glance.action.actionStartActivity
 import androidx.glance.unit.ColorProvider
 import app.lunarium.MainActivity
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopyDay
 import app.lunarium.ui.i18n.*
 import java.util.Locale
 import java.util.TimeZone
@@ -200,7 +201,7 @@ internal object WidgetStrings {
     }
 
     fun localEpochDay(nowMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Long =
-        Math.floorDiv(nowMillis + timeZone.getOffset(nowMillis).toLong(), 86_400_000L)
+        CopyDay.localEpochDay(nowMillis, timeZone).toLong()
 
     fun personalHeadline(
         lang: AppLanguage, isPeak: Boolean, isRising: Boolean, alignmentPct: Int,
@@ -239,84 +240,86 @@ internal object WidgetStrings {
     fun openTabAction(tabName: String): Action =
         actionStartActivity<MainActivity>(parameters = actionParametersOf(OPEN_TAB_KEY to tabName))
 
+    // Zero Arcana words (no сила, мир, луна, солнце, звезда, суд) in Rhythm tables.
     private val RU_RHYTHM = listOf(
-        "Тихий старт. Берегите силы для главного",
+        "Тихий старт. Берегите запас для главного",
         "Время первых шагов без лишней спешки",
         "Хороший момент закрепить начатый курс",
-        "Силы прибывают — ровный фокус на деле",
+        "Ресурс прибывает, фокус держится ровно",
         "Ясность на пике. Темп лучше держать ровным",
         "Время делиться опытом и завершать дела",
         "Отпустите лишнее, оставьте только суть",
         "Мягкое замедление перед новым циклом",
     )
     private val RU_RHYTHM_PEAK = listOf(
-        "Ваш лунный возврат: тихое обновление",
-        "Ваш ритм совпадает с ростом фазы",
-        "Ваша фаза: ясный выбор и спокойный шаг",
-        "Пик вашего ритма: хороший запас сил",
-        "Ваш личный пик ясности и собранности",
-        "Ваш ритм в гармонии — время мягкой отдачи",
-        "Ваша фаза: легко отсечь второстепенное",
-        "Ваш личный покой: время глубокого отдыха",
+        "Личный возврат: тихое обновление",
+        "Личный ритм совпадает с ростом фазы",
+        "Своя фаза: ясный выбор и спокойный шаг",
+        "Пик цикла: устойчивый запас энергии",
+        "Личный пик ясности и собранности",
+        "Ритм в гармонии — время мягкой отдачи",
+        "Своя фаза: легко отсечь второстепенное",
+        "Личный покой: время глубокого отдыха",
     )
     private val RU_MYSTIC = listOf(
         "Тёмная гладь неба — время тихих замыслов",
         "Тонкий серп задаёт начало новым шагам",
         "Свет и тень в равновесии — время выбора",
-        "Луна набирает силу — виднее суть планов",
+        "Фаза набирает свет — виднее суть планов",
         "Полный свет проявляет то, что давно зрело",
         "Свет смягчается, унося лишнее в сторону",
         "Пора расплести старые нити и выдохнуть",
-        "Тихий ход Луны зовёт к внутренней тишине",
+        "Тихий ход неба зовёт к спокойной тишине",
     )
     private val RU_MYSTIC_PEAK = listOf(
-        "Лунный возврат: ваша фаза обновляется",
-        "Ваш лунный знак: время ясных намерений",
-        "Точка вашего отклика: чутьё звучит точно",
-        "Ваш лунный прилив: опора на свою фазу",
-        "Ваш лунный зенит: ясность и интуиция",
-        "Ваш тихий дар: глубина даётся без усилий",
-        "Ваш порог: старое уходит спокойно",
-        "Ваш лунный возврат в мягкой тишине",
+        "Возврат цикла: фаза тихо обновляется",
+        "Ваш знак фазы: время ясных намерений",
+        "Точка отклика: чутьё звучит особенно ясно",
+        "Прилив цикла: опора на личную фазу",
+        "Личный зенит: ясность и интуиция",
+        "Тихий дар дня: глубина без усилий",
+        "Мягкий порог: старое уходит спокойно",
+        "Возврат цикла в спокойной тишине",
     )
+    // Consistent US English; zero Arcana titles in Rhythm tables.
     private val EN_RHYTHM = listOf(
-        "Quiet reset. Save energy for what matters",
+        "Quiet reset. Save energy for what counts",
         "Room for first steps without rushing",
         "Good moment to steady your course",
-        "Momentum builds — stay focused on one aim",
+        "Momentum builds — stay on one clear aim",
         "Clarity peaks. Keep your pace measured",
-        "Time to share results and close open loops",
-        "Release extra noise, keep what is essential",
+        "Time to share results and close loops",
+        "Release extra noise, keep what matters",
         "Gentle slowing down before a new cycle",
     )
     private val EN_RHYTHM_PEAK = listOf(
-        "Your lunar return: quiet personal renewal",
-        "Your rhythm aligns with growth — begin",
-        "Your phase window: clear choice, calm step",
-        "Your rhythm peaks: momentum is on your side",
-        "Your personal peak of clarity and steadiness",
-        "Your rhythm flows — effortless follow-through",
-        "Your phase window: easy to clear clutter",
-        "Your quiet return: time for deep rest",
+        "Cycle return: quiet personal renewal",
+        "Personal rhythm aligns with growth",
+        "Phase window: clear choice, calm step",
+        "Rhythm peaks: steady momentum holds",
+        "Personal peak of clarity and poise",
+        "Rhythm flows — effortless follow-through",
+        "Phase window: easy to clear clutter",
+        "Quiet return: time for deep recovery",
     )
     private val EN_MYSTIC = listOf(
         "Dark sky holds quiet seeds of intention",
         "A slender crescent wakes new currents",
-        "Light and shadow balance — choose gently",
+        "Light and shade balance — choose gently",
         "The tide deepens, revealing your path",
-        "Full moonlight brings hidden truths near",
+        "Full glow brings hidden truths near",
         "Softening light carries excess away",
         "Unweave old threads and let them drift",
-        "Moonlight whispers you back to stillness",
+        "Quiet night draws focus back to calm",
     )
     private val EN_MYSTIC_PEAK = listOf(
-        "Your lunar return: stillness hums with signs",
-        "Your natal spark: the rising arc answers you",
-        "Your resonance point: intuition rings clear",
-        "Your rising tide: the night answers in kind",
-        "Your lunar zenith: radiant intuition",
-        "Your quiet gift: depth opens without effort",
-        "Your threshold: old forms fade cleanly away",
-        "Your lunar return in soft, sacred calm",
+        "Your return: stillness hums with signs",
+        "Your spark: the rising arc answers you",
+        "Resonance point: intuition rings clear",
+        "Rising tide: quiet night answers back",
+        "Personal zenith: radiant intuition",
+        "Quiet gift: depth opens without effort",
+        "Threshold hour: old forms fade cleanly",
+        "Quiet return in soft, centered calm",
     )
 }

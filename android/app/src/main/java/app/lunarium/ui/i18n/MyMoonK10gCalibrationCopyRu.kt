@@ -8,7 +8,15 @@ import app.lunarium.domain.astronomy.CalibrationPressureTag
 import app.lunarium.domain.astronomy.CalibrationStateTag
 import app.lunarium.domain.astronomy.CycleStateAlignment
 import app.lunarium.domain.astronomy.GuidanceVoice
-import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.copy.CopyDay
+import app.lunarium.domain.copy.CopyHash
+import app.lunarium.domain.copy.CopySeed
+import app.lunarium.domain.copy.CopySelector
+import app.lunarium.domain.copy.CopySpeechForm
+import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.TaggedCopyLine
+import app.lunarium.domain.copy.ToneRegister
 
 internal object MyMoonK10gCalibrationCopyRu {
     fun stateLabel(tag: CalibrationStateTag): String = when (tag) {
@@ -58,64 +66,128 @@ internal object MyMoonK10gCalibrationCopyRu {
         CalibrationHorizon.REST_OF_DAY -> "До конца дня"
     }
 
+    private fun buildPool(prefix: String, items: List<String>, axis: LifeAxis): List<TaggedCopyLine> =
+        items.mapIndexed { i, text ->
+            TaggedCopyLine(
+                id = "${prefix}_${i.toString().padStart(2, '0')}",
+                text = text,
+                form = CopySpeechForm.entries[i % CopySpeechForm.entries.size],
+                axis = axis,
+                tone = ToneRegister.entries[i % ToneRegister.entries.size],
+            )
+        }
+
+    // 6 alignments × 4 tagged resonance cues = 24 RU entries routed through CopySelector on CopySurface.CALIBRATION
+    internal val resonancePools: Map<CycleStateAlignment, List<TaggedCopyLine>> = mapOf(
+        CycleStateAlignment.HARMONY to buildPool("cal_hr", listOf(
+            "Ваше состояние и лунная кривая идут в фазе без скрытого сопротивления.",
+            "Сейчас внутри есть мягкое согласие с ритмом Луны — можно опираться на себя.",
+            "Ресурс и цикл дня совпадают: окно открыто для прямой работы без лишней раскачки.",
+            "Ровный шаг сегодня даёт максимум результата без попыток пережать себя.",
+        ), LifeAxis.WORK_FOCUS),
+        CycleStateAlignment.PEAK_VS_FATIGUE to buildPool("cal_pf", listOf(
+            "Индекс дня высокий, но тело сигналит усталостью — внешний пик не равен запасу прочности.",
+            "День обещает многое, но сейчас важнее беречь реальный ресурс, чем гнаться за высокой планкой.",
+            "Сильный лунный фон при просевшем ресурсе: используйте пик точечно, а не на износ.",
+            "Внешнее окно не отменяет права на паузу — расходуйте силы на одно главное дело.",
+        ), LifeAxis.BODY_RHYTHM),
+        CycleStateAlignment.EBB_VALIDATED to buildPool("cal_eb", listOf(
+            "Спад сил совпадает с естественным отливом цикла — это нормальная пауза, а не сбой.",
+            "Усталость сегодня оправдана: Луна и биоритмы поддерживают тихий щадящий режим.",
+            "Экономичный цикл дня: снимите второстепенные обязательства и сохраните ядро энергии.",
+            "Более медленный ход сейчас — точная настройка на реальное самочувствие, а не потеря темпа.",
+        ), LifeAxis.BODY_RHYTHM),
+        CycleStateAlignment.FRICTION_STAGNATION to buildPool("cal_fs", listOf(
+            "Внутреннее торможение связано не с ленью, а с трением между масштабом цели и текущим тонусом.",
+            "Ступор часто возникает, когда хочется сделать идеально сразу; дайте себе право на крошечный шаг.",
+            "Застой пробивается не давлением, а сужением задачи до одного 10-минутного действия.",
+            "Снизьте порог старта до чернового движения — ясность подтянется уже в пути.",
+        ), LifeAxis.ORDER_CLOSURE),
+        CycleStateAlignment.FRICTION_CONFLICT to buildPool("cal_fc", listOf(
+            "Эмоциональный заряд обострён: в словах сейчас больше отклика на напряжение, чем на суть спора.",
+            "После трения особенно нужна внутренняя опора — не требуйте от себя холодной безупречности.",
+            "Высокое трение в контактах: отделите факты и личные границы от эмоционального шлейфа.",
+            "Сначала верните ровный выдох и паузу, и только потом разбирайте саму суть разговора.",
+        ), LifeAxis.BOUNDARIES_SILENCE),
+        CycleStateAlignment.ANXIOUS_OVERDRIVE to buildPool("cal_ao", listOf(
+            "Тревожный шум разгоняет мысли быстрее реальной угрозы — фокус дробится на десятки сценариев.",
+            "Когда внутри шумно, самое доброе решение — замедлить темп и вернуть внимание в тело.",
+            "Перегруз внимания: остановите поток входящих задач и верните управление одному простому шагу.",
+            "Один понятный ориентир в ближайшем часе гасит тревогу надёжнее десяти запасных планов.",
+        ), LifeAxis.PERSPECTIVE_TIME),
+    )
+
+    internal val trapPools: Map<CycleStateAlignment, List<TaggedCopyLine>> = mapOf(
+        CycleStateAlignment.HARMONY to buildPool("cal_tr_hr", listOf(
+            "Ловушка дня — распылиться на десятки мелких дел вместо того, чтобы вложить ресурс в главное.",
+            "Не разменивайте ясное окно на срочные чужие мелочи.",
+        ), LifeAxis.WORK_FOCUS),
+        CycleStateAlignment.PEAK_VS_FATIGUE to buildPool("cal_tr_pf", listOf(
+            "Риск пережать себя из чувства «я должен успеть, пока день удачный».",
+            "Не путайте высокий прогноз с безграничным запасом сил.",
+        ), LifeAxis.BODY_RHYTHM),
+        CycleStateAlignment.EBB_VALIDATED to buildPool("cal_tr_eb", listOf(
+            "Ловушка самокритики за сниженный темп и попытки догнать вчерашнюю скорость.",
+            "Не меряйте спокойный день мерками пикового рывка.",
+        ), LifeAxis.BODY_RHYTHM),
+        CycleStateAlignment.FRICTION_STAGNATION to buildPool("cal_tr_fs", listOf(
+            "Бесконечное обдумывание идеального старта вместо простого чернового действия.",
+            "Не переписывайте план в третий раз, пока не сделан первый шаг.",
+        ), LifeAxis.ORDER_CLOSURE),
+        CycleStateAlignment.FRICTION_CONFLICT to buildPool("cal_tr_fc", listOf(
+            "Поспешный ответ на пике обиды, после которого придётся тратить силы на сглаживание.",
+            "Не отвечайте в острый момент, когда пауза решает половину вопроса.",
+        ), LifeAxis.BOUNDARIES_SILENCE),
+        CycleStateAlignment.ANXIOUS_OVERDRIVE to buildPool("cal_tr_ao", listOf(
+            "Попытка успокоиться через постоянную проверку лент, чатов и чужих реакций.",
+            "Не кормите тревогу новым потоком входящих сообщений.",
+        ), LifeAxis.PERSPECTIVE_TIME),
+    )
+
+    private fun seedFor(model: CalibrationGuidanceModel, salt: Long): Long {
+        val day = CopyDay.civilEpochDay(model.snapshot.dayYmd) ?: 0
+        val idHash = CopyHash.fnv1a64(model.snapshot.id)
+        return CopySeed.surfaceSeed(idHash, CopySurface.CALIBRATION, day, salt + model.alignment.ordinal.toLong() * 8L + model.voice.ordinal.toLong())
+    }
+
     fun guidanceResonance(model: CalibrationGuidanceModel): String {
-        val core = when (model.alignment) {
-            CycleStateAlignment.HARMONY -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Ваше состояние и лунная кривая идут в фазе без скрытого сопротивления."
-                GuidanceVoice.WARM -> "Сейчас внутри есть мягкое согласие с ритмом Луны — можно опираться на себя."
-                GuidanceVoice.FOCUSED -> "Ресурс и цикл дня совпадают: окно открыто для прямой работы без лишней раскачки."
-            }
-            CycleStateAlignment.PEAK_VS_FATIGUE -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Индекс дня высокий, но тело сигналит усталостью — внешний пик не равен запасу прочности."
-                GuidanceVoice.WARM -> "День обещает многое, но сейчас важнее беречь себя, чем гнаться за чужой высокой планкой."
-                GuidanceVoice.FOCUSED -> "Сильный лунный фон при просевшем ресурсе: используйте пик точечно, а не на износ."
-            }
-            CycleStateAlignment.EBB_VALIDATED -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Спад сил совпадает с естественным отливом цикла — это нормальная пауза, а не сбой."
-                GuidanceVoice.WARM -> "Усталость сегодня абсолютно оправдана: Луна и биоритмы поддерживают тихий щадящий режим."
-                GuidanceVoice.FOCUSED -> "Экономичный цикл дня: снимите второстепенные обязательства и сохраните ядро энергии."
-            }
-            CycleStateAlignment.FRICTION_STAGNATION -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Внутреннее торможение связано не с ленью, а с трением между масштабом цели и текущим тонусом."
-                GuidanceVoice.WARM -> "Ступор часто возникает, когда хочется сделать идеально сразу; дайте себе право на крошечный шаг."
-                GuidanceVoice.FOCUSED -> "Застой пробивается не давлением, а сужением задачи до одного 10-минутного действия."
-            }
-            CycleStateAlignment.FRICTION_CONFLICT -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Эмоциональный заряд обострён: в словах сейчас больше отклика на старую боль, чем на суть спора."
-                GuidanceVoice.WARM -> "После напряжения особенно нужна внутренняя опора — не требуйте от себя холодной безупречности."
-                GuidanceVoice.FOCUSED -> "Высокое трение в контактах: отделите факты и личные границы от эмоционального шлейфа."
-            }
-            CycleStateAlignment.ANXIOUS_OVERDRIVE -> when (model.voice) {
-                GuidanceVoice.PRECISE -> "Тревожный шум разгоняет мысли быстрее реальной угрозы — фокус дробится на десятки сценариев."
-                GuidanceVoice.WARM -> "Когда внутри шумно, самое доброе решение — замедлить темп и вернуть внимание в тело."
-                GuidanceVoice.FOCUSED -> "Перегруз внимания: остановите поток входящих задач и верните управление одному простому шагу."
-            }
-        }
-        val genderTail = when (model.gender) {
-            ProfileGender.FEMALE -> " Прислушайтесь к тонкому ощущению комфорта в контактах."
-            ProfileGender.MALE -> " Держите внутренний компас на фактах и ясном ритме."
-            ProfileGender.UNSPECIFIED -> ""
-        }
+        val pool = resonancePools[model.alignment] ?: return ""
+        val day = CopyDay.civilEpochDay(model.snapshot.dayYmd) ?: 0
+        val idx = CopySelector.select(
+            candidates = pool,
+            idOf = { it.id },
+            formOf = { it.form },
+            allowed = { true },
+            seed = seedFor(model, 1L),
+            position = day.toLong().coerceAtLeast(0L) + model.voice.ordinal.toLong(),
+            recentIds = emptySet(),
+            avoidForms = emptySet(),
+        )
+        val core = pool[idx].text
         val pressureTail = model.snapshot.pressureTags.firstOrNull()?.let { " Фактор давления: ${pressureLabel(it).lowercase()}." }.orEmpty()
-        return "$core$genderTail$pressureTail"
+        return "$core$pressureTail"
     }
 
     fun guidanceTrap(model: CalibrationGuidanceModel): String {
-        val base = when (model.alignment) {
-            CycleStateAlignment.HARMONY -> "Ловушка дня — распылиться на десятки мелких дел вместо того, чтобы вложить ресурс в главное."
-            CycleStateAlignment.PEAK_VS_FATIGUE -> "Риск пережать себя из чувства «я должен успеть, пока день удачный»."
-            CycleStateAlignment.EBB_VALIDATED -> "Ловушка самокритики за сниженный темп и попытки догнать вчерашнюю скорость."
-            CycleStateAlignment.FRICTION_STAGNATION -> "Бесконечное обдумывание идеального старта вместо простого чернового действия."
-            CycleStateAlignment.FRICTION_CONFLICT -> "Поспешный ответ на пике обиды, после которого придётся тратить силы на сглаживание."
-            CycleStateAlignment.ANXIOUS_OVERDRIVE -> "Попытка успокоиться через постоянную проверку лент, чатов и чужих реакций."
-        }
+        val pool = trapPools[model.alignment] ?: return ""
+        val day = CopyDay.civilEpochDay(model.snapshot.dayYmd) ?: 0
+        val idx = CopySelector.select(
+            candidates = pool,
+            idOf = { it.id },
+            formOf = { it.form },
+            allowed = { true },
+            seed = seedFor(model, 2L),
+            position = day.toLong().coerceAtLeast(0L),
+            recentIds = emptySet(),
+            avoidForms = emptySet(),
+        )
         val aimTail = when (model.snapshot.aimTag) {
             CalibrationAimTag.KEY_CONVERSATION -> " В разговоре не додумывайте скрытый упрёк раньше прямых слов."
             CalibrationAimTag.DECIDE -> " Не принимайте необратимых решений из усталости или спешки."
             CalibrationAimTag.CONFLICT_BOUNDARIES -> " Не оправдывайтесь там, где достаточно короткого спокойного «нет»."
             else -> ""
         }
-        return "$base$aimTail"
+        return "${pool[idx].text}$aimTail"
     }
 
     fun guidanceIfThen(model: CalibrationGuidanceModel): String {
@@ -125,7 +197,7 @@ internal object MyMoonK10gCalibrationCopyRu {
             CalibrationAimTag.KEY_CONVERSATION -> "сформулируйте одну главную мысль в двух фразах до начала диалога"
             CalibrationAimTag.DECIDE -> "зафиксируйте 2 критерия выбора на бумаге и отсеките остальные варианты"
             CalibrationAimTag.CONFLICT_BOUNDARIES -> "сделайте паузу на 3 выдоха и обозначьте свою границу спокойным тоном"
-            CalibrationAimTag.RECOVER -> "уберите экран на 20 минут, выпейте воды и дайте телу горизонталь или прогулку"
+            CalibrationAimTag.RECOVER -> "уберите экран на 20 минут, выпейте воды и дайте телу короткий отдых или прогулку"
             CalibrationAimTag.GENTLE_PACE -> "оставьте в плане только 2 обязательных пункта и перенесите всё остальное"
         }
         val trigger = when (model.alignment) {

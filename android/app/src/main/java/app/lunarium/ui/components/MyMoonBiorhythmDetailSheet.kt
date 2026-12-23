@@ -27,7 +27,6 @@ import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
 import app.lunarium.ui.theme.myMoonBronzeModalGlow
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private val DETAIL_INTELLECTUAL_BLUE = Color(0xFF8AB8FF)
@@ -203,8 +202,8 @@ private fun scanUpcomingCriticals(snap: BiorhythmSnapshot): List<BiorhythmCritic
 }
 
 private fun isZeroCrossing(curve: List<Float>, idx: Int): Boolean {
-    val cur = curve.getOrNull(idx) ?: return false; val prev = curve.getOrNull(idx - 1) ?: return false
-    return abs(cur) < 0.14f || (prev < 0f && cur >= 0f) || (prev > 0f && cur <= 0f)
+    val cur = curve.getOrNull(idx) ?: return false
+    return BiorhythmClassicAnalyzer.isCriticalPoint(curve.getOrNull(idx - 1), cur, curve.getOrNull(idx + 1))
 }
 
 private fun findUpcomingExtrema(curve: List<Float>): BioExtremaMarker {

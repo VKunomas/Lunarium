@@ -1,7 +1,6 @@
 package app.lunarium.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,9 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -29,7 +26,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
+import app.lunarium.data.TagWindowCounts
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.DailyPersonalContext
+import app.lunarium.domain.copy.VerdictFeedback
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.passport.DailyVerdictCardData
@@ -62,19 +64,48 @@ fun MyMoonVerdictCard(
     onResetCalibration: () -> Unit = {},
     onActiveLensChange: (VerdictFocusLens) -> Unit = {},
     onVerdictSummaryReady: (String) -> Unit = {},
+    dailyContext: DailyPersonalContext? = null,
+    copyCoreStore: CopyCoreStore? = null,
+    perceptionMode: PerceptionMode = if (pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     var shareError by remember { mutableStateOf(false) }
     var activeLens by remember(initialLens) { mutableStateOf(initialLens) }
+    val localEpochDay = dailyContext?.localEpochDay
+    var selectedFeedback by remember(localEpochDay) { mutableStateOf<VerdictFeedback?>(null) }
+    var alternateAngle by remember(localEpochDay, copyCoreStore) {
+        mutableStateOf(localEpochDay != null && copyCoreStore?.hasUsedAlternateVerdictToday(localEpochDay) == true)
+    }
 
     val k10cCopy = remember(lang) { myMoonK10cCopyFor(lang) }
     val lensComp = remember(synthesis, activeLens) { MyMoonLensVerdictMath.computeLensVerdict(synthesis, activeLens, null) }
-    val threePart = remember(lang, gender, lensComp, pureAstronomy) { MyMoonK10cVerdictCopy.buildVerdictThreePart(lang, gender, lensComp, pureAstronomy) }
+    val baseThreePart = remember(lang, gender, lensComp, pureAstronomy) { MyMoonK10cVerdictCopy.buildVerdictThreePart(lang, gender, lensComp, pureAstronomy) }
+    val directed = remember(dailyContext, perceptionMode, lang, alternateAngle, copyCoreStore) {
+        dailyContext?.let { ctx ->
+            val counts = copyCoreStore?.recent14dCounts(ctx.localEpochDay) ?: TagWindowCounts.EMPTY
+            MyMoonK10cVerdictCopy.selectVerdictDirected(
+                context = ctx, lang = lang, mode = perceptionMode, alternateAngle = alternateAngle,
+                recentIds = copyCoreStore?.recentIdsExcludingToday(CopySurface.VERDICT, ctx.localEpochDay).orEmpty(),
+                avoidForms = copyCoreStore?.avoidForms(CopySurface.VERDICT, ctx.localEpochDay).orEmpty(),
+                learning = copyCoreStore?.loadLearningProfile(),
+                recentForms14d = counts.forms, recentAxes14d = counts.axes, total14d = counts.total,
+            )
+        }
+    }
+    val threePart = remember(baseThreePart, directed, lensComp.tone, lang) {
+        mergeDirectedVerdict(baseThreePart, directed, lensComp.tone, lang)
+    }
     val calModel = remember(activeCalibration, synthesis, guidanceVoice, gender) {
         activeCalibration?.let { LunarCalibrationMath.evaluate(it, synthesis, guidanceVoice, gender) }
     }
 
+    LaunchedEffect(localEpochDay, directed?.variantIds?.firstOrNull()) {
+        val ctx = dailyContext ?: return@LaunchedEffect
+        val sel = directed ?: return@LaunchedEffect
+        val vid = sel.variantIds.firstOrNull() ?: return@LaunchedEffect
+        copyCoreStore?.recordExposure(CopySurface.VERDICT, vid, sel.form, sel.axis, sel.tone, ctx.localEpochDay)
+    }
     LaunchedEffect(threePart.waveBody) { onVerdictSummaryReady(threePart.waveBody) }
 
     val title = if (pureAstronomy) k10bCopy.verdictPureAstroTitle else k10bCopy.verdictCardTitle
@@ -128,7 +159,9 @@ fun MyMoonVerdictCard(
                             .clickable(role = Role.Button) {
                                 LunariumHaptics.tickSoftTap(view)
                                 val cardData = DailyVerdictCardData(profileName, todayMillis, evaluation, synthesis, pureAstronomy, lang, activeLens, gender, null)
-                                shareError = !DailyVerdictCardExporter.shareCard(context, cardData, strings, copy, k10bCopy)
+                                val ok = DailyVerdictCardExporter.shareCard(context, cardData, strings, copy, k10bCopy)
+                                shareError = !ok
+                                if (ok && localEpochDay != null) copyCoreStore?.recordWeakPositive(localEpochDay, CopySurface.VERDICT)
                             }
                             .semantics { contentDescription = k10bCopy.shareForecastButton },
                         contentAlignment = Alignment.Center,
@@ -180,6 +213,33 @@ fun MyMoonVerdictCard(
             HorizontalDivider(color = textPalette.divider)
             Spacer(Modifier.height(12.dp))
             VerdictThreePartSection(threePart = threePart)
+
+            val bridge = if (perceptionMode == PerceptionMode.MYSTIC) directed?.arcanaBridge else null
+            if (!bridge.isNullOrBlank()) {
+                Spacer(Modifier.height(10.dp))
+                VerdictArcanaBridgeBlock(text = bridge, lang = lang)
+            }
+            if (dailyContext != null && copyCoreStore != null) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = textPalette.divider.copy(alpha = 0.65f))
+                Spacer(Modifier.height(6.dp))
+                VerdictFeedbackFooter(
+                    lang = lang,
+                    selectedFeedback = selectedFeedback,
+                    canUseAnotherAngle = !copyCoreStore.hasUsedAlternateVerdictToday(dailyContext.localEpochDay),
+                    alternateUsed = alternateAngle,
+                    onFeedback = { fb ->
+                        selectedFeedback = fb
+                        copyCoreStore.recordVerdictFeedback(dailyContext.localEpochDay, fb, activeCycleTriggers(dailyContext))
+                    },
+                    onAnotherAngle = {
+                        if (!copyCoreStore.hasUsedAlternateVerdictToday(dailyContext.localEpochDay)) {
+                            copyCoreStore.markAlternateVerdictToday(dailyContext.localEpochDay)
+                            alternateAngle = true
+                        }
+                    },
+                )
+            }
 
             if (shareError) {
                 Spacer(Modifier.height(8.dp))
@@ -276,19 +336,5 @@ private fun VerdictPairCell(title: String, body: String, titleColor: Color, body
     ) {
         Text(title, color = titleColor, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(body, color = bodyColor, fontSize = 12.5.sp, lineHeight = 17.5.sp)
-    }
-}
-
-@Composable
-private fun ThreeNodeShareGlyph(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width; val h = size.height; val col = LunariumColors.AccentGold
-        val nodeR = size.minDimension * 0.135f; val strokeW = size.minDimension * 0.105f
-        val left = Offset(w * 0.24f, h * 0.50f); val topRight = Offset(w * 0.74f, h * 0.22f); val bottomRight = Offset(w * 0.74f, h * 0.78f)
-        drawLine(col, left, topRight, strokeWidth = strokeW, cap = StrokeCap.Round)
-        drawLine(col, left, bottomRight, strokeWidth = strokeW, cap = StrokeCap.Round)
-        drawCircle(col, radius = nodeR, center = left)
-        drawCircle(col, radius = nodeR, center = topRight)
-        drawCircle(col, radius = nodeR, center = bottomRight)
     }
 }

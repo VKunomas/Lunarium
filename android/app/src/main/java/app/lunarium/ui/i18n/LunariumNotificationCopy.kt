@@ -80,7 +80,31 @@ data class LunariumNotificationCopy(
         }
         val whenText = formatDateTime(eventEpochMillis, lang)
         val leadText = formatLead(leadHours, lang)
-        return "${categoryLabel(category)} · $leadText ($peakAtPrefix $whenText)"
+        return when (category) {
+            LunarReminderCategory.FULL_MOON -> if (lang == AppLanguage.RU) {
+                "Полнолуние наступит $leadText — точный пик освещённости диска $whenText."
+            } else {
+                "Full Moon arrives $leadText — peak illumination is at $whenText."
+            }
+            LunarReminderCategory.NEW_MOON -> if (lang == AppLanguage.RU) {
+                "Новолуние наступит $leadText — начало нового цикла $whenText."
+            } else {
+                "New Moon arrives $leadText — a new cycle begins at $whenText."
+            }
+            LunarReminderCategory.LUNAR_ECLIPSE -> if (lang == AppLanguage.RU) {
+                "Лунное затмение пройдёт $leadText — расчётный максимум $whenText."
+            } else {
+                "A lunar eclipse unfolds $leadText — calculated maximum is $whenText."
+            }
+            LunarReminderCategory.LUNAR_RETURN -> if (lang == AppLanguage.RU) {
+                "Луна возвращается в фазу вашего рождения $leadText — точный момент $whenText."
+            } else {
+                "The Moon returns to your birth phase $leadText — exact moment $whenText."
+            }
+            LunarReminderCategory.DAILY_PERSONAL,
+            LunarReminderCategory.DAILY_IMPULSE_SECOND,
+            -> if (pureAstronomy) dailyPersonalPureAstroBody else dailyPersonalSymbolicBody
+        }
     }
 }
 
@@ -112,7 +136,7 @@ private val RU_NOTIFICATION_COPY = LunariumNotificationCopy(
     lunarReturnNotifTitle = "Ваш лунный возврат",
     dailyPersonalNotifTitle = "Моя Луна сегодня",
     dailyPersonalPureAstroBody = "Готова астрономическая сводка дня: фаза, освещённость и лунные сутки.",
-    dailyPersonalSymbolicBody = "Ваш лунный ритм дня, карта Таро и биоритмы уже готовы в «Моей Луне».",
+    dailyPersonalSymbolicBody = "Ваш лунный ритм дня и личная сводка уже готовы в «Моей Луне».",
     secondImpulseLabel = "Второй импульс дня",
     secondImpulseNotifTitle = "Лунный импульс",
 )
@@ -145,7 +169,7 @@ private val EN_NOTIFICATION_COPY = LunariumNotificationCopy(
     lunarReturnNotifTitle = "Your Lunar Return",
     dailyPersonalNotifTitle = "My Moon Today",
     dailyPersonalPureAstroBody = "Today's astronomy summary is ready: lunar phase, illumination, and lunar day.",
-    dailyPersonalSymbolicBody = "Your daily lunar rhythm, Tarot arcana, and biorhythm forecast await in My Moon.",
+    dailyPersonalSymbolicBody = "Your daily lunar rhythm and personal brief are ready in My Moon.",
     secondImpulseLabel = "Second daily impulse",
     secondImpulseNotifTitle = "Lunar Impulse",
 )

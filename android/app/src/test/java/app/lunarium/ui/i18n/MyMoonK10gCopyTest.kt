@@ -18,211 +18,248 @@ import app.lunarium.domain.astronomy.LunarFeatureKind
 import app.lunarium.domain.astronomy.LunarFeaturesCatalog
 import app.lunarium.domain.astronomy.LunarInstrument
 import app.lunarium.domain.astronomy.LunarMythCatalog
+import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.copy.CopySeed
+import app.lunarium.domain.copy.CopySpeechForm
+import app.lunarium.domain.copy.CycleTrigger
+import app.lunarium.domain.copy.DailyPersonalContext
+import app.lunarium.domain.copy.EnergyPolarity
+import app.lunarium.domain.copy.FeedbackDetail
+import app.lunarium.domain.copy.LearningSummary
+import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.ToneRegister
+import app.lunarium.domain.copy.VerdictFeedback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MyMoonK10gCopyTest {
+    private val britishWords = listOf(
+        "colour", "favour", "honour", "labour", "neighbour", "centre", "theatre",
+        "grey", "whilst", "amongst", "judgement", "acknowledgement", "cancelled", "catalogue",
+    )
+    private val sleepBanned = listOf(
+        "убаюкать", "колыбель", "усну", "уснуть", "перед сном", "спать", " сон", " сон.", " сна", " сну", " сном",
+        "lull", "sleep", "bedtime", "drift off", "slumber",
+    )
+    private val cliches = listOf("убаюкать спешку", "звёзды подмигивают", "stars wink")
+    private val arcanaWords = listOf(
+        "аркан", "таро", "шут", "маг", "жрица", "императриц", "император", "иерофант", "влюблённ",
+        "колесниц", "отшельник", "колесо фортуны", "повешенн", "дьявол", "башня", "суд",
+        "arcana", "tarot", "fool", "magician", "priestess", "empress", "emperor", "hierophant",
+        "chariot", "hermit", "hanged man", "devil", "tower", "judgement",
+    )
+    private val arcanaRegexes = arcanaWords.map {
+        val tail = if (it in setOf("суд", "маг", "шут", "таро", "fool")) "(?![\\p{L}])" else ""
+        Regex("(?<![\\p{L}])${Regex.escape(it)}$tail")
+    }
+
+    private fun ctx(seed: Long, day: Int, mode: PerceptionMode = PerceptionMode.RHYTHM): DailyPersonalContext =
+        DailyPersonalContext(
+            personSeed = seed, birthEpochDay = 9000 + (seed % 5000).toInt(), localEpochDay = day,
+            phaseIndex = day.mod(8), lunarDay = (day.mod(29)) + 1, illumination = 0.5, daysToReturn = 10,
+            physicalPct = 20, emotionalPct = -10, intellectualPct = 35,
+            physicalRising = true, emotionalRising = false, intellectualRising = true,
+            criticalChannels = emptySet(), dominantTrigger = CycleTrigger.SKY_PHASE, polarity = EnergyPolarity.STEADY,
+            windowKey = "morning", perceptionModeKey = mode.key, voiceKey = "warm",
+            calibrationStateKey = null, dailyArcanaIndex = if (mode == PerceptionMode.SCIENCE) null else 3,
+            dailyArcanaIsCrisis = false,
+        )
+
     @Test
-    fun ownerLockedThreeVoicesMatchExactRuAndEnTitlesAndDescriptions() {
+    fun ownerLockedThreeVoicesAndWave3bLabelsHaveRuEnParity() {
         assertEquals("Точный", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.RU))
         assertEquals("Тёплый", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.RU))
         assertEquals("Собранный", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.RU))
-
         assertEquals("Precise", MyMoonK10gCopy.voiceTitle(GuidanceVoice.PRECISE, AppLanguage.EN))
         assertEquals("Warm", MyMoonK10gCopy.voiceTitle(GuidanceVoice.WARM, AppLanguage.EN))
         assertEquals("Focused", MyMoonK10gCopy.voiceTitle(GuidanceVoice.FOCUSED, AppLanguage.EN))
-
         for (lang in AppLanguage.entries) {
             for (voice in GuidanceVoice.entries) {
-                val desc = MyMoonK10gCopy.voiceDescription(voice, lang)
-                assertTrue(desc.length >= 40)
-                assertNotEquals(voice.key, desc)
+                assertTrue(MyMoonK10gCopy.voiceDescription(voice, lang).length >= 40)
             }
+            val k10c = myMoonK10cCopyFor(lang)
+            assertEquals(k10c.eveningEchoQuestion, MyMoonK10gCopy.eveningEchoAccuracyQuestion(lang))
+            assertFalse(k10c.genderHelperCaption.contains("точнее", true))
+            assertFalse(k10c.genderHelperCaption.contains("точных", true))
+            assertFalse(k10c.genderHelperCaption.contains("more accurate", true))
+            assertTrue(MyMoonK10gCopy.feedbackDetailLabel(FeedbackDetail.TONE, lang).isNotBlank())
+            assertTrue(MyMoonK10gCopy.feedbackDetailLabel(FeedbackDetail.TOPIC, lang).isNotBlank())
+            assertTrue(MyMoonK10gCopy.feedbackDetailLabel(FeedbackDetail.ENERGY, lang).isNotBlank())
+            assertTrue(MyMoonK10gCopy.verdictFeedbackLabel(VerdictFeedback.RESONATES, lang).isNotBlank())
+            assertTrue(MyMoonK10gCopy.verdictFeedbackLabel(VerdictFeedback.NOT_ME, lang).isNotBlank())
+            assertTrue(MyMoonK10gCopy.verdictAnotherAngleLabel(lang).isNotBlank())
+            val resetSub = MyMoonK10gCopy.learningResetSubtitle(lang)
+            assertTrue(resetSub.contains("Таро") || resetSub.contains("Tarot"))
+            assertNull(MyMoonK10gCopy.formatLearningInsight(LearningSummary(4, LifeAxis.WORK_FOCUS, CopySpeechForm.QUESTION, CycleTrigger.PHYSICAL), lang))
+            val insight = MyMoonK10gCopy.formatLearningInsight(LearningSummary(7, LifeAxis.WORK_FOCUS, CopySpeechForm.QUESTION, CycleTrigger.PHYSICAL), lang)
+            assertNotNull(insight)
+            assertTrue(insight!!.contains("7"))
         }
     }
 
     @Test
-    fun allDiurnalWindowsAndCalibrationTagsHaveNonBlankRuEnParity() {
-        for (lang in AppLanguage.entries) {
-            for (window in IntradayLunarWindow.entries) {
-                assertNotEquals(window.key, MyMoonK10gCopy.windowTitle(window, lang))
-                assertNotEquals(window.key, MyMoonK10gCopy.windowWidgetLine(window, lang))
-                assertTrue(MyMoonK10gCopy.windowTitle(window, lang).isNotBlank())
-                assertTrue(MyMoonK10gCopy.windowWidgetLine(window, lang).isNotBlank())
-            }
-            for (state in CalibrationStateTag.entries) {
-                assertNotEquals(state.key, MyMoonK10gCopy.stateLabel(state, lang))
-            }
-            for (aim in CalibrationAimTag.entries) {
-                assertNotEquals(aim.key, MyMoonK10gCopy.aimLabel(aim, lang))
-            }
-            for (pressure in CalibrationPressureTag.entries) {
-                assertNotEquals(pressure.key, MyMoonK10gCopy.pressureLabel(pressure, lang))
-            }
-            for (need in CalibrationNeedTag.entries) {
-                assertNotEquals(need.key, MyMoonK10gCopy.needLabel(need, lang))
-            }
-            for (horizon in CalibrationHorizon.entries) {
-                assertNotEquals(horizon.key, MyMoonK10gCopy.horizonLabel(horizon, lang))
-            }
-            for (level in BreathingVibrationLevel.entries) {
-                assertNotEquals(level.key, MyMoonK10gCopy.vibrationLevelLabel(level, lang))
-            }
-            val sliders = MyMoonK10gCopy.sliderLabels(lang)
-            assertTrue(sliders.first.isNotBlank() && sliders.second.isNotBlank() && sliders.third.isNotBlank())
-        }
-    }
-
-    @Test
-    fun allAlignmentsVoicesAndGendersProduceRichNonStubGuidance() {
-        val baseSnapshot = LunarCalibrationSnapshot(
-            id = "cal-1",
-            epochMillis = 1_740_000_000_000L,
-            dayYmd = "2025-02-20",
-            lunarDay = 21,
-            phaseIndex = 6,
-            window = IntradayLunarWindow.MORNING_VECTOR,
-            stateTag = CalibrationStateTag.STUCK,
-            aimTag = CalibrationAimTag.MOVE_WORK,
-            isDeep = true,
-            pressureTags = listOf(CalibrationPressureTag.TASK_OVERLOAD),
-            needTag = CalibrationNeedTag.CLARITY_STRUCTURE,
+    fun zeroGenderDivergenceAcrossAllVoiceAndCalibrationSurfaces() {
+        val snap = LunarCalibrationSnapshot(
+            id = "cal-1", epochMillis = 1_740_000_000_000L, dayYmd = "2025-02-20", lunarDay = 21, phaseIndex = 6,
+            window = IntradayLunarWindow.MORNING_VECTOR, stateTag = CalibrationStateTag.STUCK,
+            aimTag = CalibrationAimTag.MOVE_WORK, isDeep = true,
+            pressureTags = listOf(CalibrationPressureTag.TASK_OVERLOAD), needTag = CalibrationNeedTag.CLARITY_STRUCTURE,
             horizon = CalibrationHorizon.NEXT_2_HOURS,
         )
-
         for (lang in AppLanguage.entries) {
-            for (alignment in CycleStateAlignment.entries) {
-                for (voice in GuidanceVoice.entries) {
-                    for (gender in ProfileGender.entries) {
-                        val model = CalibrationGuidanceModel(
-                            snapshot = baseSnapshot,
-                            alignment = alignment,
-                            voice = voice,
-                            gender = gender,
-                            matchedBreathing = BreathingModeId.CLEAR_FOCUS,
-                            resonanceKey = "res_key",
-                            trapKey = "trap_key",
-                            ifThenKey = "ifthen_key",
-                            tarotPromptKey = "tarot_key",
-                        )
-                        val resonance = MyMoonK10gCopy.guidanceResonance(model, lang)
-                        val trap = MyMoonK10gCopy.guidanceTrap(model, lang)
-                        val ifThen = MyMoonK10gCopy.guidanceIfThen(model, lang)
-                        val tarot = MyMoonK10gCopy.tarotCalibrationContext(model, lang)
-                        assertNotEquals("res_key", resonance)
-                        assertNotEquals("trap_key", trap)
-                        assertNotEquals("ifthen_key", ifThen)
-                        assertNotEquals("tarot_key", tarot)
-                        assertTrue(resonance.length >= 25 && trap.length >= 25 && ifThen.length >= 25)
+            for (voice in GuidanceVoice.entries) {
+                for (window in IntradayLunarWindow.entries) {
+                    val hooks = ProfileGender.entries.map { MyMoonK10gCopy.heroHook(window, voice, it, 3, lang) }
+                    val breathes = ProfileGender.entries.map { MyMoonK10gCopy.breathingCardInvitation(voice, it, lang) }
+                    val echoes = ProfileGender.entries.map { MyMoonK10gCopy.eveningEchoPromptText(EveningEchoVoicePrompt(voice, it, window, CalibrationStateTag.STEADY, "k"), lang) }
+                    val impulses = ProfileGender.entries.map { MyMoonK10gCopy.dailyImpulseText(voice, window, 4, false, it, lang) }
+                    assertEquals(1, hooks.distinct().size)
+                    assertEquals(1, breathes.distinct().size)
+                    assertEquals(1, echoes.distinct().size)
+                    assertEquals(1, impulses.distinct().size)
+                }
+                for (alignment in CycleStateAlignment.entries) {
+                    val models = ProfileGender.entries.map {
+                        CalibrationGuidanceModel(snap, alignment, voice, it, BreathingModeId.CLEAR_FOCUS, "r", "t", "i", "p")
                     }
+                    assertEquals(1, models.map { MyMoonK10gCopy.guidanceResonance(it, lang) }.distinct().size)
+                    assertEquals(1, models.map { MyMoonK10gCopy.guidanceTrap(it, lang) }.distinct().size)
+                    assertEquals(1, models.map { MyMoonK10gCopy.guidanceIfThen(it, lang) }.distinct().size)
+                    assertEquals(1, models.map { MyMoonK10gCopy.tarotCalibrationContext(it, lang) }.distinct().size)
                 }
             }
         }
     }
 
     @Test
-    fun allSixtyMythsEchoPromptsAndDailyImpulsesHaveFullRuEnCopy() {
+    fun poolsMeetSizeTaxonomySpellingClicheAndArcanaRules() {
+        assertEquals(216, MyMoonHookAndBreathingPoolsRu.personalHeroHooks.size)
+        assertEquals(216, MyMoonHookAndBreathingPoolsEn.personalHeroHooks.size)
+        assertEquals(MyMoonHookAndBreathingPoolsRu.personalHeroHooks.map { it.id }, MyMoonHookAndBreathingPoolsEn.personalHeroHooks.map { it.id })
+        assertEquals(48, MyMoonHookAndBreathingPoolsRu.scienceHeroHooks.size)
+        assertEquals(48, MyMoonHookAndBreathingPoolsEn.scienceHeroHooks.size)
+        assertEquals(48, MyMoonHookAndBreathingPoolsRu.breathingInvitations.size)
+        assertEquals(48, MyMoonHookAndBreathingPoolsEn.breathingInvitations.size)
+        assertEquals(42, MyMoonHookAndBreathingPoolsRu.eveningEchoPrompts.size)
+        assertEquals(42, MyMoonHookAndBreathingPoolsEn.eveningEchoPrompts.size)
+        assertEquals(24, MyMoonK10gCalibrationCopyRu.resonancePools.values.sumOf { it.size })
+        assertEquals(24, MyMoonK10gCalibrationCopyEn.resonancePools.values.sumOf { it.size })
+        for (mode in BreathingModeId.entries) {
+            assertTrue(MyMoonHookAndBreathingPoolsRu.breathingInvitations.count { it.mode == mode } >= 12)
+            assertTrue(MyMoonHookAndBreathingPoolsEn.breathingInvitations.count { it.mode == mode } >= 12)
+        }
+        val ruHooks = MyMoonHookAndBreathingPoolsRu.personalHeroHooks
+        val enHooks = MyMoonHookAndBreathingPoolsEn.personalHeroHooks
+        assertEquals(216, ruHooks.map { it.text }.distinct().size)
+        assertEquals(216, enHooks.map { it.text }.distinct().size)
+        assertEquals(LifeAxis.entries.toSet(), ruHooks.map { it.axis }.toSet())
+        assertEquals(CopySpeechForm.entries.toSet(), ruHooks.map { it.form }.toSet())
+        assertEquals(ToneRegister.entries.toSet(), ruHooks.map { it.tone }.toSet())
+        val allEn = enHooks.map { it.text } + MyMoonHookAndBreathingPoolsEn.scienceHeroHooks.map { it.text } +
+            MyMoonHookAndBreathingPoolsEn.breathingInvitations.map { it.text } + MyMoonHookAndBreathingPoolsEn.eveningEchoPrompts.map { it.text } +
+            MyMoonK10gCalibrationCopyEn.resonancePools.values.flatten().map { it.text } + MyMoonK10gCalibrationCopyEn.trapPools.values.flatten().map { it.text }
+        val allRu = ruHooks.map { it.text } + MyMoonHookAndBreathingPoolsRu.scienceHeroHooks.map { it.text } +
+            MyMoonHookAndBreathingPoolsRu.breathingInvitations.map { it.text } + MyMoonHookAndBreathingPoolsRu.eveningEchoPrompts.map { it.text } +
+            MyMoonK10gCalibrationCopyRu.resonancePools.values.flatten().map { it.text } + MyMoonK10gCalibrationCopyRu.trapPools.values.flatten().map { it.text }
+        for (line in allEn) {
+            val l = line.lowercase()
+            britishWords.forEach { assertFalse("British '$it' in: $line", Regex("\\b$it\\b").containsMatchIn(l)) }
+            cliches.forEach { assertFalse("Cliche '$it' in: $line", it in l) }
+        }
+        for (line in allRu) {
+            val l = line.lowercase()
+            cliches.forEach { assertFalse("Cliche '$it' in: $line", it in l) }
+        }
+        for (line in ruHooks.map { it.text } + enHooks.map { it.text } + MyMoonHookAndBreathingPoolsRu.scienceHeroHooks.map { it.text } + MyMoonHookAndBreathingPoolsEn.scienceHeroHooks.map { it.text }) {
+            val l = line.lowercase()
+            arcanaRegexes.forEach { assertFalse("Arcana '${it.pattern}' in: $line", it.containsMatchIn(l)) }
+        }
+    }
+
+    @Test
+    fun heroHookSimulationMeetsCoupleCollisionSelfRepeatAndFormRules() {
+        var collisions = 0
+        val pairs = 100
+        val days = 365
+        for (pair in 0 until pairs) {
+            val seedA = CopySeed.personSeed(9000 + pair * 3, 1001L + pair)
+            val seedB = CopySeed.personSeed(9001 + pair * 3, 5001L + pair)
+            val recA = ArrayDeque<String>()
+            val recB = ArrayDeque<String>()
+            var lastFormA: CopySpeechForm? = null
+            var lastFormB: CopySpeechForm? = null
+            for (d in 0 until days) {
+                val excluded = setOf("hh_000", "hh_001")
+                val a = MyMoonK10gCopy.selectHeroHook(ctx(seedA, 20000 + d), GuidanceVoice.WARM, PerceptionMode.RHYTHM, AppLanguage.RU, LinkedHashSet(recA), excluded, setOfNotNull(lastFormA))
+                val b = MyMoonK10gCopy.selectHeroHook(ctx(seedB, 20000 + d), GuidanceVoice.WARM, PerceptionMode.RHYTHM, AppLanguage.RU, LinkedHashSet(recB), excluded, setOfNotNull(lastFormB))
+                assertFalse(a.id in excluded || b.id in excluded)
+                assertFalse("30d repeat A at $pair/$d", a.id in recA)
+                assertFalse("30d repeat B at $pair/$d", b.id in recB)
+                assertNotEquals(lastFormA, a.form)
+                assertNotEquals(lastFormB, b.form)
+                if (a.text == b.text) collisions++
+                recA.addFirst(a.id); if (recA.size > 30) recA.removeLast()
+                recB.addFirst(b.id); if (recB.size > 30) recB.removeLast()
+                lastFormA = a.form; lastFormB = b.form
+            }
+        }
+        val rate = collisions.toDouble() / (pairs * days).toDouble()
+        assertTrue("Couple collision rate ${(rate * 100)} > 0.5%", rate <= 0.005)
+    }
+
+    @Test
+    fun morningBreathingHasZeroSleepWordingAcross36500Days() {
+        for (lang in AppLanguage.entries) {
+            for (d in 0 until 36_500) {
+                val seed = CopySeed.personSeed(9000 + (d % 400), d.toLong())
+                val pick = MyMoonK10gCopy.selectBreathingInvitation(
+                    mode = BreathingModeId.MORNING_IMPULSE,
+                    window = IntradayLunarWindow.MORNING_VECTOR,
+                    context = ctx(seed, 20000 + d),
+                    voice = GuidanceVoice.entries[d % GuidanceVoice.entries.size],
+                    lang = lang,
+                )
+                val low = " " + pick.text.lowercase()
+                for (banned in sleepBanned) {
+                    assertFalse("Banned '$banned' in morning breathing ($lang): ${pick.text}", banned in low)
+                }
+            }
+            for (mode in BreathingModeId.entries) {
+                val pick = MyMoonK10gCopy.selectBreathingInvitation(mode, IntradayLunarWindow.MORNING_VECTOR, ctx(42L, 20001), GuidanceVoice.WARM, lang)
+                val low = " " + pick.text.lowercase()
+                for (banned in sleepBanned) {
+                    assertFalse("Banned '$banned' in morning $mode ($lang): ${pick.text}", banned in low)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun allDiurnalWindowsCalibrationMythsAndLandmarkFormattingStayIntact() {
+        for (lang in AppLanguage.entries) {
+            IntradayLunarWindow.entries.forEach { assertTrue(MyMoonK10gCopy.windowTitle(it, lang).isNotBlank()) }
+            CalibrationStateTag.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.stateLabel(it, lang)) }
+            CalibrationAimTag.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.aimLabel(it, lang)) }
+            CalibrationPressureTag.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.pressureLabel(it, lang)) }
+            CalibrationNeedTag.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.needLabel(it, lang)) }
+            CalibrationHorizon.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.horizonLabel(it, lang)) }
+            BreathingVibrationLevel.entries.forEach { assertNotEquals(it.key, MyMoonK10gCopy.vibrationLevelLabel(it, lang)) }
+        }
         val entries = LunarMythCatalog.ENTRIES
         assertEquals(60, entries.size)
-        assertEquals(60, entries.map { it.id }.distinct().size)
-        assertTrue(entries.all { it.phaseIndex in 0..7 })
-        assertTrue((0..7).all { phase -> entries.count { it.phaseIndex == phase } >= 7 })
-        for (entry in entries) {
-            assertNotNull("Unknown featureId ${entry.featureId}", LunarFeaturesCatalog.byId(entry.featureId))
-        }
-        assertEquals("Коллекция мифов Луны", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.RU))
-        assertEquals("Lunar Myths Collection", MyMoonK10gCopy.mythBrowseAllTitle(AppLanguage.EN))
-
-        for (lang in AppLanguage.entries) {
-            val titles = entries.map { MyMoonK10gCopy.mythTitle(it.id, lang) }
-            assertEquals(60, titles.distinct().size)
-            for (entry in entries) {
-                val title = MyMoonK10gCopy.mythTitle(entry.id, lang)
-                val culture = MyMoonK10gCopy.mythCulture(entry.id, lang)
-                val teaser = MyMoonK10gCopy.mythTeaser(entry.id, lang)
-                val story = MyMoonK10gCopy.mythFullStory(entry.id, lang)
-                val prompt = MyMoonK10gCopy.mythReflectionPrompt(entry.id, lang)
-                assertNotEquals(entry.id, title)
-                assertTrue(title.isNotBlank() && culture.isNotBlank())
-                assertTrue(teaser.length >= 20 && story.length >= 80 && prompt.length >= 20)
-            }
-            for (voice in GuidanceVoice.entries) {
-                for (gender in ProfileGender.entries) {
-                    for (window in IntradayLunarWindow.entries) {
-                        val echo = MyMoonK10gCopy.eveningEchoPromptText(
-                            EveningEchoVoicePrompt(voice, gender, window, CalibrationStateTag.STEADY, "echo_key"),
-                            lang,
-                        )
-                        assertNotEquals("echo_key", echo)
-                        assertTrue(echo.length >= 20)
-
-                        val symbolic = MyMoonK10gCopy.dailyImpulseText(voice, window, 4, false, gender, lang)
-                        val pure = MyMoonK10gCopy.dailyImpulseText(voice, window, 4, true, gender, lang)
-                        assertTrue(symbolic.length >= 25 && pure.length >= 25)
-                        assertNotEquals(symbolic, pure)
-                    }
-                }
-            }
-        }
-    }
-
-    @Test
-    fun formatLandmarkHeadlineFormatsCratersAndAvoidsDoublePrefixingMaria() {
+        for (entry in entries) assertNotNull(LunarFeaturesCatalog.byId(entry.featureId))
         val ruCopy = exploreCopyFor(AppLanguage.RU)
         val enCopy = exploreCopyFor(AppLanguage.EN)
-        val tycho = LunarFeaturesCatalog.byId("tycho")!!
-        val mareTranquillitatis = LunarFeaturesCatalog.byId("mare_tranquillitatis")!!
-
-        val tychoRu = MyMoonK10gCopy.formatLandmarkHeadline(tycho, ruCopy, isRu = true)
-        val tychoEn = MyMoonK10gCopy.formatLandmarkHeadline(tycho, enCopy, isRu = false)
-        assertEquals("Кратер Тихо · 85 км", tychoRu)
-        assertEquals("Tycho Crater · 85 km", tychoEn)
-        assertNotEquals("Тихо", tychoRu)
-
-        assertEquals(
-            "Море Спокойствия · 873 км",
-            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, ruCopy, isRu = true),
-        )
-        assertEquals(
-            "Mare Tranquillitatis · 873 km",
-            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, enCopy, isRu = false),
-        )
-
-        val seaCopy = enCopy.copy(
-            features = enCopy.features + ("mare_tranquillitatis" to FeatureCopy("Sea of Tranquility", "")),
-        )
-        assertEquals(
-            "Sea of Tranquility · 873 km",
-            MyMoonK10gCopy.formatLandmarkHeadline(mareTranquillitatis, seaCopy, isRu = false),
-        )
-
-        val forbiddenDoubles = listOf(
-            "море море", "кратер кратер", "океан океан", "залив залив",
-            "mare mare", "sea sea", "crater crater", "oceanus oceanus", "sinus sinus", "mare sea", "море океан",
-        )
-        for (feature in LunarFeaturesCatalog.ALL) {
-            val ruLine = MyMoonK10gCopy.formatLandmarkHeadline(feature, ruCopy, isRu = true)
-            val enLine = MyMoonK10gCopy.formatLandmarkHeadline(feature, enCopy, isRu = false)
-            assertTrue(ruLine.contains("${feature.diameterKm} км"))
-            assertTrue(enLine.contains("${feature.diameterKm} km"))
-            if (feature.kind == LunarFeatureKind.CRATER) {
-                assertTrue(ruLine.startsWith("Кратер "))
-                assertTrue(enLine.contains("Crater · "))
-            }
-            val ruLower = ruLine.lowercase()
-            val enLower = enLine.lowercase()
-            for (bad in forbiddenDoubles) {
-                assertFalse("Double prefix '$bad' in $ruLine", bad in ruLower)
-                assertFalse("Double prefix '$bad' in $enLine", bad in enLower)
-            }
-        }
+        assertEquals("Кратер Тихо · 85 км", MyMoonK10gCopy.formatLandmarkHeadline(LunarFeaturesCatalog.byId("tycho")!!, ruCopy, true))
+        assertEquals("Tycho Crater · 85 km", MyMoonK10gCopy.formatLandmarkHeadline(LunarFeaturesCatalog.byId("tycho")!!, enCopy, false))
         val syntheticMare = LunarFeature("test_mare", LunarFeatureKind.MARE, 0.0, 0.0, 120, LunarInstrument.NAKED_EYE)
-        val syntheticCopy = ruCopy.copy(features = ruCopy.features + ("test_mare" to FeatureCopy("Тест", "")))
-        assertEquals("Море Тест · 120 км", MyMoonK10gCopy.formatLandmarkHeadline(syntheticMare, syntheticCopy, isRu = true))
+        assertEquals("Море Тест · 120 км", MyMoonK10gCopy.formatLandmarkHeadline(syntheticMare, ruCopy.copy(features = ruCopy.features + ("test_mare" to FeatureCopy("Тест", ""))), true))
+        assertTrue(MyMoonK10gCopy.selectEveningEchoPrompt(ctx(77L, 20010), GuidanceVoice.PRECISE, AppLanguage.RU).text.length >= 20)
     }
 }

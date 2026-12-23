@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,7 +24,11 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
+import app.lunarium.data.TagWindowCounts
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopySurface
+import app.lunarium.domain.copy.DailyPersonalContext
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.theme.DarkLeatherTextPalette
@@ -48,6 +53,9 @@ fun MyMoonHeroSection(
     guidanceVoice: GuidanceVoice = GuidanceVoice.WARM,
     pureAstronomy: Boolean = false,
     copy: MyMoonK10Copy? = null,
+    dailyContext: DailyPersonalContext? = null,
+    copyCoreStore: CopyCoreStore? = null,
+    perceptionMode: PerceptionMode = if (pureAstronomy) PerceptionMode.SCIENCE else PerceptionMode.RHYTHM,
 ) {
     val nowMillis = remember(synthesis.todayPhaseIndex, synthesis.lunarDay) {
         System.currentTimeMillis()
@@ -57,7 +65,29 @@ fun MyMoonHeroSection(
     val window = remember { IntradayLunarWindow.forHour(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
     val titlePrefix = MyMoonK10gCopy.heroTitle(lang)
     val headerLabel = if (profileName.isNotBlank()) "$titlePrefix · ${profileName.trim()}" else titlePrefix
-    val hookLine = remember(window, guidanceVoice, gender, synthesis.todayPhaseIndex, lang) {
+    val hookSelection = remember(dailyContext, guidanceVoice, perceptionMode, lang, copyCoreStore) {
+        dailyContext?.let { ctx ->
+            val counts = copyCoreStore?.recent14dCounts(ctx.localEpochDay) ?: TagWindowCounts.EMPTY
+            val excludeIds = copyCoreStore?.todayUsedIds(ctx.localEpochDay, excludeSurface = CopySurface.HERO_HOOK).orEmpty()
+            val avoidForms = copyCoreStore?.let { store ->
+                store.todayUsedForms(ctx.localEpochDay, excludeSurface = CopySurface.HERO_HOOK) +
+                    store.avoidForms(CopySurface.HERO_HOOK, ctx.localEpochDay)
+            }.orEmpty()
+            MyMoonK10gCopy.selectHeroHook(
+                context = ctx, voice = guidanceVoice, perceptionMode = perceptionMode, lang = lang,
+                recentIds = copyCoreStore?.recentIdsExcludingToday(CopySurface.HERO_HOOK, ctx.localEpochDay).orEmpty(),
+                excludeIds = excludeIds, avoidForms = avoidForms,
+                learning = copyCoreStore?.loadLearningProfile(),
+                recentForms14d = counts.forms, recentAxes14d = counts.axes, total14d = counts.total,
+            )
+        }
+    }
+    LaunchedEffect(dailyContext?.localEpochDay, hookSelection?.id) {
+        val ctx = dailyContext ?: return@LaunchedEffect
+        val sel = hookSelection ?: return@LaunchedEffect
+        copyCoreStore?.recordExposure(CopySurface.HERO_HOOK, sel.id, sel.form, sel.axis, sel.tone, ctx.localEpochDay)
+    }
+    val hookLine = hookSelection?.text ?: remember(window, guidanceVoice, gender, synthesis.todayPhaseIndex, lang) {
         MyMoonK10gCopy.heroHook(window, guidanceVoice, gender, synthesis.todayPhaseIndex, lang)
     }
     val alignmentPercent = remember(evaluation.ymdStorage, nowMillis, synthesis.resonanceScorePercent) {
@@ -69,9 +99,26 @@ fun MyMoonHeroSection(
     } else {
         "${k10bCopy.birthAlignmentLabel} · $alignmentPercent%"
     }
-    val guidanceLine = remember(copy, synthesis.horoscopeIndex, pureAstronomy) {
+    val themeSelection = remember(dailyContext, synthesis.todayPhaseIndex, lang, pureAstronomy, copyCoreStore) {
+        if (pureAstronomy || dailyContext == null) null else {
+            val counts = copyCoreStore?.recent14dCounts(dailyContext.localEpochDay) ?: TagWindowCounts.EMPTY
+            selectTheme(
+                phaseIndex = synthesis.todayPhaseIndex, context = dailyContext, lang = lang,
+                recentIds = copyCoreStore?.recentIdsExcludingToday(CopySurface.THEMES, dailyContext.localEpochDay).orEmpty(),
+                avoidForms = copyCoreStore?.avoidForms(CopySurface.THEMES, dailyContext.localEpochDay).orEmpty(),
+                learning = copyCoreStore?.loadLearningProfile(),
+                recentForms14d = counts.forms, recentAxes14d = counts.axes, total14d = counts.total,
+            )
+        }
+    }
+    LaunchedEffect(dailyContext?.localEpochDay, themeSelection?.id) {
+        val ctx = dailyContext ?: return@LaunchedEffect
+        val sel = themeSelection ?: return@LaunchedEffect
+        copyCoreStore?.recordExposure(CopySurface.THEMES, sel.id, sel.form, sel.axis, sel.tone, ctx.localEpochDay)
+    }
+    val guidanceLine = themeSelection?.text ?: remember(copy, synthesis.todayPhaseIndex, pureAstronomy) {
         if (pureAstronomy || copy == null || copy.horoscopeThemes.isEmpty()) ""
-        else copy.horoscopeThemes[synthesis.horoscopeIndex % copy.horoscopeThemes.size]
+        else copy.horoscopeThemes[((synthesis.todayPhaseIndex % copy.horoscopeThemes.size) + copy.horoscopeThemes.size) % copy.horoscopeThemes.size]
     }
     val lunarDayCaption = remember(copy, synthesis.lunarDay) {
         copy?.let { String.format(Locale.US, it.passportLunarDayTemplate, synthesis.lunarDay) }.orEmpty()

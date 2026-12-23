@@ -1,26 +1,32 @@
 package app.lunarium.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.data.CopyCoreStore
 import app.lunarium.data.LunarJournalEntry
 import app.lunarium.domain.astronomy.*
+import app.lunarium.domain.copy.CopyLearningProfile
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.MyMoonK10cVerdictCopy
+import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.localeFor
 import app.lunarium.ui.i18n.myMoonK10CopyFor
 import app.lunarium.ui.i18n.myMoonK10cCopyFor
@@ -41,9 +47,18 @@ fun MyMoonLunarPatternCard(
     calibrationHistory: List<LunarCalibrationSnapshot> = emptyList(),
     @Suppress("UNUSED_PARAMETER") pureAstronomy: Boolean = false,
 ) {
+    val context = LocalContext.current
     val k10cCopy = remember(lang) { myMoonK10cCopyFor(lang) }
     val k10Copy = remember(lang) { myMoonK10CopyFor(lang) }
     val locale = remember(lang) { localeFor(lang) }
+    val learningInsight = remember(context, lang, entries.size, calibrationHistory.size) {
+        val summary = CopyCoreStore(context).loadLearningProfile().summarize()
+        if (summary.totalSignals >= CopyLearningProfile.MIN_SUMMARY_SIGNALS) {
+            MyMoonK10gCopy.formatLearningInsight(summary, lang)
+        } else {
+            null
+        }
+    }
 
     val pattern = remember(entries, calibrationHistory) {
         val journalObs = entries.map { entry ->
@@ -117,6 +132,23 @@ fun MyMoonLunarPatternCard(
                 if (dominantMood != null) {
                     val moodLabel = k10Copy.moodLabels[dominantMood.name] ?: dominantMood.name
                     Text(String.format(locale, k10cCopy.patternDominantMoodTemplate, moodLabel), color = LunariumColors.AccentGold, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+
+            if (!learningInsight.isNullOrBlank()) {
+                Surface(
+                    color = textPalette.insetSurface,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.75.dp, LunariumColors.AccentGold.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = learningInsight,
+                        color = textPalette.secondary,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+                    )
                 }
             }
         }

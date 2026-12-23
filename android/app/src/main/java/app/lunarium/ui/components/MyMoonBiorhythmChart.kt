@@ -202,15 +202,22 @@ private fun DrawScope.drawWaveFillAndStroke(points: List<Offset>, plot: BioChart
 
 private fun DrawScope.drawZeroCrossingDots(curve: List<Float>, points: List<Offset>, plot: BioChartPlot, color: Color, dotFillColor: Color) {
     if (curve.size < 2 || points.size != curve.size) return
-    for (i in 0 until curve.lastIndex) {
-        val v0 = curve[i]
-        val v1 = curve[i + 1]
-        val crosses = (v0 <= 0f && v1 > 0f) || (v0 >= 0f && v1 < 0f) || abs(v0) < 0.06f
-        if (!crosses) continue
-        val denom = (v0 - v1)
-        val frac = if (abs(v0) < 0.06f || abs(denom) < 1e-4f) 0f else (v0 / denom).coerceIn(0f, 1f)
-        val zx = points[i].x + (points[i + 1].x - points[i].x) * frac
-        val pt = Offset(zx, plot.midY)
+    for (i in curve.indices) {
+        val prev = curve.getOrNull(i - 1)
+        val cur = curve[i]
+        val next = curve.getOrNull(i + 1)
+        if (!BiorhythmClassicAnalyzer.isCriticalPoint(prev, cur, next)) continue
+        val pt = when {
+            next != null && cur * next < 0f && abs(cur - next) > 1e-4f -> {
+                val frac = (cur / (cur - next)).coerceIn(0f, 1f)
+                Offset(points[i].x + (points[i + 1].x - points[i].x) * frac, plot.midY)
+            }
+            prev != null && prev * cur < 0f && abs(prev - cur) > 1e-4f -> {
+                val frac = (prev / (prev - cur)).coerceIn(0f, 1f)
+                Offset(points[i - 1].x + (points[i].x - points[i - 1].x) * frac, plot.midY)
+            }
+            else -> Offset(points[i].x, plot.midY)
+        }
         drawCircle(color = dotFillColor, radius = 3.8.dp.toPx(), center = pt)
         drawCircle(color = color, radius = 3.1.dp.toPx(), center = pt, style = Stroke(1.4.dp.toPx()))
     }

@@ -1,0 +1,306 @@
+package app.lunarium.ui.i18n
+
+import app.lunarium.domain.copy.CopySpeechForm
+import app.lunarium.domain.copy.CopySpeechForm.ANTI_ADVICE
+import app.lunarium.domain.copy.CopySpeechForm.CONCRETE_IMAGE
+import app.lunarium.domain.copy.CopySpeechForm.CONTRAST
+import app.lunarium.domain.copy.CopySpeechForm.MICRO_ACTION
+import app.lunarium.domain.copy.CopySpeechForm.OBSERVATION
+import app.lunarium.domain.copy.CopySpeechForm.QUESTION
+import app.lunarium.domain.copy.CycleTrigger
+import app.lunarium.domain.copy.CycleTrigger.EMOTIONAL
+import app.lunarium.domain.copy.CycleTrigger.INTELLECTUAL
+import app.lunarium.domain.copy.CycleTrigger.PHYSICAL
+import app.lunarium.domain.copy.CycleTrigger.SKY_PHASE
+import app.lunarium.domain.copy.EnergyPolarity
+import app.lunarium.domain.copy.EnergyPolarity.RESTORE
+import app.lunarium.domain.copy.EnergyPolarity.RISE
+import app.lunarium.domain.copy.EnergyPolarity.STEADY
+import app.lunarium.domain.copy.LifeAxis
+import app.lunarium.domain.copy.LifeAxis.BODY_RHYTHM
+import app.lunarium.domain.copy.LifeAxis.BONDS_WARMTH
+import app.lunarium.domain.copy.LifeAxis.BOUNDARIES_SILENCE
+import app.lunarium.domain.copy.LifeAxis.ORDER_CLOSURE
+import app.lunarium.domain.copy.LifeAxis.PERSPECTIVE_TIME
+import app.lunarium.domain.copy.LifeAxis.WORK_FOCUS
+import app.lunarium.domain.copy.TaggedCopyLine
+import app.lunarium.domain.copy.ToneRegister
+import app.lunarium.domain.copy.ToneRegister.FOCUSED
+import app.lunarium.domain.copy.ToneRegister.PRECISE
+import app.lunarium.domain.copy.ToneRegister.WARM
+
+private fun pt(id: String, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister, k: PushEventKind? = null) =
+    PushTitleLine(id, t, f, a, tn, k)
+
+private fun pb(id: String, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister, tr: CycleTrigger, p: EnergyPolarity) =
+    TaggedCopyLine(id, t, f, a, tn, tr, p)
+
+private fun pe(id: String, k: PushEventKind, t: String, f: CopySpeechForm, a: LifeAxis, tn: ToneRegister) =
+    PushEventLine(id, k, t, f, a, tn)
+
+/** RU push pools: 36 personal titles, 72 personal bodies (Rhythm-safe), 18 Science titles, 36 Science bodies, 12 event titles, 36 event bodies. */
+internal val PUSH_COPY_POOL_RU = PushCopyPool(
+    personalTitles = listOf(
+        pt("ru_t01", "Ритм дня", OBSERVATION, BODY_RHYTHM, WARM),
+        pt("ru_t02", "Фокус утра", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pt("ru_t03", "Тихий ориентир", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        pt("ru_t04", "Одна точка опоры", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("ru_t05", "Тон дня", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("ru_t06", "Широкий кадр", CONTRAST, PERSPECTIVE_TIME, PRECISE),
+        pt("ru_t07", "Заметка о темпе", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("ru_t08", "Куда уйдёт внимание", QUESTION, WORK_FOCUS, PRECISE),
+        pt("ru_t09", "Бережная пауза", ANTI_ADVICE, BOUNDARIES_SILENCE, WARM),
+        pt("ru_t10", "Чистый край", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pt("ru_t11", "Живой отклик", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("ru_t12", "На дистанции недели", CONTRAST, PERSPECTIVE_TIME, FOCUSED),
+        pt("ru_t13", "Телесный ритм", OBSERVATION, BODY_RHYTHM, WARM),
+        pt("ru_t14", "Главный шаг", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pt("ru_t15", "Пространство тишины", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pt("ru_t16", "Закрыть лишнее", MICRO_ACTION, ORDER_CLOSURE, PRECISE),
+        pt("ru_t17", "Тепло в разговоре", OBSERVATION, BONDS_WARMTH, WARM),
+        pt("ru_t18", "Угол обзора", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pt("ru_t19", "Ровное дыхание", MICRO_ACTION, BODY_RHYTHM, WARM),
+        pt("ru_t20", "Не распыляйтесь", ANTI_ADVICE, WORK_FOCUS, FOCUSED),
+        pt("ru_t21", "Граница дня", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+        pt("ru_t22", "Один хвост", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("ru_t23", "Кто рядом", QUESTION, BONDS_WARMTH, WARM),
+        pt("ru_t24", "Время не спорит", CONTRAST, PERSPECTIVE_TIME, WARM),
+        pt("ru_t25", "Состояние опоры", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("ru_t26", "Чистый черновик", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pt("ru_t27", "Без лишнего шума", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pt("ru_t28", "Поставить точку", MICRO_ACTION, ORDER_CLOSURE, FOCUSED),
+        pt("ru_t29", "Слово к месту", MICRO_ACTION, BONDS_WARMTH, WARM),
+        pt("ru_t30", "Горизонт дня", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM),
+        pt("ru_t31", "Утро без спешки", CONTRAST, BODY_RHYTHM, WARM),
+        pt("ru_t32", "Работа в глубину", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pt("ru_t33", "Личное пространство", QUESTION, BOUNDARIES_SILENCE, WARM),
+        pt("ru_t34", "Ясный порядок", OBSERVATION, ORDER_CLOSURE, PRECISE),
+        pt("ru_t35", "Тёплая мера", CONTRAST, BONDS_WARMTH, WARM),
+        pt("ru_t36", "Медленный взгляд", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+    ),
+    personalBodies = listOf(
+        // WORK_FOCUS (12: 6 forms x 2)
+        pb("ru_b01", "Ясность сегодня рождается из одного завершённого блока работы, а не из десяти начатых.", OBSERVATION, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b02", "Ум сегодня хорошо держит тонкие связи: самое время разобрать задачу, которую откладывали.", OBSERVATION, WORK_FOCUS, FOCUSED, INTELLECTUAL, RISE),
+        pb("ru_b03", "Какая одна задача принесёт больше всего облегчения, если закрыть её до вечера?", QUESTION, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b04", "Какому делу вы сейчас отдаёте внимание просто по инерции, а не по ценности?", QUESTION, WORK_FOCUS, WARM, SKY_PHASE, RESTORE),
+        pb("ru_b05", "Начните с самого короткого черновика: двадцать пять минут без уведомлений сдвинут всё с места.", MICRO_ACTION, WORK_FOCUS, FOCUSED, INTELLECTUAL, RISE),
+        pb("ru_b06", "Выпишите три опоры дня на лист и спрячьте остальной список до завтра.", MICRO_ACTION, WORK_FOCUS, PRECISE, PHYSICAL, STEADY),
+        pb("ru_b07", "Не пытайтесь сразу довести работу до блеска: сегодня важнее сам рабочий контур.", ANTI_ADVICE, WORK_FOCUS, PRECISE, INTELLECTUAL, RESTORE),
+        pb("ru_b08", "Не берите на себя новое согласование, пока не завершён текущий этап.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_b09", "Чистый стол и одна открытая вкладка задают темп лучше любого плана.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, INTELLECTUAL, RISE),
+        pb("ru_b10", "Карандашная линия сначала тонкая и смелая, и только потом её обводят тушью.", CONCRETE_IMAGE, WORK_FOCUS, WARM, SKY_PHASE, STEADY),
+        pb("ru_b11", "Скорость обещает многое, но сегодня именно точный ритм экономит больше часов.", CONTRAST, WORK_FOCUS, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b12", "Меньше суеты на старте означает больше запаса к вечеру.", CONTRAST, WORK_FOCUS, WARM, PHYSICAL, RESTORE),
+        // BODY_RHYTHM (12)
+        pb("ru_b13", "Телесный ритм просит ровной подачи нагрузки: резкие рывки сегодня быстро заберут ресурс.", OBSERVATION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("ru_b14", "Запас движения сегодня откликается на мягкий разгон: начните с ходьбы или растяжки.", OBSERVATION, BODY_RHYTHM, FOCUSED, PHYSICAL, RISE),
+        pb("ru_b15", "Что в вашем самочувствии сейчас просит паузы раньше, чем это заметит голова?", QUESTION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("ru_b16", "Когда вы в последний раз ели и пили воду без экрана перед глазами?", QUESTION, BODY_RHYTHM, PRECISE, PHYSICAL, STEADY),
+        pb("ru_b17", "Сделайте десять медленных выдохов у открытого окна, прежде чем браться за дела.", MICRO_ACTION, BODY_RHYTHM, WARM, PHYSICAL, RESTORE),
+        pb("ru_b18", "Пройдитесь быстрым шагом пятнадцать минут: смена картинки снимет внутреннее напряжение.", MICRO_ACTION, BODY_RHYTHM, FOCUSED, PHYSICAL, RISE),
+        pb("ru_b19", "Не подменяйте отдых бесконечной лентой: тело восстанавливается в тишине и движении.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, PHYSICAL, RESTORE),
+        pb("ru_b20", "Не меряйте сегодняшний день вчерашним максимумом: ритм волнообразен по природе.", ANTI_ADVICE, BODY_RHYTHM, WARM, SKY_PHASE, STEADY),
+        pb("ru_b21", "Стакан прохладной воды утром срабатывает тише кофе, но ровнее держит тонус.", CONCRETE_IMAGE, BODY_RHYTHM, WARM, PHYSICAL, STEADY),
+        pb("ru_b22", "Как маятник в покое, день набирает амплитуду только из ровного дыхания.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, PHYSICAL, RISE),
+        pb("ru_b23", "Раньше лечь сегодня даст больше, чем ещё один поздний час у экрана.", CONTRAST, BODY_RHYTHM, PRECISE, PHYSICAL, RESTORE),
+        pb("ru_b24", "Чёткое чередование работы и пауз бережёт ресурс лучше, чем один долгий рывок.", CONTRAST, BODY_RHYTHM, FOCUSED, PHYSICAL, STEADY),
+        // BONDS_WARMTH (12)
+        pb("ru_b25", "Эмоциональный фон сегодня особенно чутко считывает тон — слова значат чуть больше обычного.", OBSERVATION, BONDS_WARMTH, WARM, EMOTIONAL, STEADY),
+        pb("ru_b26", "В разговорах сегодня легче договориться напрямую, без длинных предисловий.", OBSERVATION, BONDS_WARMTH, PRECISE, EMOTIONAL, RISE),
+        pb("ru_b27", "Кому давно хочется сказать короткое спасибо без повода и длинной переписки?", QUESTION, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("ru_b28", "Что изменится в важном диалоге, если сначала дослушать, а потом формулировать ответ?", QUESTION, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b29", "Напишите одно тёплое сообщение близкому человеку — без вопроса, просто как знак присутствия.", MICRO_ACTION, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("ru_b30", "Если разговор зашёл в круг, предложите вернуться к нему после короткой прогулки.", MICRO_ACTION, BONDS_WARMTH, PRECISE, EMOTIONAL, RESTORE),
+        pb("ru_b31", "Не доказывайте правоту там, где достаточно просто обозначить свою позицию.", ANTI_ADVICE, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b32", "Не угадывайте чужие ожидания в тишине — спокойный вопрос снимет лишнее напряжение.", ANTI_ADVICE, BONDS_WARMTH, WARM, EMOTIONAL, RESTORE),
+        pb("ru_b33", "Тёплая кружка на общем столе говорит о внимании яснее длинных объяснений.", CONCRETE_IMAGE, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        pb("ru_b34", "Два голоса звучат чисто, когда между фразами остаётся воздух.", CONCRETE_IMAGE, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b35", "Одно честное слово сегодня весит больше десятка вежливых обещаний.", CONTRAST, BONDS_WARMTH, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b36", "Мягкость в тоне не отменяет твёрдости в решении: сегодня их легко соединить.", CONTRAST, BONDS_WARMTH, WARM, EMOTIONAL, RISE),
+        // BOUNDARIES_SILENCE (12)
+        pb("ru_b37", "Чувствительность к шуму сегодня выше обычной: тихие отрезки дня вернут ясность быстрее советов.", OBSERVATION, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, RESTORE),
+        pb("ru_b38", "Ясно названный предел сегодня воспринимается спокойно и экономит обоим время.", OBSERVATION, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("ru_b39", "На какую просьбу сегодня честнее ответить «не сейчас», чем копить тихое раздражение?", QUESTION, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, RESTORE),
+        pb("ru_b40", "Сколько минут полной тишины вам нужно, чтобы вернуть свой собственный ритм?", QUESTION, BOUNDARIES_SILENCE, WARM, SKY_PHASE, RESTORE),
+        pb("ru_b41", "Оставьте телефон экраном вниз на двадцать минут и просто посмотрите на дневной свет.", MICRO_ACTION, BOUNDARIES_SILENCE, WARM, PHYSICAL, RESTORE),
+        pb("ru_b42", "Заранее закройте один час в календаре под себя и не заполняйте его мелкими поручениями.", MICRO_ACTION, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("ru_b43", "Не оправдывайтесь за право на паузу — короткого спокойного ответа достаточно.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b44", "Не открывайте рабочие чаты в первую минуту после пробуждения.", ANTI_ADVICE, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, RISE),
+        pb("ru_b45", "Закрытая дверь комнаты меняет атмосферу тише, чем любая долгая беседа.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_b46", "Пауза между нотами — не пустота, а то, благодаря чему слышна сама мелодия.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM, EMOTIONAL, RESTORE),
+        pb("ru_b47", "Короткое прямое «нет» сегодня оберегает вечер лучше, чем половинчатое «постараюсь».", CONTRAST, BOUNDARIES_SILENCE, PRECISE, EMOTIONAL, STEADY),
+        pb("ru_b48", "Чужая срочность не всегда становится вашей задачей.", CONTRAST, BOUNDARIES_SILENCE, FOCUSED, INTELLECTUAL, RISE),
+        // ORDER_CLOSURE (12)
+        pb("ru_b49", "День хорошо подходит для завершения хвостов: закрытые мелочи заметно освобождают голову.", OBSERVATION, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, STEADY),
+        pb("ru_b50", "Всё, что давно висит в воздухе, сегодня проще назвать по имени и убрать в архив.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_b51", "Какая незавершённая мелочь тихо забирает у вас больше всего мыслей?", QUESTION, ORDER_CLOSURE, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b52", "Что можно смело вычеркнуть сегодня без потери качества недели?", QUESTION, ORDER_CLOSURE, FOCUSED, SKY_PHASE, RESTORE),
+        pb("ru_b53", "Выберите одно старое письмо или файл и доведите его до конца за десять минут.", MICRO_ACTION, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, RISE),
+        pb("ru_b54", "Уберите со стола всё лишнее, кроме того, что понадобится до конца вечера.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, PHYSICAL, STEADY),
+        pb("ru_b55", "Не затевайте большую перестановку, пока не закрыты два текущих обещания.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, INTELLECTUAL, RESTORE),
+        pb("ru_b56", "Не храните в памяти то, что можно спокойно перенести в одну короткую заметку.", ANTI_ADVICE, ORDER_CLOSURE, WARM, INTELLECTUAL, STEADY),
+        pb("ru_b57", "Аккуратно сложенная стопка бумаг даёт ощущение завершённости без лишних слов.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, PHYSICAL, STEADY),
+        pb("ru_b58", "Окно закрывается с тихим щелчком, и в комнате сразу становится спокойнее.", CONCRETE_IMAGE, ORDER_CLOSURE, WARM, EMOTIONAL, RESTORE),
+        pb("ru_b59", "Один закрытый вопрос успокаивает сильнее, чем три блестящих новых плана.", CONTRAST, ORDER_CLOSURE, FOCUSED, INTELLECTUAL, RISE),
+        pb("ru_b60", "Ясная дата и ответственный экономят больше нервов, чем самые добрые намерения.", CONTRAST, ORDER_CLOSURE, PRECISE, INTELLECTUAL, STEADY),
+        // PERSPECTIVE_TIME (12)
+        pb("ru_b61", "То, что кажется срочным вблизи, на горизонте месяца легко раскладывается по местам.", OBSERVATION, PERSPECTIVE_TIME, WARM, SKY_PHASE, STEADY),
+        pb("ru_b62", "Сейчас удачный момент сверить курс: не слишком ли быстро вы идёте мимо главного?", OBSERVATION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, RISE),
+        pb("ru_b63", "Будет ли эта мелкая тревога заметна через семь дней?", QUESTION, PERSPECTIVE_TIME, PRECISE, EMOTIONAL, RESTORE),
+        pb("ru_b64", "Какое решение последних недель уже подтвердило себя делом?", QUESTION, PERSPECTIVE_TIME, WARM, SKY_PHASE, RISE),
+        pb("ru_b65", "Отложите окончательный вывод до утра и запишите лишь сухие факты текущего дня.", MICRO_ACTION, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, RESTORE),
+        pb("ru_b66", "Сверьте календарь на следующую неделю и оставьте в нём один свободный вечер.", MICRO_ACTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_b67", "Не требуйте ответа прямо сейчас от вопроса, которому нужно пару спокойных дней.", ANTI_ADVICE, PERSPECTIVE_TIME, WARM, SKY_PHASE, RESTORE),
+        pb("ru_b68", "Не путайте плотное расписание со смыслом проведённого времени.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b69", "Река меняет русло не одним порывом, а незаметным ровным течением.", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM, SKY_PHASE, STEADY),
+        pb("ru_b70", "Длинный вечерний свет смягчает углы и помогает увидеть форму всего дня целиком.", CONCRETE_IMAGE, PERSPECTIVE_TIME, WARM, EMOTIONAL, RISE),
+        pb("ru_b71", "Спешка сжимает выбор до двух крайностей, а пауза возвращает третью дорогу.", CONTRAST, PERSPECTIVE_TIME, PRECISE, INTELLECTUAL, STEADY),
+        pb("ru_b72", "Маленький устойчивый шаг сегодня обгоняет редкий большой рывок через месяц.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, PHYSICAL, RISE),
+    ),
+    scienceTitles = listOf(
+        pt("ru_st01", "Астрономическая сводка", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pt("ru_st02", "Фаза и освещённость", OBSERVATION, WORK_FOCUS, PRECISE),
+        pt("ru_st03", "Наблюдения вечера", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE),
+        pt("ru_st04", "Геометрия орбиты", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pt("ru_st05", "Свет и тень диска", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        pt("ru_st06", "Дистанция до Земли", OBSERVATION, PERSPECTIVE_TIME, FOCUSED),
+        pt("ru_st07", "Лунный цикл сегодня", OBSERVATION, BODY_RHYTHM, PRECISE),
+        pt("ru_st08", "Линия терминатора", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pt("ru_st09", "Угловой диаметр", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pt("ru_st10", "Оптический ориентир", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pt("ru_st11", "Факты неба", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pt("ru_st12", "Сравнение с прошлым циклом", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pt("ru_st13", "Синодический отсчёт", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pt("ru_st14", "Угол элонгации", OBSERVATION, WORK_FOCUS, PRECISE),
+        pt("ru_st15", "Небесная механика", CONTRAST, PERSPECTIVE_TIME, PRECISE),
+        pt("ru_st16", "Заметка наблюдателя", MICRO_ACTION, BODY_RHYTHM, FOCUSED),
+        pt("ru_st17", "Точка на орбите", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pt("ru_st18", "Контраст рельефа", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+    ),
+    scienceBodies = listOf(
+        // 36 strictly scientific observations (6 per CopySpeechForm)
+        pb("ru_s01", "Сейчас {phase}: освещённость диска {illum}, {day}-е лунные сутки (возраст {age} сут.).", OBSERVATION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s02", "Расстояние до Луны сегодня около {dist} км, видимый угловой диаметр — {diam}′.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s03", "На {day}-е сутки синодического цикла освещено {illum} видимого полушария.", OBSERVATION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s04", "Средний угол элонгации сейчас близок к {elong}, фаза — {phase}.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s05", "Возраст Луны достиг {age} сут. из среднего синодического периода 29,53 сут.", OBSERVATION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s06", "Диск освещён на {illum} при геоцентрическом расстоянии {dist} км.", OBSERVATION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s07", "Отклонение от среднего расстояния (384 400 км) задаёт текущий диаметр {diam}′ при {dist} км.", CONTRAST, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s08", "На стыке фазы «{phase}» освещённость {illum} меняется быстрее около четвертей, чем у сизигий.", CONTRAST, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s09", "Перигей (около 356 500 км) и апогей (406 700 км) заметно отличаются от текущих {dist} км.", CONTRAST, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s10", "Видимый размер {diam}′ колеблется примерно на 14% за аномалистический месяц.", CONTRAST, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s11", "Солнечный свет падает под косым углом к поверхности, поэтому при {illum} рельеф контрастнее полнолуния.", CONTRAST, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s12", "Сидерический месяц (27,32 сут.) короче синодического (29,53 сут.); сегодня {day}-й день от новолуния.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s13", "Вдоль терминатора при фазе «{phase}» тени кратеров тянутся длинными клиньями по рельефу.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s14", "Даже при {illum} тёмная часть диска иногда заметна за счёт света, отражённого Землёй.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s15", "При расстоянии {dist} км световой луч от лунной поверхности доходит до Земли чуть быстрее 1,4 секунды.", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s16", "Ось либрации слегка поворачивает край диска, открывая узкие полосы обратной стороны у лимба.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s17", "На {day}-е сутки линия света и тени проходит над гладкими базальтовыми равнинами и валами кратеров.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s18", "Угловой размер {diam}′ почти равен видимому диаметру Солнца — отсюда возможны полные затмения.", CONCRETE_IMAGE, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s19", "Замечаете ли вы сдвиг положения Луны примерно на 13° к востоку между соседними вечерами?", QUESTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s20", "Меняется ли высота диска над горизонтом в одно и то же время при элонгации {elong}?", QUESTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s21", "Удаётся ли различить границу морей и материков при освещённости {illum} невооружённым глазом?", QUESTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s22", "Видно ли пепельное свечение неосвещённой части диска на сумеречном небе сегодня?", QUESTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s23", "Сравнивали ли вы видимый диаметр {diam}′ у горизонта и высоко в небе на одной руке?", QUESTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s24", "Насколько сместится терминатор за сутки от нынешних {age} сут. возраста цикла?", QUESTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s25", "Наведите бинокль вдоль терминатора при {illum} — так видны ступени валов и центральные горки.", MICRO_ACTION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s26", "Отметьте время выхода Луны над горизонтом и сравните его завтра: оно сдвинется примерно на 50 минут.", MICRO_ACTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s27", "Запишите текущую дистанцию {dist} км, чтобы сравнить её с ближайшей датой перигея или апогея.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s28", "Оцените фазу «{phase}» в сумерках, пока фон неба ещё тёмно-синий: контраст моря выше.", MICRO_ACTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s29", "Сфотографируйте диск с фиксированной выдержкой при {illum} и сопоставьте серию через неделю.", MICRO_ACTION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s30", "Проверьте положение ярких кратеров у самой линии тени — при возрасте {age} сут. они меняют вид каждый час.", MICRO_ACTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s31", "Фаза «{phase}» не зависит от земной тени — за исключением редких лунных затмений в узлах орбиты.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s32", "Тёмной стороны в постоянном смысле нет: при {illum} обратное полушарие тоже получает солнечный свет.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s33", "Иллюзия огромного диска у горизонта связана с восприятием, а фактический размер равен {diam}′.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s34", "Перемена дистанции до {dist} км меняет яркость и угловой размер, но не сбивает ритм смены фаз.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s35", "Приливное влияние зависит от гравитации и выравнивания Солнца и Земли, а не от цвета неба.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s36", "На {day}-е сутки наблюдатель в обоих полушариях видит одну и ту же фазу, но повёрнутую под разным углом.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s37", "Видимая яркость поверхности меняется при {illum} непропорционально доле освещённой площади диска.", OBSERVATION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s38", "Среднее альбедо лунного реголита около 0,12 — примерно как у выветренного асфальта.", OBSERVATION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s39", "Плоскость лунной орбиты наклонена к эклиптике примерно на 5,1°, поэтому затмения бывают не каждый месяц.", OBSERVATION, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s40", "Один полный оборот вокруг собственной оси длится 27,32 сут., совпадая с сидерическим месяцем.", OBSERVATION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s41", "При элонгации {elong} солнечный ветер пересекает лунную поверхность почти без магнитной защиты.", OBSERVATION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s42", "Температура поверхности скачет сильнее всего вблизи терминатора: от +120 °C на свету до −170 °C в тени.", CONTRAST, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s43", "В сравнении с Землёй масса Луны меньше примерно в 81 раз, но приливы всё равно задают ритм океанам.", CONTRAST, PERSPECTIVE_TIME, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s44", "Светлые материки покрыты кратерами плотнее, чем тёмные базальтовые моря возраста 3–4 млрд лет.", CONTRAST, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s45", "Атмосферного рассеяния на Луне нет, поэтому граница тени при {illum} выглядит абсолютно резкой.", CONTRAST, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s46", "Разница между видимым размером в перигее и апогее заметнее на снимках, чем в памяти наблюдателя.", CONTRAST, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s47", "Солнечный блик от пористого реголита делает полнолуние примерно в десять раз ярче четверти.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s48", "Светлые лучи кратера Тихо тянутся через полдиска поверх более старых лавовых равнин.", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s49", "При фазе «{phase}» узкие гребни гор у линии света иногда видны как отдельные светящиеся точки.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s50", "Следы астронавтов и старых аппаратов на поверхности сохраняются миллионы лет без ветра и дождя.", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s51", "Угловая скорость движения среди звёзд составляет около половины градуса в час — примерно диаметр диска.", CONCRETE_IMAGE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s52", "Замечаете ли вы сдвиг тени внутри крупных кратеров при сравнении утреннего и вечернего вида?", QUESTION, WORK_FOCUS, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s53", "Сколько секунд нужно, чтобы диск целиком ушёл за линию горизонта на вашей широте?", QUESTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s54", "Сравнивали ли вы яркость неба рядом с Луной при {illum} и в новолуние?", QUESTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s55", "Заметна ли разница в оттенке диска, пока он низко над горизонтом и проходит плотный слой воздуха?", QUESTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s56", "Удаётся ли найти Море Спокойствия и Океан Бурь без оптических подсказок при {illum}?", QUESTION, ORDER_CLOSURE, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s57", "Прикройте диск вытянутым мизинцем: его угловой размер {diam}′ всегда меньше ширины ногтя.", MICRO_ACTION, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s58", "Для снимков рельефа снизьте экспозицию вручную — автоматика почти всегда пересвечивает моря.", MICRO_ACTION, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s59", "Зафиксируйте высоту диска в кулаках над горизонтом и повторите измерение через три дня.", MICRO_ACTION, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s60", "Найдите ближайшую яркую звезду рядом с диском: через сутки Луна заметно уйдёт от неё к востоку.", MICRO_ACTION, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s61", "Дайте глазам пять минут привыкнуть к темноте перед тем, как разглядывать края лимба.", MICRO_ACTION, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s62", "Термин «голубая Луна» обозначает лишь второе полнолуние в календарном месяце, а не цвет диска.", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s63", "На видимой стороне в сухую погоду нет «сияния» от воды: моря — это застывший базальт.", ANTI_ADVICE, ORDER_CLOSURE, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s64", "Смена лунных суток ({day}-е) не задаёт погоду на планете, но определяет условия наблюдения неба.", ANTI_ADVICE, BODY_RHYTHM, PRECISE, SKY_PHASE, STEADY),
+        pb("ru_s65", "Даже при {dist} км гравитация Земли удерживает синхронное вращение, но сама Луна медленно отдаляется.", ANTI_ADVICE, WORK_FOCUS, FOCUSED, SKY_PHASE, STEADY),
+        pb("ru_s66", "Короткое свечение вокруг диска в дымке создают кристаллы льда в атмосфере Земли, а не сама Луна.", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE, SKY_PHASE, STEADY),
+    ),
+    eventTitles = listOf(
+        pt("ru_et01", "Полнолуние", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.FULL_MOON),
+        pt("ru_et02", "Пик полного диска", CONCRETE_IMAGE, WORK_FOCUS, WARM, PushEventKind.FULL_MOON),
+        pt("ru_et03", "Полная фаза близко", CONTRAST, BODY_RHYTHM, FOCUSED, PushEventKind.FULL_MOON),
+        pt("ru_et04", "Новолуние", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.NEW_MOON),
+        pt("ru_et05", "Начало нового цикла", CONCRETE_IMAGE, ORDER_CLOSURE, WARM, PushEventKind.NEW_MOON),
+        pt("ru_et06", "Тёмная фаза", CONTRAST, BOUNDARIES_SILENCE, FOCUSED, PushEventKind.NEW_MOON),
+        pt("ru_et07", "Лунное затмение", OBSERVATION, PERSPECTIVE_TIME, PRECISE, PushEventKind.LUNAR_ECLIPSE),
+        pt("ru_et08", "Тень Земли на диске", CONCRETE_IMAGE, WORK_FOCUS, PRECISE, PushEventKind.LUNAR_ECLIPSE),
+        pt("ru_et09", "Затмение в календаре", CONTRAST, ORDER_CLOSURE, FOCUSED, PushEventKind.LUNAR_ECLIPSE),
+        pt("ru_et10", "Ваш лунный возврат", OBSERVATION, BODY_RHYTHM, WARM, PushEventKind.LUNAR_RETURN),
+        pt("ru_et11", "Фаза дня рождения", CONCRETE_IMAGE, PERSPECTIVE_TIME, PRECISE, PushEventKind.LUNAR_RETURN),
+        pt("ru_et12", "Личная точка цикла", CONTRAST, ORDER_CLOSURE, FOCUSED, PushEventKind.LUNAR_RETURN),
+    ),
+    eventBodies = listOf(
+        // FULL_MOON (9)
+        pe("ru_e01", PushEventKind.FULL_MOON, "Полнолуние наступит {lead} — точный пик освещённости диска в {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e02", PushEventKind.FULL_MOON, "Полный диск выходит на максимум {lead}: астрономический пик ожидается {when}.", OBSERVATION, BODY_RHYTHM, WARM),
+        pe("ru_e03", PushEventKind.FULL_MOON, "Свет отражается от всего видимого полушария ({lead}). Точное время: {when}.", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pe("ru_e04", PushEventKind.FULL_MOON, "Полнолуние выровняет Землю между Солнцем и Луной {lead} ({when}).", CONTRAST, ORDER_CLOSURE, PRECISE),
+        pe("ru_e05", PushEventKind.FULL_MOON, "Если небо чистое, отметьте восход полного диска на закате. Пик — {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pe("ru_e06", PushEventKind.FULL_MOON, "Максимум цикла уже рядом: {lead}, точный момент — {when}.", QUESTION, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e07", PushEventKind.FULL_MOON, "Контраст кратеров в полнолуние минимален, зато светлы лучи молодых ударных бассейнов. Пик: {when} ({lead}).", ANTI_ADVICE, WORK_FOCUS, PRECISE),
+        pe("ru_e08", PushEventKind.FULL_MOON, "Середина синодического месяца наступит {when} ({lead}).", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pe("ru_e09", PushEventKind.FULL_MOON, "Ровный серебристый диск без длинных теней — пик {lead}, {when}.", CONCRETE_IMAGE, BODY_RHYTHM, WARM),
+        // NEW_MOON (9)
+        pe("ru_e10", PushEventKind.NEW_MOON, "Новолуние наступит {lead} — точный момент соединения в {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e11", PushEventKind.NEW_MOON, "Отсчёт нового синодического цикла откроется {lead}: расчётный пик {when}.", OBSERVATION, ORDER_CLOSURE, FOCUSED),
+        pe("ru_e12", PushEventKind.NEW_MOON, "Тёмное небо без лунной засветки идеально для звёзд. Новолуние — {when} ({lead}).", CONCRETE_IMAGE, BOUNDARIES_SILENCE, WARM),
+        pe("ru_e13", PushEventKind.NEW_MOON, "Освещённость падает до нуля перед новым ростом: {lead}, точное время {when}.", CONTRAST, BODY_RHYTHM, PRECISE),
+        pe("ru_e14", PushEventKind.NEW_MOON, "Оставьте пару спокойных минут, чтобы отметить новый рубеж. Пик — {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, WARM),
+        pe("ru_e15", PushEventKind.NEW_MOON, "Тонкий серп покажется лишь через сутки-двое после {when} ({lead}).", ANTI_ADVICE, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e16", PushEventKind.NEW_MOON, "Какой один проект или привычку стоит начать с чистого листа после {when} ({lead})?", QUESTION, ORDER_CLOSURE, WARM),
+        pe("ru_e17", PushEventKind.NEW_MOON, "Новый цикл отсчитывается от {when} ({lead}).", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pe("ru_e18", PushEventKind.NEW_MOON, "Без яркого диска на небе заметнее слабые созвездия. Точный момент — {when} ({lead}).", CONCRETE_IMAGE, BOUNDARIES_SILENCE, PRECISE),
+        // LUNAR_ECLIPSE (9)
+        pe("ru_e19", PushEventKind.LUNAR_ECLIPSE, "Лунное затмение пройдёт {lead}: максимум фазы ожидается {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e20", PushEventKind.LUNAR_ECLIPSE, "Тень Земли пересечёт диск {lead}. Точный расчётный максимум: {when}.", CONCRETE_IMAGE, WORK_FOCUS, PRECISE),
+        pe("ru_e21", PushEventKind.LUNAR_ECLIPSE, "Редкое совпадение полнолуния с узлом орбиты — {lead}, пик {when}.", CONTRAST, ORDER_CLOSURE, FOCUSED),
+        pe("ru_e22", PushEventKind.LUNAR_ECLIPSE, "Для затмения не нужны специальные очки — его можно наблюдать напрямую. Пик: {when} ({lead}).", ANTI_ADVICE, BODY_RHYTHM, PRECISE),
+        pe("ru_e23", PushEventKind.LUNAR_ECLIPSE, "Проверьте прогноз облачности заранее: максимум затмения приходится на {when} ({lead}).", MICRO_ACTION, WORK_FOCUS, FOCUSED),
+        pe("ru_e24", PushEventKind.LUNAR_ECLIPSE, "Изменится ли оттенок диска в вашем часовом поясе около {when} ({lead})?", QUESTION, PERSPECTIVE_TIME, WARM),
+        pe("ru_e25", PushEventKind.LUNAR_ECLIPSE, "Астрономический календарь отмечает лунное затмение на {when} ({lead}).", OBSERVATION, ORDER_CLOSURE, PRECISE),
+        pe("ru_e26", PushEventKind.LUNAR_ECLIPSE, "Прямая линия Солнце — Земля — Луна сложится {lead}, максимум {when}.", CONCRETE_IMAGE, PERSPECTIVE_TIME, FOCUSED),
+        pe("ru_e27", PushEventKind.LUNAR_ECLIPSE, "Лунное затмение видно с любого ночного полушария в момент {when} ({lead}).", OBSERVATION, BOUNDARIES_SILENCE, PRECISE),
+        // LUNAR_RETURN (9)
+        pe("ru_e28", PushEventKind.LUNAR_RETURN, "Луна возвращается в фазу вашего рождения {lead}: точный момент — {when}.", OBSERVATION, BODY_RHYTHM, WARM),
+        pe("ru_e29", PushEventKind.LUNAR_RETURN, "Ваш личный лунный цикл замыкает круг {lead}. Точное совпадение: {when}.", OBSERVATION, PERSPECTIVE_TIME, PRECISE),
+        pe("ru_e30", PushEventKind.LUNAR_RETURN, "Тот же угол между Солнцем и Луной, что и в день рождения, наступит {when} ({lead}).", CONCRETE_IMAGE, ORDER_CLOSURE, PRECISE),
+        pe("ru_e31", PushEventKind.LUNAR_RETURN, "Раз в синодический месяц диск повторяет натальную фазу — ближайший раз {when} ({lead}).", CONTRAST, PERSPECTIVE_TIME, FOCUSED),
+        pe("ru_e32", PushEventKind.LUNAR_RETURN, "Отметьте короткий итог прошедшего месяца перед точкой {when} ({lead}).", MICRO_ACTION, ORDER_CLOSURE, WARM),
+        pe("ru_e33", PushEventKind.LUNAR_RETURN, "Что изменилось с прошлого возврата и что стоит взять с собой дальше? Точка — {when} ({lead}).", QUESTION, PERSPECTIVE_TIME, WARM),
+        pe("ru_e34", PushEventKind.LUNAR_RETURN, "Не ждите внешних фейерверков — это спокойный ориентир календаря на {when} ({lead}).", ANTI_ADVICE, BOUNDARIES_SILENCE, PRECISE),
+        pe("ru_e35", PushEventKind.LUNAR_RETURN, "Личная отметка месяца обновится {lead}, в {when}.", OBSERVATION, WORK_FOCUS, FOCUSED),
+        pe("ru_e36", PushEventKind.LUNAR_RETURN, "Знакомый угол света вернётся на небо {when} ({lead}).", CONCRETE_IMAGE, BODY_RHYTHM, WARM),
+    ),
+)

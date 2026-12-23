@@ -66,7 +66,7 @@ private val RU_K10C_COPY = MyMoonK10cCopy(
     defaultLensLabel = "Фокус вердикта по умолчанию",
     defaultLensHelperCaption = "Задаёт главный акцент вашей дневной сводки в «Моей Луне».",
     genderLabel = "Пол в профиле",
-    genderHelperCaption = "Для более точных выводов, рекомендаций и живого обращения лучше указать пол (хранится только на устройстве)",
+    genderHelperCaption = "Используется только для нейтрального или привычного грамматического обращения — не влияет на содержание советов (хранится только на устройстве)",
     genderSettingsLabels = mapOf(
         ProfileGender.UNSPECIFIED to "Не указан",
         ProfileGender.MALE to "Мужской",
@@ -92,7 +92,7 @@ private val RU_K10C_COPY = MyMoonK10cCopy(
     tarotTapToFold = "Свернуть карту",
     dialogueSectionPrompt = "На чём хочется сфокусироваться сегодня?",
     eveningEchoTitle = "Вечернее эхо",
-    eveningEchoQuestion = "Попало ли ощущение дня?",
+    eveningEchoQuestion = "Совпал ли ориентир с вашим днём?",
     eveningEchoMatchLabels = mapOf(
         EveningEchoMatch.SPOT_ON to "Точно в цель",
         EveningEchoMatch.PARTIAL to "Частично",
@@ -156,7 +156,7 @@ private val EN_K10C_COPY = MyMoonK10cCopy(
     defaultLensLabel = "Default verdict focus",
     defaultLensHelperCaption = "Sets the main lens of your daily summary on My Moon.",
     genderLabel = "Profile gender",
-    genderHelperCaption = "Specify gender for more accurate insights, guidance, and phrasing (stored strictly on-device)",
+    genderHelperCaption = "Used only for phrasing preference — does not affect insight content or accuracy (stored strictly on-device)",
     genderSettingsLabels = mapOf(
         ProfileGender.UNSPECIFIED to "Not set",
         ProfileGender.MALE to "Male",
@@ -182,7 +182,7 @@ private val EN_K10C_COPY = MyMoonK10cCopy(
     tarotTapToFold = "Fold card",
     dialogueSectionPrompt = "Where would you like to focus today?",
     eveningEchoTitle = "Evening Echo",
-    eveningEchoQuestion = "Did today's sense match?",
+    eveningEchoQuestion = "Did today's guidance match your day?",
     eveningEchoMatchLabels = mapOf(
         EveningEchoMatch.SPOT_ON to "Spot on",
         EveningEchoMatch.PARTIAL to "Partially",
