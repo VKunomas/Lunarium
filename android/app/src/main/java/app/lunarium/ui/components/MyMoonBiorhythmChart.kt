@@ -35,7 +35,7 @@ import app.lunarium.ui.theme.MyMoonTextPalette
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val INTELLECTUAL_BLUE = Color(0xFF8AB8FF)
+internal val INTELLECTUAL_BLUE = Color(0xFF8AB8FF)
 
 private data class BioChartPlot(
     val left: Float,
@@ -116,16 +116,64 @@ private fun DrawScope.drawChartGridAndAxes(
     val zeroDash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
     drawLine(palette.divider.copy(alpha = 0.35f), Offset(plot.left, plot.top), Offset(plot.right, plot.top), 0.6.dp.toPx())
     drawLine(palette.secondary.copy(alpha = 0.52f), Offset(plot.left, plot.midY), Offset(plot.right, plot.midY), 1.15.dp.toPx(), pathEffect = zeroDash)
-    drawLine(palette.divider.copy(alpha = 0.35f), Offset(plot.left, plot.bottom), Offset(plot.right, plot.bottom), 0.6.dp.toPx())
+    drawLine(palette.divider.copy(alpha = 0.42f), Offset(plot.left, plot.bottom), Offset(plot.right, plot.bottom), 0.7.dp.toPx())
 
     val plotW = plot.right - plot.left
     val anchorDays = setOf(-7, -4, 0, 4, 7)
     for (d in -7..7) {
         val x = plot.left + ((d + 7) / 14f) * plotW
+        val isToday = d == 0
         val isAnchor = d in anchorDays
-        val halfH = if (isAnchor) 4.5.dp.toPx() else 2.5.dp.toPx()
-        val tickColor = if (d == 0) LunariumColors.AccentGold.copy(alpha = 0.8f) else palette.secondary.copy(alpha = if (isAnchor) 0.62f else 0.36f)
-        drawLine(tickColor, Offset(x, plot.midY - halfH), Offset(x, plot.midY + halfH), if (isAnchor) 1.dp.toPx() else 0.75.dp.toPx())
+        val midStrokeW = when {
+            isToday -> 1.5.dp.toPx()
+            isAnchor -> 1.4.dp.toPx()
+            else -> 1.1.dp.toPx()
+        }
+        val halfH = when {
+            isToday -> 6.dp.toPx()
+            isAnchor -> 5.5.dp.toPx()
+            else -> 3.5.dp.toPx()
+        }
+        val tickColor = when {
+            isToday -> LunariumColors.AccentGold.copy(alpha = 0.95f)
+            isAnchor -> palette.secondary.copy(alpha = 0.85f)
+            else -> palette.secondary.copy(alpha = 0.60f)
+        }
+        drawLine(tickColor, Offset(x, plot.midY - halfH), Offset(x, plot.midY + halfH), midStrokeW)
+
+        val xStrokeW = when {
+            isToday -> 1.6.dp.toPx()
+            isAnchor -> 1.5.dp.toPx()
+            else -> 1.2.dp.toPx()
+        }
+        val xTickH = when {
+            isToday -> 8.5.dp.toPx()
+            isAnchor -> 8.dp.toPx()
+            else -> 5.5.dp.toPx()
+        }
+        val xTickColor = when {
+            isToday -> LunariumColors.AccentGold.copy(alpha = 0.95f)
+            isAnchor -> palette.secondary.copy(alpha = 0.90f)
+            else -> palette.secondary.copy(alpha = 0.68f)
+        }
+        drawLine(xTickColor, Offset(x, plot.bottom - xTickH), Offset(x, plot.bottom), xStrokeW)
+
+        val topStrokeW = when {
+            isToday -> 1.4.dp.toPx()
+            isAnchor -> 1.25.dp.toPx()
+            else -> 1.dp.toPx()
+        }
+        val topTickH = when {
+            isToday -> 6.5.dp.toPx()
+            isAnchor -> 6.dp.toPx()
+            else -> 4.dp.toPx()
+        }
+        val topTickColor = when {
+            isToday -> LunariumColors.AccentGold.copy(alpha = 0.85f)
+            isAnchor -> palette.secondary.copy(alpha = 0.74f)
+            else -> palette.secondary.copy(alpha = 0.50f)
+        }
+        drawLine(topTickColor, Offset(x, plot.top), Offset(x, plot.top + topTickH), topStrokeW)
     }
 
     val glowLine = Brush.verticalGradient(listOf(Color.Transparent, LunariumColors.AccentGold.copy(alpha = 0.68f), Color.Transparent), plot.top - 4.dp.toPx(), plot.bottom + 4.dp.toPx())
@@ -252,7 +300,9 @@ private fun BiorhythmStatPill(
     label: String, signedPercent: Int, rising: Boolean, isCritical: Boolean, dotColor: Color, modifier: Modifier = Modifier,
 ) {
     val palette = LocalMyMoonTextPalette.current
-    val arrow = if (rising) "↗" else "↘"
+    val arrowDir = if (rising) LunariumArrowDirection.UpRight else LunariumArrowDirection.DownRight
+    val valueColor = if (isCritical) LunariumColors.AccentGold else palette.primary
+    val arrowColor = if (isCritical) LunariumColors.AccentGold else dotColor
     val borderColor = if (isCritical) LunariumColors.AccentGold.copy(alpha = 0.65f) else palette.innerBorder
     Surface(
         color = palette.insetSurface, shape = RoundedCornerShape(10.dp),
@@ -263,16 +313,19 @@ private fun BiorhythmStatPill(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(dotColor))
-                Text(label, color = palette.muted, style = TextStyle(fontSize = 11.sp), maxLines = 1, softWrap = false)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(dotColor))
+                Text(label, color = palette.secondary, style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.Medium), maxLines = 1, softWrap = false)
             }
-            Text(
-                text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
-                color = if (isCritical) LunariumColors.AccentGold else palette.primary,
-                style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
-                maxLines = 1, softWrap = false,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = MyMoonK10gCopy.formatSignedPercent(signedPercent),
+                    color = valueColor,
+                    style = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                    maxLines = 1, softWrap = false,
+                )
+                LunariumVectorArrow(direction = arrowDir, color = arrowColor, sizeDp = 11.dp, strokeWidthDp = 1.5.dp)
+            }
         }
     }
 }

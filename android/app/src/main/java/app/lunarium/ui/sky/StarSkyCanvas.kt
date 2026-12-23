@@ -34,7 +34,24 @@ internal fun computeCalmTwinkleBreath(u: Float): Float {
     return s * s
 }
 
-private class TwinkleSlot(var seedIdx: Int = 0, var startSec: Float = 0f, var durSec: Float = 9f)
+internal const val SPARSE_TWINKLE_SLOT_COUNT = 2
+internal const val SPARSE_TWINKLE_MIN_DUR_SEC = 1.6f; internal const val SPARSE_TWINKLE_MAX_DUR_SEC = 2.6f
+internal const val SPARSE_TWINKLE_MIN_COOLDOWN_SEC = 3.5f; internal const val SPARSE_TWINKLE_MAX_COOLDOWN_SEC = 7.5f
+internal data class SparseTwinkleSample(val alphaLift: Float, val radiusMul: Float, val haloMul: Float)
+
+internal fun computeSparseTwinkleSample(u: Float, elapsedSec: Float, seedIdx: Int, strength: Float = 1f): SparseTwinkleSample {
+    val env = computeCalmTwinkleBreath(u)
+    if (env <= 0f) return SparseTwinkleSample(0f, 1f, 1f)
+    val i = seedIdx and 0x7FFF
+    val freqA = 1.8f + (i % 5) * 0.14f; val freqB = 2.2f + ((i * 3) % 4) * 0.13f; val phase = (i % 17) * 0.37f
+    val shimmer = 0.62f * sin(elapsedSec * freqA * (2f * PI.toFloat()) + phase) + 0.38f * cos(elapsedSec * freqB * (2f * PI.toFloat()) + phase * 1.37f)
+    val glint = env * (0.58f + 0.42f * shimmer).coerceIn(0.18f, 1f)
+    val amp = strength.coerceIn(0f, 1f)
+    val scaleLift = glint * (0.18f + 0.10f * amp)
+    return SparseTwinkleSample(glint * (0.25f + 0.13f * amp), 1f + scaleLift, 1f + scaleLift)
+}
+
+private class TwinkleSlot(var key: Int = -1, var seedIdx: Int = 0, var startSec: Float = 0f, var durSec: Float = 2f, var amp: Float = 0.5f, var pick: Boolean = true)
 
 internal const val METEOR_REVERSE_PROBABILITY = 0.18f
 internal const val METEOR_PAIR_PROBABILITY = 0.12f
@@ -42,13 +59,7 @@ internal const val METEOR_FOREGROUND_MOON_PROBABILITY = 0.12f
 internal const val METEOR_PAIR_MIN_DELAY_SEC = 0.30f
 internal const val METEOR_PAIR_MAX_DELAY_SEC = 0.85f
 
-internal data class PendingMeteorSpawn(
-    val spawnAtSec: Float,
-    val crossSec: Float,
-    val preferredReverse: Boolean? = null,
-    val baseAngleDeg: Float? = null,
-    val brightCap: Float? = null,
-)
+internal data class PendingMeteorSpawn(val spawnAtSec: Float, val crossSec: Float, val preferredReverse: Boolean? = null, val baseAngleDeg: Float? = null, val brightCap: Float? = null)
 
 internal fun buildMeteorBurstSpawns(nowSec: Float, rng: Random = Random.Default): List<PendingMeteorSpawn> {
     val n = 1 + if (rng.nextFloat() < 0.30f) 1 else 0
@@ -66,15 +77,7 @@ internal fun buildMeteorBurstSpawns(nowSec: Float, rng: Random = Random.Default)
             val angleOffset = (if (rng.nextBoolean()) 1f else -1f) * (4f + rng.nextFloat() * 6f)
             val pairCross = (crossSec * (0.85f + rng.nextFloat() * 0.40f)).coerceIn(0.45f, 2.95f)
             val pairBrightCap = 0.52f + rng.nextFloat() * 0.30f
-            spawns.add(
-                PendingMeteorSpawn(
-                    spawnAtSec = spawnAt + pairDelay,
-                    crossSec = pairCross,
-                    preferredReverse = isReverse,
-                    baseAngleDeg = (primaryAngle + angleOffset).coerceIn(24f, 66f),
-                    brightCap = pairBrightCap,
-                ),
-            )
+            spawns.add(PendingMeteorSpawn(spawnAt + pairDelay, pairCross, isReverse, (primaryAngle + angleOffset).coerceIn(24f, 66f), pairBrightCap))
         }
         delay += 0.08f + rng.nextFloat() * 0.22f
     }
@@ -93,8 +96,8 @@ internal fun createMeteorItem(
     val ang = deg * (PI.toFloat() / 180f)
     val dx = if (reverseDir) cos(ang) else -cos(ang)
     val dy = sin(ang)
-    val rawBright = (0.08f + rng.nextFloat().pow(1.2f) * 0.92f).let { if (brightCap != null) min(it, brightCap) else it }
-    val glow = rawBright > 0.91f && rng.nextFloat() < 0.45f
+    val rawBright = (0.16f + rng.nextFloat().pow(1.05f) * 0.84f).let { if (brightCap != null) min(it, brightCap) else it }
+    val glow = brightCap == null && rawBright > 0.83f
     val foregroundOfMoon = !glow && rng.nextFloat() < METEOR_FOREGROUND_MOON_PROBABILITY
     val fromTop = rng.nextFloat() < 0.5f
     val sxFrac = if (foregroundOfMoon) {
@@ -102,7 +105,7 @@ internal fun createMeteorItem(
     } else rng.nextFloat()
     val syFrac = if (foregroundOfMoon) 0.08f + rng.nextFloat() * 0.40f else rng.nextFloat() * 0.75f
     val tailFrac = if (foregroundOfMoon) 0.06f + rng.nextFloat() * 0.08f
-        else (0.06f + rng.nextFloat() * 0.18f) * (if (glow) 1.25f else 1f)
+        else (0.10f + rng.nextFloat() * 0.22f) * (if (glow) 1.38f else 1f)
     val bright = when {
         foregroundOfMoon -> 0.18f + rng.nextFloat() * 0.26f
         glow -> 1f
@@ -110,8 +113,8 @@ internal fun createMeteorItem(
     }
     val widthDp = when {
         foregroundOfMoon -> 0.55f + rng.nextFloat() * 0.50f
-        glow -> (0.7f + rng.nextFloat() * 1.9f) * 1.55f
-        else -> 0.7f + rng.nextFloat() * 1.9f
+        glow -> 2.4f + rng.nextFloat() * 1.6f
+        else -> 1.05f + rng.nextFloat() * 1.75f
     }
     return MeteorItem(
         sxFrac = sxFrac, syFrac = syFrac, fromTop = fromTop, dx = dx, dy = dy, crossSec = crossSec,
@@ -121,7 +124,8 @@ internal fun createMeteorItem(
 }
 
 private class SkyEngine {
-    val twinkles = Array(5) { i -> TwinkleSlot(i * 7, -i * 1.9f, 8.2f + (i % 3) * 1.4f) }
+    val twinkles = Array(SPARSE_TWINKLE_SLOT_COUNT) { i -> TwinkleSlot(seedIdx = i * 97 + 13, startSec = 1.4f + i * 4.2f, durSec = 2.0f + i * 0.3f, amp = 0.45f + i * 0.40f) }
+    val visStars = ArrayList<Int>(32)
     val meteors = mutableListOf<MeteorItem>()
     var nextBurstSec = STARTUP_METEOR_MORATORIUM_SEC
     val pendingBurst = mutableListOf<PendingMeteorSpawn>()
@@ -131,14 +135,19 @@ private class SkyEngine {
     }
 
     fun step(dt: Float, nowSec: Float, sessionSec: Float) {
-        for (slot in twinkles) if (nowSec - slot.startSec >= slot.durSec) {
-            slot.seedIdx = Random.nextInt(10_000)
-            slot.startSec = nowSec + Random.nextFloat() * 0.8f
-            slot.durSec = 7.5f + Random.nextFloat() * 5.0f
+        for (slot in twinkles) if (slot.pick && nowSec >= slot.startSec && visStars.isNotEmpty()) {
+            val taken = twinkles.firstOrNull { it !== slot && !it.pick }?.key
+            val cand = visStars[Random.nextInt(visStars.size)]
+            slot.key = if (cand == taken && visStars.size > 1) visStars[(visStars.indexOf(cand) + 1) % visStars.size] else cand
+            slot.startSec = nowSec; slot.pick = false
+        } else if (!slot.pick && nowSec - slot.startSec >= slot.durSec) {
+            slot.key = -1; slot.pick = true; slot.seedIdx = Random.nextInt(10_000); slot.amp = Random.nextFloat()
+            slot.durSec = SPARSE_TWINKLE_MIN_DUR_SEC + Random.nextFloat() * (SPARSE_TWINKLE_MAX_DUR_SEC - SPARSE_TWINKLE_MIN_DUR_SEC)
+            slot.startSec = nowSec + SPARSE_TWINKLE_MIN_COOLDOWN_SEC + Random.nextFloat() * (SPARSE_TWINKLE_MAX_COOLDOWN_SEC - SPARSE_TWINKLE_MIN_COOLDOWN_SEC)
         }
         if (sessionSec >= STARTUP_METEOR_MORATORIUM_SEC && nowSec >= nextBurstSec) {
             pendingBurst.addAll(buildMeteorBurstSpawns(nowSec, Random.Default))
-            nextBurstSec = nowSec + 5.5f + Random.nextFloat() * 5.5f
+            nextBurstSec = nowSec + 3.2f + Random.nextFloat() * 3.3f
         }
         val spIt = pendingBurst.iterator()
         while (spIt.hasNext()) {
@@ -226,13 +235,7 @@ fun StarSkyCanvas(
 
     val currentResumed by rememberUpdatedState(isResumed); val currentSuppress by rememberUpdatedState(suppressAmbientHaptics); val currentFlybyAllowed by rememberUpdatedState(sputnikFlybyHapticsAllowed)
     val flybyActive = !passesSuppressedState && shouldPlaySputnikFlybyHaptics(
-        activeTabIndex = if (sputnikFlybyHapticsAllowed) 0 else 1,
-        isResumed = isResumed,
-        reducedMotion = reducedMotion,
-        hapticsEnabled = hapticsEnabled,
-        hasModalOverlay = suppressAmbientHaptics,
-        isScrubbingMoon = false,
-        activeSputnikPassId = activeSputnikPassId,
+        if (sputnikFlybyHapticsAllowed) 0 else 1, isResumed, reducedMotion, hapticsEnabled, suppressAmbientHaptics, false, activeSputnikPassId,
     )
     LaunchedEffect(activeSputnikPassId, flybyActive, passesSuppressedState, hapticsEnabled) {
         val passId = activeSputnikPassId
@@ -346,7 +349,7 @@ fun StarSkyCanvas(
 }
 
 private fun DrawScope.drawParallaxStars(tabProgress: Float, scrubShift: Float, tilt: SkyTiltOffset, timeSec: Float, reducedMotion: Boolean, engine: SkyEngine) {
-    val margin = 24f * density; val dayKey = currentStarfieldDayKey()
+    val margin = 24f * density; val dayKey = currentStarfieldDayKey(); engine.visStars.clear()
     STAR_LAYERS.forEachIndexed { idx, layer ->
         val layerParallax = tabProgress + scrubShift * (1.50f + idx * 0.10f)
         val tilePx = layer.tileDp * density; val cols = ceil(size.width / tilePx).toInt() + 2; val rows = ceil(size.height / tilePx).toInt() + 2
@@ -356,26 +359,26 @@ private fun DrawScope.drawParallaxStars(tabProgress: Float, scrubShift: Float, t
         val shiftX = -layerParallax * layer.parallaxDp * density + (tilt.x * 12f * tiltScale + dayX) * density
         val shiftY = -layerParallax * layer.parallaxDp * VAULT_ECLIPTIC_Y_RATIO * density + (tilt.y * 9f * tiltScale + dayY) * density
         val wrappedX = ((shiftX % tilePx) + tilePx) % tilePx - tilePx; val wrappedY = ((shiftY % tilePx) + tilePx) % tilePx - tilePx
-        val total = max(1, cols * rows * layer.pts.size)
         for (ty in 0 until rows) for (tx in 0 until cols) DailyHeroStarfield.pointsFor(idx, dayKey).forEachIndexed { ptIdx, pt ->
             val x = tx * tilePx + pt.x * density + wrappedX; val y = ty * tilePx + pt.y * density + wrappedY
             if (x < -margin || x > size.width + margin || y < -margin || y > size.height + margin) return@forEachIndexed
             var alpha = if (!reducedMotion) (layer.alpha * (0.90f + 0.10f * sin(timeSec * 0.34f + ptIdx * 1.37f))).coerceIn(0.18f, 1f) else layer.alpha
-            var rPx = pt.r * density
+            var rPx = pt.r * density; var haloGlow = 1f
             if (!reducedMotion) {
-                val key = (ty * cols + tx) * layer.pts.size + ptIdx
-                for (slot in engine.twinkles) if (slot.seedIdx % total == key && timeSec >= slot.startSec) {
-                    val u = ((timeSec - slot.startSec) / slot.durSec).coerceIn(0f, 1f)
-                    val breath = computeCalmTwinkleBreath(u)
-                    alpha = (alpha + breath * 0.15f).coerceIn(0.18f, 1f); rPx *= 1f + breath * 0.12f
-                    break
+                val key = (idx shl 20) or ((ty * cols + tx) * layer.pts.size + ptIdx)
+                if ((layer.hero || pt.r >= 1.5f) && x in margin..(size.width - margin) && y in margin..(size.height - margin)) engine.visStars.add(key)
+                for (slot in engine.twinkles) if (!slot.pick && slot.key == key && timeSec >= slot.startSec) {
+                    val elapsed = timeSec - slot.startSec
+                    val tw = computeSparseTwinkleSample((elapsed / slot.durSec).coerceIn(0f, 1f), elapsed, slot.seedIdx, slot.amp)
+                    alpha = (alpha + tw.alphaLift).coerceIn(0.18f, 1f); rPx *= tw.radiusMul; haloGlow = tw.haloMul; break
                 }
             }
             val pos = Offset(x, y)
-            if (layer.hero) {
+            if (layer.hero || haloGlow > 1.001f) {
                 val haloR = rPx * 3.1f
-                drawCircle(Brush.radialGradient(listOf(pt.color.copy(alpha = alpha * 0.22f), Color.Transparent), pos, haloR), haloR, pos)
-                if (pt.r >= 1.45f) drawCrossGlint(pos, pt.color, alpha * 0.58f, rPx * 2.8f, max(1f, 0.68f * density))
+                val haloAlpha = (alpha * if (layer.hero) 0.22f * (1f + (haloGlow - 1f) * 2.1f) else 0.34f * (haloGlow - 1f) / 0.28f).coerceAtMost(0.55f)
+                drawCircle(Brush.radialGradient(listOf(pt.color.copy(alpha = haloAlpha), Color.Transparent), pos, haloR), haloR, pos)
+                if (layer.hero && pt.r >= 1.45f) drawCrossGlint(pos, pt.color, (alpha * (0.58f + (haloGlow - 1f) * 0.9f)).coerceAtMost(0.95f), rPx * 2.8f, max(1f, 0.68f * density))
             }
             drawCircle(pt.color.copy(alpha = alpha), rPx, pos)
         }

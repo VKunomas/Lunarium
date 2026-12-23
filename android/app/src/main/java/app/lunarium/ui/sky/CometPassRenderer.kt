@@ -33,18 +33,16 @@ internal fun cometPassAt(
     firstLaunchToday: Boolean = true,
 ): CometPass? {
     if (sessionSec < STARTUP_SPUTNIK_MORATORIUM_SEC) return null
-    val rel = sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC
-    val cycleSec = 6f * RARE_EVENT_SLOT_SEC
-    val cycleIdx = (rel / cycleSec).toInt()
-    val cycleStartSec = STARTUP_SPUTNIK_MORATORIUM_SEC + cycleIdx * cycleSec
-    val cycleEndSec = cycleStartSec + cycleSec
+    val cycleIdx = cometCycleIndexAt(sessionSec)
+    val cycleStartSec = cometCycleStartSec(cycleIdx)
+    val cycleEndSec = cycleStartSec + cometCycleWindowSec(cycleIdx)
 
     val salt = sessionSalt and 0x7FFF_FFFF
     val rng = Random(cycleIdx * 12997L + salt * 7919L + 31337L)
     val nominalStartSec = if (cycleIdx == 0) {
         COMET_FIRST_START_MIN_SEC + rng.nextFloat() * (COMET_FIRST_START_MAX_SEC - COMET_FIRST_START_MIN_SEC)
     } else {
-        cycleStartSec + 16.0f + rng.nextFloat() * 5.2f
+        cycleStartSec + COMET_REPEAT_START_OFFSET_MIN_SEC + rng.nextFloat() * 5.2f
     }
     val dur = COMET_DURATION_MIN_SEC + rng.nextFloat() * (COMET_DURATION_MAX_SEC - COMET_DURATION_MIN_SEC)
     val sputnikWindows = collectSputnikWindowsInRange(
@@ -343,6 +341,9 @@ private fun DrawScope.drawIonMist(
         val wingCol = lerp(ionOuterCol, colors.dustInner, cb)
         drawRayPuffs(wingLen, profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
         drawRayPuffs(wingLen, -profile.wingAngleRad, 15, 2.0f, 3.8f, pass.scale, wingCol, profile.wingAlpha * mistAlphaMul)
+    }
+    if (profile.antiTailAlpha > 0f && profile.antiTailLenMul > 0f) {
+        drawRayPuffs(curve.ionLen * profile.antiTailLenMul, 0.04f, 12, 1.3f, 1.8f, pass.scale, lerp(colors.dustInner, colors.comaCore, 0.5f), profile.antiTailAlpha * mistAlphaMul, forward = true)
     }
 }
 

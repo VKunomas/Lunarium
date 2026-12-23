@@ -11,6 +11,7 @@ data class CalendarDayCell(
     val moonInfo: MoonInfo,
     val quarter: MoonQuarter?,
     val isToday: Boolean,
+    val quarterEpochMillis: Long? = null,
 )
 
 data class MonthGridData(
@@ -63,13 +64,15 @@ object LunarCalendarMath {
             cal.set(year, month1Based - 1, day, 12, 0, 0)
             cal.set(Calendar.MILLISECOND, 0)
             val noonMillis = cal.timeInMillis
+            val quarterMark = quarterByDay[day]
             cells.add(
                 CalendarDayCell(
                     dayOfMonth = day,
                     noonMillis = noonMillis,
                     moonInfo = MoonCalculator.info(noonMillis),
-                    quarter = quarterByDay[day]?.quarter,
+                    quarter = quarterMark?.quarter,
                     isToday = (year == todayYear && month1Based == todayMonth1 && day == todayDay),
+                    quarterEpochMillis = quarterMark?.epochMillis,
                 ),
             )
         }

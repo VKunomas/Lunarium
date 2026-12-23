@@ -26,7 +26,7 @@ const val SPUTNIK_MID_ARC_START = 0.45f
 const val SPUTNIK_MID_ARC_END = 0.62f
 const val STARTUP_METEOR_MORATORIUM_SEC = 2.5f
 const val STARTUP_SPUTNIK_MORATORIUM_SEC = 2.0f
-internal const val RARE_EVENT_SLOT_SEC = 29f
+internal const val RARE_EVENT_SLOT_SEC = 12.5f
 
 fun canFireAmbientHaptic(
     isResumed: Boolean,
@@ -256,9 +256,9 @@ internal const val SPUTNIK_MIN_BEND_FRAC = 0.03f
 internal const val SPUTNIK_MAX_BEND_FRAC = 0.07f
 internal const val SPUTNIK_MAX_ABS_SLOPE = 0.05f
 internal const val SPUTNIK_TOP_BAR_CLEAR_FRAC = 0.145f
-internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 240f
-internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 420f
-internal const val SPUTNIK_MIN_INTERVAL_SEC = 540f; internal const val SPUTNIK_MAX_INTERVAL_SEC = 780f
+internal const val SPUTNIK_REPEAT_MIN_DELAY_SEC = 60f
+internal const val SPUTNIK_REPEAT_MAX_DELAY_SEC = 120f
+internal const val SPUTNIK_MIN_INTERVAL_SEC = 90f; internal const val SPUTNIK_MAX_INTERVAL_SEC = 150f
 
 private fun sputnikSeed(a: Int, b: Int, c: Long): Long {
     var z = (a.toLong() * 0x9E3779B97F4A7C15UL.toLong()) xor (b.toLong() * 0xBF58476D1CE4E5B9UL.toLong()) xor c

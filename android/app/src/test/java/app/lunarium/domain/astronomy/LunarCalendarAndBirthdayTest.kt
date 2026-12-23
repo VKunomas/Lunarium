@@ -44,6 +44,22 @@ class LunarCalendarAndBirthdayTest {
         assertEquals(0, cal.get(Calendar.MINUTE))
         assertEquals(MoonQuarter.FULL, grid.days[0].quarter)
         assertEquals(MoonQuarter.FULL, grid.days[30].quarter)
+        val marks = MoonCalculator.quarterMarksForMonth(2026, 5, TimeZone.getTimeZone("GMT+03:00")).associateBy { it.day }
+        assertEquals(marks[1]!!.epochMillis, grid.days[0].quarterEpochMillis)
+        assertEquals(marks[31]!!.epochMillis, grid.days[30].quarterEpochMillis)
+        assertNull(grid.days[1].quarterEpochMillis)
+    }
+
+    @Test
+    fun quarterEpochMillisMatchesQuarterMarksAcrossTimeZones() {
+        val febGrid = LunarCalendarMath.buildMonthGrid(2024, 2, 0L, utc)
+        val marks = MoonCalculator.quarterMarksForMonth(2024, 2, utc).associateBy { it.day }
+        for (cell in febGrid.days) {
+            val expected = marks[cell.dayOfMonth]
+            assertEquals(expected?.quarter, cell.quarter)
+            assertEquals(expected?.epochMillis, cell.quarterEpochMillis)
+        }
+        assertTrue(febGrid.days.count { it.quarterEpochMillis != null } == marks.size)
     }
 
     @Test

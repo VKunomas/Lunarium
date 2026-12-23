@@ -53,9 +53,9 @@ internal object DailyHeroStarfield {
     }
 }
 
-/** Persisted Sputnik cooldown: repeat passes keep a >= 9 min gap across app switches; the first-launch premiere bypasses it. */
+/** Persisted Sputnik cooldown: repeat passes keep a >= 90 s gap across app switches; the first-launch premiere bypasses it. */
 internal object SputnikCooldownStore {
-    const val MIN_GAP_MS = 540_000L
+    const val MIN_GAP_MS = 90_000L
     private const val PREFS = "lunarium_prefs"
     private const val KEY_LAST_PASS_MS = "sputnik_last_pass_ms"
 

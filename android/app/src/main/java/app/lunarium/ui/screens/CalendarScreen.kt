@@ -45,6 +45,7 @@ import app.lunarium.ui.components.buildMonthSkyMarkers
 import app.lunarium.ui.components.calendarDayTintColor
 import app.lunarium.ui.components.drawCalendarResonanceBar
 import app.lunarium.ui.components.resolveCalendarSnapshotMillis
+import app.lunarium.ui.components.resolveCalendarTimeZone
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.formatMonthYear
@@ -54,9 +55,9 @@ import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 import java.util.Calendar
+import java.util.TimeZone
 import kotlin.random.Random
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 fun CalendarScreen(
     strings: LunariumStrings,
@@ -73,22 +74,30 @@ fun CalendarScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
-    val initCal = remember { Calendar.getInstance() }
-    val todayYear = initCal.get(Calendar.YEAR)
-    val todayMonth = initCal.get(Calendar.MONTH) + 1
-    val todayDay = initCal.get(Calendar.DAY_OF_MONTH)
-
-    var viewYear by remember { mutableIntStateOf(todayYear) }
-    var viewMonth by remember { mutableIntStateOf(todayMonth) }
-    var selectedDay by remember { mutableIntStateOf(todayDay) }
+    val effectiveTimeZone = remember(selectedCity?.timeZoneId) { resolveCalendarTimeZone(selectedCity?.timeZoneId) }
+    val initCal = remember { Calendar.getInstance(effectiveTimeZone) }
+    var viewYear by remember { mutableIntStateOf(initCal.get(Calendar.YEAR)) }
+    var viewMonth by remember { mutableIntStateOf(initCal.get(Calendar.MONTH) + 1) }
+    var selectedDay by remember { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var popDay by remember { mutableStateOf<Int?>(null) }
     val popProgress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) { while (true) { delay(30_000L); nowMillis = System.currentTimeMillis() } }
 
-    val grid = remember(viewYear, viewMonth) { LunarCalendarMath.buildMonthGrid(viewYear, viewMonth) }
-    val skyMarkers = remember(viewYear, viewMonth, strings.lang) { buildMonthSkyMarkers(viewYear, viewMonth, strings.lang) }
+    val todayCal = remember(nowMillis, effectiveTimeZone) {
+        Calendar.getInstance(effectiveTimeZone).apply { timeInMillis = nowMillis }
+    }
+    val todayYear = todayCal.get(Calendar.YEAR)
+    val todayMonth = todayCal.get(Calendar.MONTH) + 1
+    val todayDay = todayCal.get(Calendar.DAY_OF_MONTH)
+
+    val grid = remember(viewYear, viewMonth, effectiveTimeZone, todayYear, todayMonth, todayDay) {
+        LunarCalendarMath.buildMonthGrid(viewYear, viewMonth, todayMillis = nowMillis, timeZone = effectiveTimeZone)
+    }
+    val skyMarkers = remember(viewYear, viewMonth, strings.lang, effectiveTimeZone) {
+        buildMonthSkyMarkers(viewYear, viewMonth, strings.lang, effectiveTimeZone)
+    }
     val hasBirthDate = !birthYmd.isNullOrBlank()
     val waveDays = remember(viewYear, viewMonth, birthYmd, hasBirthDate) {
         if (hasBirthDate) PersonalResonanceMath.calendarWaveStrengths(birthYmd, viewYear, viewMonth) else emptyMap()
@@ -107,7 +116,7 @@ fun CalendarScreen(
     }
 
     fun shiftMonth(delta: Int) {
-        val c = Calendar.getInstance().apply { clear(); set(viewYear, viewMonth - 1, 1); add(Calendar.MONTH, delta) }
+        val c = Calendar.getInstance(effectiveTimeZone).apply { clear(); set(viewYear, viewMonth - 1, 1); add(Calendar.MONTH, delta) }
         viewYear = c.get(Calendar.YEAR)
         viewMonth = c.get(Calendar.MONTH) + 1
         selectedDay = if (viewYear == todayYear && viewMonth == todayMonth) todayDay else 1
@@ -129,6 +138,7 @@ fun CalendarScreen(
                 selectedCell, skyMarkers[selectedCell.dayOfMonth], perceptionMode, strings, onPreviewOnMoon,
                 alignmentPercent = selectedSnapshot?.alignmentPercent,
                 alignmentFraction = selectedSnapshot?.alignmentFraction,
+                timeZone = effectiveTimeZone,
             )
             GlassCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -186,6 +196,7 @@ private fun CalendarDayHero(
     onPreviewOnMoon: (Long) -> Unit,
     alignmentPercent: Int? = null,
     alignmentFraction: Float? = null,
+    timeZone: TimeZone = TimeZone.getDefault(),
 ) {
     GlassCard(contentPadding = PaddingValues(start = 14.dp, top = 14.dp, end = 14.dp, bottom = 9.dp)) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -200,9 +211,10 @@ private fun CalendarDayHero(
                 CalendarHeroAstronomySummary(
                     cell = cell, marker = marker, strings = strings, modifier = Modifier.weight(1f),
                     perceptionMode = perceptionMode, alignmentPercent = alignmentPercent, alignmentFraction = alignmentFraction,
+                    timeZone = timeZone,
                 )
             }
-            CalendarNextPhasesMiniRow(cell.moonInfo.nextNewMillis, cell.moonInfo.nextFullMillis, strings)
+            CalendarNextPhasesMiniRow(cell.moonInfo.nextNewMillis, cell.moonInfo.nextFullMillis, strings, timeZone = timeZone)
         }
     }
 }

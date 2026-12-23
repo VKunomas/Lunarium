@@ -19,13 +19,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.domain.astronomy.MoonEphemerisTables
-import app.lunarium.domain.astronomy.MoonQuarter
+import app.lunarium.domain.astronomy.QuarterMark
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.moon.MoonDiskCanvas
 import app.lunarium.ui.sky.isSystemReducedMotion
@@ -40,6 +42,7 @@ fun CalendarMoonOverlay(
     anchorEpochMillis: Long,
     strings: LunariumStrings,
     onDismiss: () -> Unit,
+    timeZone: TimeZone = TimeZone.getDefault(),
 ) {
     val context = LocalContext.current
     val reducedMotion = remember(context) { isSystemReducedMotion(context) }
@@ -125,9 +128,15 @@ fun CalendarMoonOverlay(
                                 radius = r, center = center,
                             )
                         }
+                        val targetQuarter = rememberQuarterForMillis(targetMillis, timeZone)
+                        val targetPhaseLabel = if (targetQuarter != null) {
+                            strings.quarters[targetQuarter.quarter.index]
+                        } else {
+                            strings.phases[calendarNonQuarterPhaseIndex(targetInfo.phase, targetInfo.nameIndex)]
+                        }
                         MoonDiskCanvas(
                             phase = diskInfo.phase, illum = diskInfo.illum, diskSize = 200.dp,
-                            accessibilityLabel = strings.phases[targetInfo.nameIndex],
+                            accessibilityLabel = targetPhaseLabel,
                             interactive = false, animateIdle = false,
                         )
                     }
@@ -138,14 +147,43 @@ fun CalendarMoonOverlay(
                         label = "overlayLabels",
                     ) { ms ->
                         val info = MoonCalculator.info(ms)
-                        val q = rememberQuarterForMillis(ms)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(strings.phases[info.nameIndex], color = LunariumColors.Text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                        val quarterMark = rememberQuarterForMillis(ms, timeZone)
+                        val titleText = if (quarterMark != null) {
+                            strings.quarters[quarterMark.quarter.index]
+                        } else {
+                            strings.phases[calendarNonQuarterPhaseIndex(info.phase, info.nameIndex)]
+                        }
+                        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    titleText,
+                                    color = LunariumColors.Text,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (quarterMark != null) {
+                                    Text(
+                                        formatTimeOnly(quarterMark.epochMillis, timeZone),
+                                        color = LunariumColors.Muted,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Normal,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(4.dp))
                             Text("${formatPercent(info.illum)} · ${formatAgeDays(info.age, strings)}", color = LunariumColors.Muted, fontSize = 13.sp, textAlign = TextAlign.Center)
-                            Box(modifier = Modifier.height(20.dp), contentAlignment = Alignment.Center) {
-                                if (q != null) Text(strings.quarters[q.index], color = LunariumColors.ScrubGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                            }
                         }
                     }
                 }
@@ -154,9 +192,9 @@ fun CalendarMoonOverlay(
     }
 
 @Composable
-private fun rememberQuarterForMillis(epochMillis: Long): MoonQuarter? {
-    val cal = remember(epochMillis) { Calendar.getInstance(TimeZone.getDefault()).apply { timeInMillis = epochMillis } }
+private fun rememberQuarterForMillis(epochMillis: Long, timeZone: TimeZone): QuarterMark? {
+    val cal = remember(epochMillis, timeZone) { Calendar.getInstance(timeZone).apply { timeInMillis = epochMillis } }
     val year = cal.get(Calendar.YEAR); val month1 = cal.get(Calendar.MONTH) + 1; val day = cal.get(Calendar.DAY_OF_MONTH)
-    val quarterMap = remember(year, month1) { MoonCalculator.quarterMarksForMonth(year, month1, TimeZone.getDefault()).associateBy { it.day } }
-    return quarterMap[day]?.quarter
+    val quarterMap = remember(year, month1, timeZone) { MoonCalculator.quarterMarksForMonth(year, month1, timeZone).associateBy { it.day } }
+    return quarterMap[day]
 }

@@ -18,11 +18,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -60,7 +57,7 @@ fun MoonTimeResonanceDial(
     val hintAlpha by animateFloatAsState(if (isDragging || abs(offsetDays) > 0.05) 0f else 0.56f, tween(200), label = "dialHint")
     val showScrubReadout = isDragging && perceptionMode.showPersonalResonance && resonanceSnapshot != null
     val scrubAlpha by animateFloatAsState(if (showScrubReadout) 0.98f else 0f, tween(180), label = "dialScrubReadout")
-    val hintText = if (strings.lang == AppLanguage.RU) "‹ Листайте время ›" else "‹ Scrub time ›"
+    val hintText = if (strings.lang == AppLanguage.RU) "Листайте время" else "Scrub time"
     val scrubDir = resonanceSnapshot?.nearestPeakDirection ?: 0
     val scrubText = if (perceptionMode.showPersonalResonance && resonanceSnapshot != null) {
         val pct = resonanceSnapshot.alignmentPercent
@@ -171,7 +168,15 @@ fun MoonTimeResonanceDial(
                 drawLine(needleCol.copy(alpha = if (isActive) 0.94f else 0.72f), Offset(center, size.height - 17.dp.toPx()), Offset(center, baseY), 1.6.dp.toPx(), StrokeCap.Round)
             }
             if (hintAlpha > 0.01f) {
-                Text(hintText, color = LunariumColors.AccentSilver.copy(alpha = hintAlpha), fontSize = 11.5.sp, maxLines = 1)
+                val hintCol = LunariumColors.AccentSilver.copy(alpha = hintAlpha)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    LunariumVectorArrow(direction = LunariumArrowDirection.Left, color = hintCol, sizeDp = 10.dp, strokeWidthDp = 1.4.dp)
+                    Text(hintText, color = hintCol, fontSize = 11.5.sp, maxLines = 1)
+                    LunariumVectorArrow(direction = LunariumArrowDirection.Right, color = hintCol, sizeDp = 10.dp, strokeWidthDp = 1.4.dp)
+                }
             }
             if (scrubAlpha > 0.01f && scrubText != null) {
                 val scrubCol = LunariumColors.AccentGold.copy(alpha = scrubAlpha)
@@ -285,16 +290,12 @@ private fun DrawScope.drawGoldenResonanceField(
 
 @Composable
 internal fun WhisperVectorArrow(color: Color, pointsLeft: Boolean = false, sizeDp: Dp = 13.dp, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(sizeDp)) {
-        val w = size.width; val h = size.height; val cy = h * 0.5f; val stroke = 1.55.dp.toPx()
-        val xStart = if (pointsLeft) w * 0.84f else w * 0.16f
-        val xTip = if (pointsLeft) w * 0.16f else w * 0.84f
-        val xWing = if (pointsLeft) w * 0.48f else w * 0.52f
-        val dy = h * 0.29f
-        drawLine(color, Offset(xStart, cy), Offset(xTip, cy), stroke, StrokeCap.Round)
-        val head = Path().apply { moveTo(xWing, cy - dy); lineTo(xTip, cy); lineTo(xWing, cy + dy) }
-        drawPath(head, color, style = Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+    LunariumVectorArrow(
+        direction = if (pointsLeft) LunariumArrowDirection.Left else LunariumArrowDirection.Right,
+        color = color,
+        modifier = modifier,
+        sizeDp = sizeDp,
+    )
 }
 
 @Composable

@@ -19,10 +19,12 @@ private const val DISCOVERY_TICK_MS = 250L
 internal object DiscoverySessionState {
     var timerState: DiscoveryTimerState = DiscoveryTimerState()
     var shownInCurrentSession: Boolean = false
+    var countedMeaningfulVisitInSession: Boolean = false
 
     fun reset() {
         timerState = DiscoveryTimerState()
         shownInCurrentSession = false
+        countedMeaningfulVisitInSession = false
     }
 }
 
@@ -77,6 +79,13 @@ internal fun DiscoveryHost(
                 )
                 DiscoverySessionState.timerState = nextTimer
 
+                if (!DiscoverySessionState.countedMeaningfulVisitInSession &&
+                    nextTimer.activeDwellMs >= DISCOVERY_MEANINGFUL_VISIT_DWELL_MS
+                ) {
+                    DiscoveryStore.recordMeaningfulVisit(latestContext)
+                    DiscoverySessionState.countedMeaningfulVisitInSession = true
+                }
+
                 if (nextTimer.activeDwellMs >= DISCOVERY_BIRTH_DEFER_DWELL_MS &&
                     !DiscoverySessionState.shownInCurrentSession &&
                     !NotificationPromptSessionState.shownInCurrentSession
@@ -111,11 +120,13 @@ internal fun DiscoveryHost(
                         birthTipShown = snapshot.birthTipShown,
                         modalCooldownMs = nextTimer.modalCooldownMs,
                         entryGraceMs = nextTimer.entryGraceMs,
+                        meaningfulVisitCount = snapshot.meaningfulVisitCount,
+                        lastShownVisitCount = snapshot.lastShownVisitCount,
                     )
                     if (tip != null) {
                         DiscoverySessionState.shownInCurrentSession = true
                         NotificationPromptSessionState.shownInCurrentSession = true
-                        DiscoveryStore.recordShown(latestContext, tip.id, todayYmd)
+                        DiscoveryStore.recordShown(latestContext, tip.id, todayYmd, snapshot.meaningfulVisitCount)
                         activeTip = tip
                     }
                 }
@@ -142,7 +153,6 @@ internal fun DiscoveryHost(
             activeTip = null
         },
         onAutoDismiss = {
-            DiscoveryStore.recordDismissed(context)
             activeTip = null
         },
     )

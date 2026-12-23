@@ -36,7 +36,7 @@ class SputnikAndHapticsPolicyTest {
         firstPass!!
         assertEquals(1, firstPass.passId)
         assertEquals(0f, firstPass.elapsed, 1e-6f)
-        assertEquals(0f, firstPass.progress, 1e-6f); assertTrue(SPUTNIK_REPEAT_MIN_DELAY_SEC == 240f && SPUTNIK_REPEAT_MAX_DELAY_SEC == 420f && SPUTNIK_MIN_INTERVAL_SEC == 540f && SPUTNIK_MAX_INTERVAL_SEC == 780f)
+        assertEquals(0f, firstPass.progress, 1e-6f); assertTrue(SPUTNIK_REPEAT_MIN_DELAY_SEC == 60f && SPUTNIK_REPEAT_MAX_DELAY_SEC == 120f && SPUTNIK_MIN_INTERVAL_SEC == 90f && SPUTNIK_MAX_INTERVAL_SEC == 150f)
         assertTrue("rollSec=${firstPass.rollSec} should be >= 14f", firstPass.rollSec >= 14f)
 
         for (idx in 0..5) {
@@ -184,14 +184,14 @@ class SputnikAndHapticsPolicyTest {
         assertTrue("Expected varied comet yFracs across 6 bands, got $yFracs", (yFracs.maxOrNull()!! - yFracs.minOrNull()!!) >= 0.20f)
         assertTrue("Expected varied gentle comet angles in 3..7.5°, got $angles", (angles.maxOrNull()!! - angles.minOrNull()!!) >= 1.0f)
         assertTrue("Expected both directions (-1f and 1f), got $dirs", dirs.contains(-1f) && dirs.contains(1f))
-        assertTrue("Expected distinct comet shapes across passes, got $shapes", shapes.size == cometStarts.size && shapes.size >= 5)
+        assertTrue("Expected distinct comet shapes across passes, got $shapes", shapes.size == minOf(cometStarts.size, COMET_PROFILE_CATALOG.size) && shapes.size >= 5)
         assertTrue("Expected >= 4 varied comet palettes, got $palettes", palettes.size >= 4)
         assertFalse("Locked pass must not expose AURORA_OPAL", palettes.contains(CometPalette.AURORA_OPAL))
         assertTrue("Unlocked pass should include AURORA_OPAL", unlockedPalettes.contains(CometPalette.AURORA_OPAL))
-        assertTrue("Expected >= 5 comet passes in 1000s, got ${cometStarts.size}", cometStarts.size >= 5)
+        assertTrue("Expected >= 7 comet passes in 1000s, got ${cometStarts.size}", cometStarts.size >= 7)
         for (i in 1 until cometStarts.size) {
             val gap = cometStarts[i] - cometStarts[i - 1]
-            assertTrue("Comet recurrence gap=$gap outside 120..240s", gap in 120f..240f)
+            assertTrue("Comet recurrence gap=$gap outside 45..235s", gap in 45f..235f)
         }
         val sampleComet = cometPassAt(firstCometStart)!!
         val x25 = cometHeadPosition(sampleComet.copy(elapsed = sampleComet.dur * 0.25f), 1080f, 2400f, 3f).x

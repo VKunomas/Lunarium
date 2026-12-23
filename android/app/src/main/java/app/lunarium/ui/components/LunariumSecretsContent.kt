@@ -28,12 +28,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -45,18 +53,19 @@ import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 
-private val CARD_BG = Color(0x66111C33)
-private val CARD_BG_REVEALED = Color(0x7A16264A)
-private val CARD_BG_MASTERED = Color(0x3D0C1424)
-private val BADGE_BG = Color(0x28D9C89A)
-private val BADGE_BG_MASTERED = Color(0x16B8B6A8)
-private val SEALED_BG = Color(0x540A1222)
-private val WARM_TITLE = Color(0xFFEBE4D6)
-private val BODY_COPY = Color(0xFFCBBFA9)
-private val WARM_MUTED = Color(0xFFB5A994)
-private val WARM_BORDER = Color(0x2EE6CFA0)
-private val MASTERED_BORDER = Color(0x22C4C0AE)
-private val MASTERED_CHIP_BG = Color(0x1AB8B6A8)
+private val CARD_BG = Color(0x28121728)
+private val CARD_BG_REVEALED = Color(0x36121728)
+private val CARD_BG_MASTERED = Color(0x1E121728)
+private val BADGE_BG = Color(0x24D9C89A)
+private val BADGE_BG_MASTERED = Color(0x18A8B4C8)
+private val SEALED_BG = Color(0x24121728)
+private val GLASS_TITLE = LunariumColors.Text
+private val BODY_COPY = LunariumColors.AccentSilver.copy(alpha = 0.88f)
+private val GLASS_MUTED = LunariumColors.Muted
+private val GLASS_BORDER = LunariumColors.Border
+private val MASTERED_BORDER = Color(0x20A0A7B4)
+private val MASTERED_CHIP_BG = Color(0x1AA0A7B4)
+private val SWIPE_WAVE_GOLD = Color(0xFFFFE8A6)
 
 private data class SecretDiscoveryCard(val glyph: String, val title: String, val body: String)
 private data class SealedMysteryItem(val id: String, val title: String, val secret: String)
@@ -129,6 +138,10 @@ internal fun LunariumSecretsInnerContent(
     val discoveries = remember(isRu) { secretsDiscoveries(isRu) }
     val mysteries = remember(isRu) { secretsMysteries(isRu) }
     val pagerState = rememberPagerState(pageCount = { discoveries.size })
+    var hasSwiped by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress) {
+        if (pagerState.currentPage > 0 || pagerState.isScrollInProgress) hasSwiped = true
+    }
     val unsealedIds = remember { mutableStateListOf<String>() }
     LaunchedEffect(discoveryState, visible) {
         if (!visible) return@LaunchedEffect
@@ -137,8 +150,8 @@ internal fun LunariumSecretsInnerContent(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (isRu) "Знаете ли вы?" else "Did you know?", color = WARM_TITLE.copy(alpha = 0.90f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-            Text(if (isRu) "Листайте →" else "Swipe →", color = WARM_MUTED.copy(alpha = 0.82f), fontSize = 11.sp)
+            Text(if (isRu) "Знаете ли вы?" else "Did you know?", color = GLASS_TITLE.copy(alpha = 0.92f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+            SecretsSwipeHint(isRu = isRu, visible = visible, reducedMotion = reducedMotion, stopped = hasSwiped)
         }
         Spacer(Modifier.height(8.dp))
         HorizontalPager(
@@ -162,7 +175,7 @@ internal fun LunariumSecretsInnerContent(
                         .height(5.dp)
                         .width(dotWidth)
                         .clip(CircleShape)
-                        .background(if (active) LunariumColors.AccentGold else WARM_MUTED.copy(alpha = 0.35f)),
+                        .background(if (active) LunariumColors.AccentGold else GLASS_MUTED.copy(alpha = 0.35f)),
                 )
             }
         }
@@ -172,7 +185,7 @@ internal fun LunariumSecretsInnerContent(
             Text(if (isRu) "Полка тайн" else "Mystery Shelf", color = LunariumColors.AccentGold, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             Text(
                 text = if (isRu) "Открыто $revealedCount из ${mysteries.size}" else "Revealed $revealedCount of ${mysteries.size}",
-                color = if (revealedCount > 0) LunariumColors.AccentGold.copy(alpha = 0.86f) else WARM_MUTED,
+                color = if (revealedCount > 0) LunariumColors.AccentGold.copy(alpha = 0.86f) else GLASS_MUTED,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Medium,
             )
@@ -202,10 +215,75 @@ internal fun LunariumSecretsInnerContent(
 }
 
 @Composable
+private fun SecretsSwipeHint(
+    isRu: Boolean,
+    visible: Boolean,
+    reducedMotion: Boolean,
+    stopped: Boolean,
+) {
+    val wave = remember { Animatable(-1f) }
+    LaunchedEffect(visible, reducedMotion, stopped) {
+        if (!visible || reducedMotion || stopped) {
+            wave.snapTo(-1f)
+            return@LaunchedEffect
+        }
+        delay(1_000L)
+        repeat(2) { sweepIndex ->
+            if (sweepIndex > 0) delay(10_000L)
+            wave.snapTo(-0.65f)
+            wave.animateTo(1.65f, tween(durationMillis = 2_400, easing = FastOutSlowInEasing))
+            wave.snapTo(-1f)
+        }
+    }
+    val baseColor = GLASS_MUTED.copy(alpha = 0.86f)
+    val p = wave.value
+    val shimmerActive = !reducedMotion && !stopped && p in -0.64f..1.64f
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.drawBehind {
+            if (shimmerActive && size.width > 0f && size.height > 0f) {
+                val cx = size.width * p; val rx = size.width * 0.575f; val c = Offset(cx, size.height * 0.5f)
+                scale(1f, (size.height * 1.15f) / rx, pivot = c) {
+                    val halo = Brush.radialGradient(
+                        0f to SWIPE_WAVE_GOLD.copy(alpha = 0.22f), 0.45f to SWIPE_WAVE_GOLD.copy(alpha = 0.14f), 1f to Color.Transparent,
+                        center = c, radius = rx,
+                    )
+                    drawCircle(brush = halo, radius = rx, center = c)
+                }
+            }
+        },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier
+                .graphicsLayer { if (shimmerActive) compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (shimmerActive) {
+                        val band = size.width * 1.15f; val cx = size.width * p
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                0f to Color.Transparent, 0.26f to SWIPE_WAVE_GOLD.copy(alpha = 1f),
+                                0.74f to SWIPE_WAVE_GOLD.copy(alpha = 1f), 1f to Color.Transparent,
+                                startX = cx - band * 0.5f, endX = cx + band * 0.5f,
+                            ),
+                            blendMode = BlendMode.SrcAtop,
+                        )
+                    }
+                },
+        ) {
+            Text(if (isRu) "Листайте" else "Swipe", color = baseColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            LunariumVectorArrow(direction = LunariumArrowDirection.Right, color = baseColor, sizeDp = 11.dp, strokeWidthDp = 1.4.dp)
+        }
+    }
+}
+
+@Composable
 private fun MasteryBadge(label: String, modifier: Modifier = Modifier) {
     Text(
         text = "✓ $label",
-        color = Color(0xFFCBC1AE).copy(alpha = 0.72f),
+        color = GLASS_MUTED.copy(alpha = 0.84f),
         fontSize = 10.sp,
         fontWeight = FontWeight.Medium,
         maxLines = 1,
@@ -221,7 +299,7 @@ private fun DiscoveryPagerCard(card: SecretDiscoveryCard, isRu: Boolean, mastere
     Surface(
         color = if (mastered) CARD_BG_MASTERED else CARD_BG,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, if (mastered) MASTERED_BORDER else WARM_BORDER),
+        border = BorderStroke(1.dp, if (mastered) MASTERED_BORDER else GLASS_BORDER),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -234,7 +312,7 @@ private fun DiscoveryPagerCard(card: SecretDiscoveryCard, isRu: Boolean, mastere
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(card.title, color = WARM_TITLE.copy(alpha = if (mastered) 0.56f else 1f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(card.title, color = GLASS_TITLE.copy(alpha = if (mastered) 0.56f else 1f), fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (mastered) MasteryBadge(if (isRu) "Освоено" else "Known")
                 }
                 Text(card.body, color = BODY_COPY.copy(alpha = if (mastered) 0.52f else 1f), fontSize = 12.sp, lineHeight = 16.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -255,7 +333,7 @@ private fun SealedMysteryCard(
     onToggle: () -> Unit,
 ) {
     val targetBg = if (mastered) CARD_BG_MASTERED else if (revealed) CARD_BG_REVEALED else SEALED_BG
-    val targetBorder = if (mastered) MASTERED_BORDER else if (revealed) LunariumColors.AccentGold.copy(alpha = 0.52f) else WARM_BORDER
+    val targetBorder = if (mastered) MASTERED_BORDER else if (revealed) LunariumColors.AccentGold.copy(alpha = 0.52f) else GLASS_BORDER
     val bgColor by animateColorAsState(targetBg, if (reducedMotion) snap() else tween(260), label = "mystery_bg")
     val borderColor by animateColorAsState(targetBorder, if (reducedMotion) snap() else tween(260), label = "mystery_border")
     val chevronRotation by animateFloatAsState(
@@ -299,10 +377,10 @@ private fun SealedMysteryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val titleColor = if (mastered) (if (revealed) LunariumColors.AccentGold else WARM_TITLE).copy(alpha = 0.56f) else if (revealed) LunariumColors.AccentGold else WARM_TITLE
+                    val titleColor = if (mastered) (if (revealed) LunariumColors.AccentGold else GLASS_TITLE).copy(alpha = 0.56f) else if (revealed) LunariumColors.AccentGold else GLASS_TITLE
                         Text(item.title, color = titleColor, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                         if (!revealed) {
-                            Text(if (isRu) "Нажмите, чтобы приоткрыть тайну" else "Tap to unseal", color = WARM_MUTED.copy(alpha = if (mastered) 0.54f else 1f), fontSize = 11.5.sp)
+                            Text(if (isRu) "Нажмите, чтобы приоткрыть тайну" else "Tap to unseal", color = GLASS_MUTED.copy(alpha = if (mastered) 0.54f else 1f), fontSize = 11.5.sp)
                         }
                     }
                     if (mastered) MasteryBadge(if (isRu) "Открыто" else "Found")

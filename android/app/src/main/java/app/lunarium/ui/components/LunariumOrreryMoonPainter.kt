@@ -58,7 +58,37 @@ private val ORBIT_POLE: Vec3 by lazy {
     normalizeVec3(cos(tilt) * sin(roll), -cos(tilt) * cos(roll), sin(tilt))
 }
 
-private val LEFT_SUN_DIR: Vec3 = normalizeVec3(-1.0f, 0.03f, 0.14f)
+internal const val ORRERY_SHADOW_FLOOR = 0.18f
+internal const val ORRERY_EARTHSHINE_MIN = 0.09f
+internal const val ORRERY_EARTHSHINE_RANGE = 0.06f
+internal const val ORRERY_ALBEDO_GAIN = 1.12f
+internal const val ORRERY_SUN_Z = 0.36f
+private val LEFT_SUN_DIR: Vec3 = normalizeVec3(-1.0f, 0.03f, ORRERY_SUN_Z)
+
+internal fun orreryEarthshineScale(earthFull: Float): Float =
+    ORRERY_EARTHSHINE_MIN + ORRERY_EARTHSHINE_RANGE * ((earthFull.coerceIn(-1f, 1f) + 1f) * 0.5f)
+
+internal fun shadeOrreryMoonRgb(
+    rgb: Int,
+    sunDot: Float,
+    dNear: Float,
+    nz: Float,
+    earthshineScale: Float,
+): Int {
+    val sunGate = smoothStepF(-0.045f, 0.075f, sunDot)
+    val sunDiffuse = sunGate * (0.72f + 0.28f * sunDot.coerceAtLeast(0f).pow(0.30f))
+    val rimShade = 0.94f + 0.06f * nz
+    val directLit = (ORRERY_SHADOW_FLOOR + (1f - ORRERY_SHADOW_FLOOR) * sunDiffuse) * rimShade
+    val earthshine = dNear.coerceAtLeast(0f).pow(0.85f) * (1f - sunGate * 0.82f) * earthshineScale * rimShade
+    val baseR = ((rgb ushr 16) and 0xFF) * ORRERY_ALBEDO_GAIN
+    val baseG = ((rgb ushr 8) and 0xFF) * ORRERY_ALBEDO_GAIN
+    val baseB = (rgb and 0xFF) * ORRERY_ALBEDO_GAIN
+    val lumFactor = 0.20f + 0.80f * ((baseR + baseG + baseB) / (3f * 255f)).coerceIn(0f, 1f)
+    val outR = (baseR * directLit + 124f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
+    val outG = (baseG * directLit + 172f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
+    val outB = (baseB * directLit + 244f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
+    return (outR shl 16) or (outG shl 8) or outB
+}
 
 private object OrreryMoonRingCache {
     private val lock = Any()
@@ -108,7 +138,7 @@ private fun renderTidallyLockedMiniMoon(
     val rightCross = crossVec3(earthDir, up)
     val right = normalizeVec3(rightCross.x, rightCross.y, rightCross.z)
     val earthFull = (-LEFT_SUN_DIR.x * earthDir.x - LEFT_SUN_DIR.y * earthDir.y - LEFT_SUN_DIR.z * earthDir.z).coerceIn(-1f, 1f)
-    val earthshineScale = 0.04f + 0.05f * ((earthFull + 1f) * 0.5f)
+    val earthshineScale = orreryEarthshineScale(earthFull)
     val dstCenter = (outSize - 1) * 0.5f
     val dstRadius = outSize * 0.485f
     val srcCenter = (srcSize - 1) * 0.5f
@@ -134,19 +164,8 @@ private fun renderTidallyLockedMiniMoon(
                 blendRgb(farRgb, nearRgb, smoothStepF(-0.14f, 0.06f, dNear))
             }
             val sunDot = nx * LEFT_SUN_DIR.x + ny * LEFT_SUN_DIR.y + nz * LEFT_SUN_DIR.z
-            val sunGate = smoothStepF(-0.045f, 0.075f, sunDot)
-            val sunDiffuse = sunGate * sunDot.coerceAtLeast(0f).pow(0.66f)
-            val rimShade = 0.84f + 0.16f * nz
-            val directLit = (0.012f + 0.988f * sunDiffuse) * rimShade
-            val earthshine = dNear.coerceAtLeast(0f).pow(0.85f) * (1f - sunGate * 0.86f) * earthshineScale * rimShade
-            val baseR = (((rgb ushr 16) and 0xFF) / 255f).pow(1.42f).coerceIn(0f, 1f) * 255f * 1.12f
-            val baseG = (((rgb ushr 8) and 0xFF) / 255f).pow(1.42f).coerceIn(0f, 1f) * 255f * 1.12f
-            val baseB = ((rgb and 0xFF) / 255f).pow(1.42f).coerceIn(0f, 1f) * 255f * 1.12f
-            val lumFactor = 0.14f + 0.86f * ((baseR + baseG + baseB) / (3f * 255f)).coerceIn(0f, 1f)
-            val outR = (baseR * directLit + 118f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
-            val outG = (baseG * directLit + 164f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
-            val outB = (baseB * directLit + 238f * earthshine * lumFactor).roundToInt().coerceIn(0, 255)
-            outPixels[idx] = ((edgeAlpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (outR shl 16) or (outG shl 8) or outB
+            val shaded = shadeOrreryMoonRgb(rgb, sunDot, dNear, nz, earthshineScale)
+            outPixels[idx] = ((edgeAlpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or shaded
         }
     }
     return Bitmap.createBitmap(outPixels, outSize, outSize, Bitmap.Config.ARGB_8888).asImageBitmap()

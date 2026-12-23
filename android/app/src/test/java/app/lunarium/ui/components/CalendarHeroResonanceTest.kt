@@ -1,9 +1,15 @@
 package app.lunarium.ui.components
 
+import app.lunarium.domain.astronomy.CalendarDayCell
+import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.domain.astronomy.MoonEphemerisTables.MS_PER_DAY
+import app.lunarium.domain.astronomy.MoonQuarter
 import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.PersonalResonanceMath
 import app.lunarium.ui.i18n.AppLanguage
+import app.lunarium.ui.i18n.formatCompactDateTime
+import app.lunarium.ui.i18n.formatDateTime
+import app.lunarium.ui.i18n.formatTimeOnly
 import app.lunarium.ui.i18n.stringsFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +17,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Calendar
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 class CalendarHeroResonanceTest {
@@ -144,5 +152,122 @@ class CalendarHeroResonanceTest {
         val noonSnapshot = PersonalResonanceMath.computeSnapshot(birthYmd, noonMillis)!!
         assertEquals(noonSnapshot.alignmentPercent, otherDaySnapshot.alignmentPercent)
         assertEquals(noonSnapshot.alignmentFraction, otherDaySnapshot.alignmentFraction, 1e-6f)
+    }
+
+    @Test
+    fun cityTimeZoneFormattingAndQuarterLabelsRespectRequestedZone() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val tokyo = TimeZone.getTimeZone("Asia/Tokyo")
+        val cal = Calendar.getInstance(utc).apply {
+            clear()
+            set(2026, Calendar.MAY, 31, 18, 45, 0)
+        }
+        val ms = cal.timeInMillis
+
+        assertEquals("18:45", formatTimeOnly(ms, utc))
+        assertEquals("03:45", formatTimeOnly(ms, tokyo))
+        assertEquals("31 май · 18:45", formatCompactDateTime(ms, AppLanguage.RU, utc))
+        assertEquals("1 июн · 03:45", formatCompactDateTime(ms, AppLanguage.RU, tokyo))
+        assertEquals("May 31 · 18:45", formatCompactDateTime(ms, AppLanguage.EN, utc))
+        assertEquals("Jun 1 · 03:45", formatCompactDateTime(ms, AppLanguage.EN, tokyo))
+        assertEquals("31-05-2026, 18:45", formatDateTime(ms, AppLanguage.RU, utc))
+        assertEquals("01-06-2026, 03:45", formatDateTime(ms, AppLanguage.RU, tokyo))
+
+        val ru = stringsFor(AppLanguage.RU)
+        val en = stringsFor(AppLanguage.EN)
+        assertEquals("Полнолуние 03:45", formatCalendarQuarterLabel(MoonQuarter.FULL, ms, ru, tokyo))
+        assertEquals("Full Moon 18:45", formatCalendarQuarterLabel(MoonQuarter.FULL, ms, en, utc))
+        assertEquals("Новолуние", formatCalendarQuarterLabel(MoonQuarter.NEW, null, ru, utc))
+
+        assertEquals("Asia/Tokyo", resolveCalendarTimeZone("Asia/Tokyo").id)
+        assertEquals("UTC", resolveCalendarTimeZone("UTC").id)
+        assertEquals(TimeZone.getDefault().id, resolveCalendarTimeZone(null).id)
+        assertEquals(TimeZone.getDefault().id, resolveCalendarTimeZone("   ").id)
+        assertEquals(TimeZone.getDefault().id, resolveCalendarTimeZone("Invalid/No_Such_Zone").id)
+    }
+
+    @Test
+    fun calendarHeroTitleAndTime_separatesQuarterTitleFromExactTime() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val tokyo = TimeZone.getTimeZone("Asia/Tokyo")
+        val ms = Calendar.getInstance(utc).apply { clear(); set(2026, Calendar.MAY, 31, 18, 45, 0) }.timeInMillis
+        val info = MoonCalculator.info(ms)
+        val ru = stringsFor(AppLanguage.RU)
+        val en = stringsFor(AppLanguage.EN)
+
+        val fullCell = CalendarDayCell(31, ms, info, MoonQuarter.FULL, isToday = false, quarterEpochMillis = ms)
+        assertEquals("Полнолуние" to "03:45", calendarHeroTitleAndTime(fullCell, ru, tokyo))
+        assertEquals("Full Moon" to "18:45", calendarHeroTitleAndTime(fullCell, en, utc))
+
+        val quarterNoEpoch = fullCell.copy(quarterEpochMillis = null)
+        assertEquals("Полнолуние" to null, calendarHeroTitleAndTime(quarterNoEpoch, ru, utc))
+
+        val regularCell = CalendarDayCell(15, ms, info, quarter = null, isToday = false, quarterEpochMillis = null)
+        assertEquals(ru.phases[calendarNonQuarterPhaseIndex(info.phase, info.nameIndex)] to null, calendarHeroTitleAndTime(regularCell, ru, utc))
+    }
+
+    @Test
+    fun calendarNonQuarterPhaseIndex_remapsAllMajorBucketsToWaxingOrWaning() {
+        assertEquals(1, calendarNonQuarterPhaseIndex(0.02, 0))
+        assertEquals(7, calendarNonQuarterPhaseIndex(0.98, 0))
+        assertEquals(1, calendarNonQuarterPhaseIndex(0.23, 2))
+        assertEquals(3, calendarNonQuarterPhaseIndex(0.26, 2))
+        assertEquals(3, calendarNonQuarterPhaseIndex(0.48, 4))
+        assertEquals(5, calendarNonQuarterPhaseIndex(0.52, 4))
+        assertEquals(5, calendarNonQuarterPhaseIndex(0.73, 6))
+        assertEquals(7, calendarNonQuarterPhaseIndex(0.77, 6))
+        for (idx in listOf(1, 3, 5, 7)) {
+            assertEquals(idx, calendarNonQuarterPhaseIndex(0.42, idx))
+        }
+    }
+
+    @Test
+    fun calendarHeroTitleAndTime_dec23VsDec24FullMoon_2026Utc() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val ru = stringsFor(AppLanguage.RU)
+        val en = stringsFor(AppLanguage.EN)
+        val quarters = MoonCalculator.quarterMarksForMonth(2026, 12, utc).associateBy { it.day }
+        val dec24Mark = quarters[24]
+        assertNotNull("Expected Full Moon quarter mark on Dec 24, 2026 UTC", dec24Mark)
+        assertEquals(MoonQuarter.FULL, dec24Mark!!.quarter)
+        assertNull("Expected no quarter mark on Dec 23, 2026 UTC", quarters[23])
+
+        val dec23Noon = Calendar.getInstance(utc).apply { clear(); set(2026, Calendar.DECEMBER, 23, 12, 0, 0) }.timeInMillis
+        val dec24Noon = Calendar.getInstance(utc).apply { clear(); set(2026, Calendar.DECEMBER, 24, 12, 0, 0) }.timeInMillis
+        val dec23Info = MoonCalculator.info(dec23Noon)
+        val dec24Info = MoonCalculator.info(dec24Noon)
+
+        val dec23Cell = CalendarDayCell(23, dec23Noon, dec23Info, quarter = null, isToday = false, quarterEpochMillis = null)
+        val (dec23RuTitle, dec23RuTime) = calendarHeroTitleAndTime(dec23Cell, ru, utc)
+        assertEquals("Растущая Луна", dec23RuTitle)
+        assertNull(dec23RuTime)
+        assertEquals("Waxing Gibbous" to null, calendarHeroTitleAndTime(dec23Cell, en, utc))
+
+        val dec24Cell = CalendarDayCell(24, dec24Noon, dec24Info, quarter = dec24Mark.quarter, isToday = false, quarterEpochMillis = dec24Mark.epochMillis)
+        val (dec24RuTitle, dec24RuTime) = calendarHeroTitleAndTime(dec24Cell, ru, utc)
+        assertEquals("Полнолуние", dec24RuTitle)
+        assertEquals(formatTimeOnly(dec24Mark.epochMillis, utc), dec24RuTime)
+        assertTrue("Expected HH:mm time on Dec 24, got $dec24RuTime", Regex("""^\d{2}:\d{2}$""").matches(dec24RuTime!!))
+        assertEquals("Full Moon" to dec24RuTime, calendarHeroTitleAndTime(dec24Cell, en, utc))
+
+        // Global invariant across all of 2026 UTC: major phase titles appear ONLY on exact QuarterMark days with HH:mm
+        val majorRu = ru.quarters.toSet()
+        for (month in 1..12) {
+            val monthQuarters = MoonCalculator.quarterMarksForMonth(2026, month, utc).associateBy { it.day }
+            val days = Calendar.getInstance(utc).apply { clear(); set(2026, month - 1, 1) }.getActualMaximum(Calendar.DAY_OF_MONTH)
+            for (day in 1..days) {
+                val noon = Calendar.getInstance(utc).apply { clear(); set(2026, month - 1, day, 12, 0, 0) }.timeInMillis
+                val q = monthQuarters[day]
+                val cell = CalendarDayCell(day, noon, MoonCalculator.info(noon), q?.quarter, isToday = false, quarterEpochMillis = q?.epochMillis)
+                val (title, time) = calendarHeroTitleAndTime(cell, ru, utc)
+                if (q == null) {
+                    assertFalse("Major phase '$title' leaked onto non-quarter day 2026-$month-$day", title in majorRu)
+                    assertNull(time)
+                } else {
+                    assertTrue("Expected major phase title on 2026-$month-$day, got '$title'", title in majorRu)
+                    assertNotNull("Expected HH:mm time on 2026-$month-$day", time)
+                }
+            }
+        }
     }
 }

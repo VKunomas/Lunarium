@@ -1,6 +1,10 @@
 package app.lunarium.ui.discovery
 
 internal const val DISCOVERY_NORMAL_DWELL_MS = 38_000L
+internal const val DISCOVERY_EXPLORING_DWELL_MS = 28_000L
+internal const val DISCOVERY_EXPLORING_THRESHOLD = 5
+internal const val DISCOVERY_MEANINGFUL_VISIT_DWELL_MS = 25_000L
+internal const val DISCOVERY_TARGET_HORIZON_VISITS = 26
 internal const val DISCOVERY_BIRTH_DEFER_DWELL_MS = 28_000L
 internal const val DISCOVERY_MODAL_SETTLE_MS = 3_500L
 internal const val DISCOVERY_ENTRY_GRACE_MS = 6_000L
@@ -18,6 +22,8 @@ internal data class DiscoveryStoreSnapshot(
     val shownIds: Set<DiscoveryTipId> = emptySet(),
     val birthSkipAtMs: Long = 0L,
     val birthTipShown: Boolean = false,
+    val meaningfulVisitCount: Int = 0,
+    val lastShownVisitCount: Int = -1,
 )
 
 internal data class DiscoveryTimerState(
@@ -38,11 +44,21 @@ internal fun readingTimeMs(text: String): Long {
         .coerceIn(DISCOVERY_READ_MIN_MS, DISCOVERY_READ_MAX_MS)
 }
 
-internal fun requiredGapDays(dismissStreak: Int): Int = when {
-    dismissStreak >= 3 -> 4
-    dismissStreak == 2 -> 3
-    else -> 1
+/**
+ * Meaningful-visit gap between discovery tips:
+ * - `baseGap = (26 / remainingUnmasteredCount).coerceIn(2, 14)` scales naturally with unexplored features.
+ * - `politeBrake = dismissStreak.coerceIn(0, 3)` adds +1/+2/+3 visits after explicit `X` dismissals.
+ */
+internal fun requiredVisitGap(remainingUnmasteredCount: Int, dismissStreak: Int): Int {
+    if (remainingUnmasteredCount <= 0) return Int.MAX_VALUE
+    val baseGap = (DISCOVERY_TARGET_HORIZON_VISITS / remainingUnmasteredCount).coerceIn(2, 14)
+    val politeBrake = dismissStreak.coerceIn(0, 3)
+    return baseGap + politeBrake
 }
+
+internal fun requiredDwellMs(remainingUnmasteredCount: Int): Long =
+    if (remainingUnmasteredCount >= DISCOVERY_EXPLORING_THRESHOLD) DISCOVERY_EXPLORING_DWELL_MS
+    else DISCOVERY_NORMAL_DWELL_MS
 
 /**
  * Pure JVM day difference between two `YYYY-MM-DD` dates using integer Gregorian math (minSdk 24 safe).
@@ -135,6 +151,8 @@ internal fun decideDiscoveryTip(
     birthTipShown: Boolean,
     modalCooldownMs: Long = 0L,
     entryGraceMs: Long = DISCOVERY_ENTRY_GRACE_MS,
+    meaningfulVisitCount: Int = 1,
+    lastShownVisitCount: Int = -1,
     catalog: List<DiscoveryTip> = DISCOVERY_TIPS,
 ): DiscoveryTip? {
     if (shownInSession || notificationPromptShownInSession) return null
@@ -142,25 +160,31 @@ internal fun decideDiscoveryTip(
         return null
     }
     if (modalCooldownMs > 0L || entryGraceMs < DISCOVERY_ENTRY_GRACE_MS) return null
-    if (!lastShownYmd.isNullOrBlank()) {
-        if (lastShownYmd == todayYmd) return null
-        val gap = daysBetweenYmd(lastShownYmd, todayYmd)
-        if (gap != null && gap < requiredGapDays(dismissStreak)) return null
-    }
 
     val birthBenefitEligible = birthSkipAtMs > 0L &&
         birthYmd.isNullOrBlank() &&
         !birthTipShown &&
         DiscoveryTipId.BIRTH_DATE_BENEFIT !in shownIds &&
         DiscoveryTipId.BIRTH_DATE_BENEFIT !in masteredIds
-    if (birthBenefitEligible && activeDwellMs >= DISCOVERY_BIRTH_DEFER_DWELL_MS) {
-        return catalog.firstOrNull { it.id == DiscoveryTipId.BIRTH_DATE_BENEFIT }
-    }
-
-    if (activeDwellMs < DISCOVERY_NORMAL_DWELL_MS) return null
-    return catalog.firstOrNull { tip ->
+    val remainingNormalTips = catalog.filter { tip ->
         tip.id != DiscoveryTipId.BIRTH_DATE_BENEFIT &&
             tip.id !in shownIds &&
             tip.id !in masteredIds
     }
+    val remainingCount = remainingNormalTips.size + if (birthBenefitEligible) 1 else 0
+    if (remainingCount <= 0) return null
+
+    if (lastShownVisitCount >= 0) {
+        val visitsElapsed = meaningfulVisitCount - lastShownVisitCount
+        if (visitsElapsed < requiredVisitGap(remainingCount, dismissStreak)) return null
+    } else if (meaningfulVisitCount < 1) {
+        return null
+    }
+
+    if (birthBenefitEligible && activeDwellMs >= DISCOVERY_BIRTH_DEFER_DWELL_MS) {
+        return catalog.firstOrNull { it.id == DiscoveryTipId.BIRTH_DATE_BENEFIT }
+    }
+
+    if (activeDwellMs < requiredDwellMs(remainingCount)) return null
+    return remainingNormalTips.firstOrNull()
 }

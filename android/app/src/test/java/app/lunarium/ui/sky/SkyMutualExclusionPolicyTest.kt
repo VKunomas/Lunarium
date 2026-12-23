@@ -41,7 +41,7 @@ class SkyMutualExclusionPolicyTest {
             assertTrue("salt=$salt cometEnd=$cometEnd > 39.0s", cometEnd <= 39.1f)
 
             val secondSputnikStart = sputnikPassStartSec(1, sessionSalt = salt, firstLaunchToday = true)
-            assertTrue("salt=$salt secondSputnikStart=$secondSputnikStart out of 542..782s", secondSputnikStart in 542.0f..782.0f)
+            assertTrue("salt=$salt secondSputnikStart=$secondSputnikStart out of 92..152s", secondSputnikStart in 92.0f..152.0f)
             assertTrue("salt=$salt gap=${secondSputnikStart - cometEnd} < 2.0s", secondSputnikStart - cometEnd >= 2.0f)
         }
     }
@@ -141,6 +141,28 @@ class SkyMutualExclusionPolicyTest {
             SkySessionClock.isFirstLaunchToday = prevFirst
             SkySessionClock.sessionFirstLaunchToday = prevSessionFirst
             SkySessionClock.premiereWaveFiredForEpoch = prevWaveEpoch
+        }
+    }
+
+    @Test
+    fun calmPhaseCometAndSputnikMaintainSafetyGapThrough900s() {
+        for (firstLaunchToday in listOf(true, false)) {
+            for (salt in 1..40) {
+                val sWindows = collectSputnikWindowsInRange(0f, 950f, salt, firstLaunchToday)
+                var prevPassId = -1
+                for (tick in 600..3600) {
+                    val sec = tick * 0.25f
+                    val c = cometPassAt(sec, sessionSalt = salt, firstLaunchToday = firstLaunchToday) ?: continue
+                    if (c.passId == prevPassId) continue
+                    prevPassId = c.passId
+                    val cEnd = sec + c.dur
+                    for (s in sWindows) {
+                        val separated = cEnd + COMET_SPUTNIK_SAFETY_GAP_SEC <= s.startSec + 0.26f ||
+                            sec >= s.endSec + COMET_SPUTNIK_SAFETY_GAP_SEC - 0.26f
+                        assertTrue("Safety gap violated salt=$salt comet=[$sec,$cEnd] sputnik=$s", separated)
+                    }
+                }
+            }
         }
     }
 }

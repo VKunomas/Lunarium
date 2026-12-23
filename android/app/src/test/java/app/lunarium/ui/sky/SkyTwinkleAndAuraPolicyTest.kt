@@ -293,23 +293,23 @@ class SkyTwinkleAndAuraPolicyTest {
         val welcome = sputnikPassAt(STARTUP_SPUTNIK_MORATORIUM_SEC, sessionSalt = 7, firstLaunchToday = true)
         assertTrue(welcome != null && welcome.passId == 1 && abs(welcome.elapsed) < 1e-5f)
 
-        // Repeat launches on the same day: never fires before 240s, always fires in 240..420s, varies with salt.
+        // Repeat launches on the same day: never fires before 60s, always fires in 60..120s, varies with salt.
         val repeatStarts = mutableSetOf<Float>()
         for (salt in intArrayOf(0, 1, 7, 42, 137, 2026, 9999)) {
             assertEquals(null, sputnikPassAt(2.5f, sessionSalt = salt, firstLaunchToday = false))
             assertEquals(null, sputnikPassAt(10.0f, sessionSalt = salt, firstLaunchToday = false))
-            assertEquals(null, sputnikPassAt(239.99f, sessionSalt = salt, firstLaunchToday = false))
+            assertEquals(null, sputnikPassAt(59.99f, sessionSalt = salt, firstLaunchToday = false))
             val start = sputnikPassStartSec(0, sessionSalt = salt, firstLaunchToday = false)
-            assertTrue("repeat start=$start out of 240..420s", start in 240.0f..420.0f)
+            assertTrue("repeat start=$start out of 60..120s", start in 60.0f..120.0f)
             assertTrue(sputnikPassAt(start + 0.1f, sessionSalt = salt, firstLaunchToday = false)?.passId == 1)
             repeatStarts.add(start)
         }
         assertTrue("Expected salt-varied repeat start delays, got $repeatStarts", repeatStarts.size >= 5)
 
-        // Subsequent passes: cumulative rare irregular intervals in 540..780s (9-13 min), non-equal and salt-dependent.
+        // Subsequent passes: cumulative irregular intervals in 90..150s (1.5-2.5 min), non-equal and salt-dependent.
         val gapsSalt7 = (1..8).map { i ->
             val g = sputnikPassStartSec(i, 7, true) - sputnikPassStartSec(i - 1, 7, true)
-            assertTrue("gap[$i]=$g out of 540..780s", g in 540.0f..780.0f)
+            assertTrue("gap[$i]=$g out of 90..150s", g in 90.0f..150.0f)
             g
         }
         assertTrue("Expected organic gap spread >= 30s, got $gapsSalt7", gapsSalt7.maxOrNull()!! - gapsSalt7.minOrNull()!! >= 30f)
@@ -349,5 +349,30 @@ class SkyTwinkleAndAuraPolicyTest {
             SkySessionClock.sessionFirstLaunchToday = prevSessionFirst
             SkySessionClock.premiereWaveFiredForEpoch = prevWaveEpoch
         }
+    }
+
+    @Test
+    fun sparseTwinklePoolIsStrictlyBoundedSmoothAndOrganic() {
+        assertEquals(2, SPARSE_TWINKLE_SLOT_COUNT)
+        assertTrue(SPARSE_TWINKLE_MIN_DUR_SEC == 1.6f && SPARSE_TWINKLE_MAX_DUR_SEC == 2.6f)
+        assertTrue(SPARSE_TWINKLE_MIN_COOLDOWN_SEC == 3.5f && SPARSE_TWINKLE_MAX_COOLDOWN_SEC == 7.5f)
+        for (edge in floatArrayOf(-0.1f, 0f, 1f, 1.2f)) {
+            val s = computeSparseTwinkleSample(edge, edge * 2.0f, seedIdx = 17, strength = 1f)
+            assertEquals(0f, s.alphaLift, 1e-6f); assertEquals(1f, s.radiusMul, 1e-6f); assertEquals(1f, s.haloMul, 1e-6f)
+        }
+        val samples = (1..99).map { i ->
+            val u = i / 100f
+            computeSparseTwinkleSample(u, u * 2.2f, seedIdx = 31, strength = 1f)
+        }
+        var minLift = 1f; var maxLift = 0f; var maxHalo = 1f
+        for (s in samples) {
+            assertTrue("alphaLift out of bounds: ${s.alphaLift}", s.alphaLift in 0f..0.381f)
+            assertTrue("radiusMul out of bounds: ${s.radiusMul}", s.radiusMul in 1f..1.281f)
+            assertTrue("haloMul out of bounds: ${s.haloMul}", s.haloMul in 1f..1.281f)
+            minLift = minOf(minLift, s.alphaLift); maxLift = maxOf(maxLift, s.alphaLift); maxHalo = maxOf(maxHalo, s.haloMul)
+        }
+        assertTrue("Expected noticeable peak alpha lift >= 0.25f, got $maxLift", maxLift >= 0.25f)
+        assertTrue("Expected noticeable halo breath >= 1.18x, got $maxHalo", maxHalo >= 1.18f)
+        assertTrue("Expected organic dual-frequency shimmer variation", maxLift - minLift >= 0.15f)
     }
 }

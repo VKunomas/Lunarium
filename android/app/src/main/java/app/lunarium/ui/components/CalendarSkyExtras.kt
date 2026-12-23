@@ -1,10 +1,5 @@
 package app.lunarium.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -64,6 +60,27 @@ fun calendarHeroEventColor(marker: CalendarDaySkyMarker?): Color = when {
     else -> LunariumColors.Muted
 }
 
+fun resolveCalendarTimeZone(timeZoneId: String?): TimeZone {
+    val id = timeZoneId?.trim().orEmpty()
+    if (id.isEmpty()) return TimeZone.getDefault()
+    val tz = TimeZone.getTimeZone(id)
+    val isExplicitGmt = id.equals("GMT", ignoreCase = true) ||
+        id.startsWith("GMT", ignoreCase = true) ||
+        id.equals("UTC", ignoreCase = true) ||
+        id.equals("Etc/UTC", ignoreCase = true)
+    return if (tz.id == "GMT" && !isExplicitGmt) TimeZone.getDefault() else tz
+}
+
+fun formatCalendarQuarterLabel(
+    quarter: MoonQuarter,
+    quarterEpochMillis: Long?,
+    strings: LunariumStrings,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): String {
+    val base = strings.quarters[quarter.index]
+    return if (quarterEpochMillis != null) "$base ${formatTimeOnly(quarterEpochMillis, timeZone)}" else base
+}
+
 fun buildMonthSkyMarkers(
     year: Int,
     month1Based: Int,
@@ -86,7 +103,8 @@ fun buildMonthSkyMarkers(
 
     for (e in EclipseCalculator.eclipsesInMonth(year, month1Based, timeZone)) {
         val isLunar = e.body == EclipseBody.LUNAR
-        merge(dayOf(e.epochMillis), copy.eclipseTitle(e.body, e.kind)) {
+        val eclipseLabel = "${copy.eclipseTitle(e.body, e.kind)} · ${formatTimeOnly(e.epochMillis, timeZone)}"
+        merge(dayOf(e.epochMillis), eclipseLabel) {
             it.copy(hasEclipse = true, hasBloodMoon = it.hasBloodMoon || isLunar)
         }
     }
@@ -101,13 +119,13 @@ fun buildMonthSkyMarkers(
         merge(dayOf(c.epochMillis), "${copy.planetName(c.planet)} $sep") { it.copy(hasConjunction = true) }
     }
     LunarDistanceAndEvents.blueMoonInMonth(year, month1Based, timeZone)?.let { blue ->
-        merge(blue.day, copy.blueMoonBadge) { it.copy(hasBlueMoon = true) }
+        merge(blue.day, "${copy.blueMoonBadge} · ${formatTimeOnly(blue.epochMillis, timeZone)}") { it.copy(hasBlueMoon = true) }
     }
     for (q in MoonCalculator.quarterMarksForMonth(year, month1Based, timeZone)) {
         if (q.quarter == MoonQuarter.FULL &&
             LunarDistanceAndEvents.snapshot(q.epochMillis).distanceClass == MoonDistanceClass.SUPERMOON
         ) {
-            merge(q.day, copy.supermoonBadge) { it.copy(hasSupermoon = true) }
+            merge(q.day, "${copy.supermoonBadge} · ${formatTimeOnly(q.epochMillis, timeZone)}") { it.copy(hasSupermoon = true) }
         }
     }
     return byDay
@@ -130,6 +148,33 @@ fun calendarPhaseMatchLabel(
 fun calendarHeroMoonAgeLabel(ageDays: Double, strings: LunariumStrings): String =
     "${strings.age} · ${formatAgeDays(ageDays, strings)}"
 
+internal fun calendarNonQuarterPhaseIndex(phase: Double, nameIndex: Int): Int = when (nameIndex) {
+    0 -> if (phase >= 0.5) 7 else 1
+    2 -> if (phase < 0.25) 1 else 3
+    4 -> if (phase < 0.50) 3 else 5
+    6 -> if (phase < 0.75) 5 else 7
+    else -> nameIndex
+}
+
+internal fun calendarHeroTitleAndTime(
+    cell: CalendarDayCell,
+    strings: LunariumStrings,
+    timeZone: TimeZone = TimeZone.getDefault(),
+): Pair<String, String?> {
+    val q = cell.quarter
+    val title = if (q != null) {
+        strings.quarters[q.index]
+    } else {
+        strings.phases[calendarNonQuarterPhaseIndex(cell.moonInfo.phase, cell.moonInfo.nameIndex)]
+    }
+    val time = if (q != null && cell.quarterEpochMillis != null) {
+        formatTimeOnly(cell.quarterEpochMillis, timeZone)
+    } else {
+        null
+    }
+    return title to time
+}
+
 @Composable
 fun CalendarHeroAstronomySummary(
     cell: CalendarDayCell,
@@ -139,40 +184,54 @@ fun CalendarHeroAstronomySummary(
     perceptionMode: PerceptionMode = PerceptionMode.RHYTHM,
     alignmentPercent: Int? = null,
     alignmentFraction: Float? = null,
+    timeZone: TimeZone = TimeZone.getDefault(),
 ) {
+    val (heroTitle, heroTime) = calendarHeroTitleAndTime(cell, strings, timeZone)
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            formatNaturalDayMonth(cell.noonMillis, strings.lang, timeZone),
+            color = LunariumColors.AccentGold, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                formatNaturalDay(cell.noonMillis, strings.lang),
-                color = LunariumColors.AccentGold, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false,
+                heroTitle,
+                color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
-            AnimatedContent(
-                targetState = cell.quarter,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                label = "heroQuarterLabel",
-            ) { q ->
-                if (q != null) {
-                    Text(
-                        "· ${strings.quarters[q.index]}",
-                        color = LunariumColors.ScrubGold, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            if (heroTime != null) {
+                Text(
+                    heroTime,
+                    color = LunariumColors.Muted,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 12.dp),
+                )
             }
         }
-        Text(strings.phases[cell.moonInfo.nameIndex], color = LunariumColors.Text, fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(calendarHeroMoonAgeLabel(cell.moonInfo.age, strings), color = LunariumColors.Muted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         CalendarHeroPhaseMatchSlot(perceptionMode, alignmentPercent, alignmentFraction, strings.lang)
-        marker?.summaryLabel?.let { summary ->
-            Text(
-                summary,
-                color = calendarHeroEventColor(marker),
-                fontSize = 11.sp,
-                lineHeight = 13.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp),
-            )
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp).height(29.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            marker?.summaryLabel?.let { summary ->
+                Text(
+                    summary,
+                    color = LunariumColors.Muted,
+                    fontSize = 11.5.sp,
+                    lineHeight = 13.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -193,7 +252,7 @@ private fun CalendarHeroPhaseMatchSlot(
     alignmentFraction: Float?,
     lang: AppLanguage,
 ) {
-    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 26.dp), contentAlignment = Alignment.CenterStart) {
+    Box(modifier = Modifier.fillMaxWidth().height(28.dp), contentAlignment = Alignment.CenterStart) {
         if (alignmentPercent != null && alignmentFraction != null) {
             val isMystic = perceptionMode == PerceptionMode.MYSTIC
             Column(modifier = Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -219,6 +278,7 @@ fun CalendarNextPhasesMiniRow(
     nextFullMillis: Long,
     strings: LunariumStrings,
     modifier: Modifier = Modifier,
+    timeZone: TimeZone = TimeZone.getDefault(),
 ) {
     Row(
         modifier = modifier
@@ -229,8 +289,8 @@ fun CalendarNextPhasesMiniRow(
             .padding(horizontal = 10.dp, vertical = 4.5.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        CalendarPhaseStatCell(strings.nextNew, formatCompactDateTime(nextNewMillis, strings.lang), Modifier.weight(1f))
-        CalendarPhaseStatCell(strings.nextFull, formatCompactDateTime(nextFullMillis, strings.lang), Modifier.weight(1f))
+        CalendarPhaseStatCell(strings.nextNew, formatCompactDateTime(nextNewMillis, strings.lang, timeZone), Modifier.weight(1f))
+        CalendarPhaseStatCell(strings.nextFull, formatCompactDateTime(nextFullMillis, strings.lang, timeZone), Modifier.weight(1f))
     }
 }
 

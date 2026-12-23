@@ -142,7 +142,19 @@ private fun SavedSpreadViewer(
     }
 
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        TarotMattePill("← ${ui.tabMirror}", selected = false) { LunariumHaptics.tickSoftTap(view); onBack() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.insetSurface)
+                .border(0.85.dp, palette.innerBorder, RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button) { LunariumHaptics.tickSoftTap(view); onBack() }
+                .padding(horizontal = 11.dp, vertical = 9.dp),
+        ) {
+            LunariumVectorArrow(direction = LunariumArrowDirection.Left, color = palette.secondary, sizeDp = 12.dp, strokeWidthDp = 1.5.dp)
+            Text(ui.tabMirror, color = palette.secondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Text(
             "${formatCompactDateTime(entry.epochMillis, lang)} · ${LunarTarotCopy.lunarDayLabel(entry.lunarDay, lang)}",
             color = palette.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -254,8 +266,14 @@ private fun SynodicAnalyticsCard(
         }
 
         val totalSplit = (analytics.waxingCount + analytics.waningCount).coerceAtLeast(1)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("${ui.mirrorWaveLabel}: ↑ ${analytics.waxingCount} / ↓ ${analytics.waningCount}", color = palette.secondary, fontSize = 11.5.sp)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("${ui.mirrorWaveLabel}:", color = palette.secondary, fontSize = 11.5.sp)
+                LunariumVectorArrow(direction = LunariumArrowDirection.Up, color = palette.secondary, sizeDp = 11.dp, strokeWidthDp = 1.4.dp)
+                Text("${analytics.waxingCount} /", color = palette.secondary, fontSize = 11.5.sp)
+                LunariumVectorArrow(direction = LunariumArrowDirection.Down, color = palette.secondary, sizeDp = 11.dp, strokeWidthDp = 1.4.dp)
+                Text("${analytics.waningCount}", color = palette.secondary, fontSize = 11.5.sp)
+            }
             Text("${(analytics.waxingCount * 100 / totalSplit)}% / ${(analytics.waningCount * 100 / totalSplit)}%", color = palette.muted, fontSize = 11.sp)
         }
 
@@ -264,7 +282,17 @@ private fun SynodicAnalyticsCard(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 analytics.stateTopArcana.entries.take(3).forEach { (st, idx) ->
                     val meta = TarotDeckCatalog.metaFor(idx)
-                    TarotInfoBadge("${LunarTarotCopy.calibrationStateShortLabel(st, lang)} → ${meta.romanNumeral}")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(palette.badgeBg)
+                            .border(0.7.dp, palette.innerBorder, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                    ) {
+                        Text(LunarTarotCopy.calibrationStateShortLabel(st, lang), color = palette.badgeText, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        LunariumVectorArrow(direction = LunariumArrowDirection.Right, color = palette.badgeText, sizeDp = 10.dp, strokeWidthDp = 1.4.dp)
+                        Text(meta.romanNumeral, color = palette.badgeText, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }

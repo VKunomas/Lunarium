@@ -17,10 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.lunarium.domain.astronomy.MoonCalculator
+import app.lunarium.ui.components.LunariumSecretsOverlayState
 import app.lunarium.ui.components.LunariumSecretsTriggerCard
 import app.lunarium.ui.components.MoonWorldFlipCard
 import app.lunarium.ui.components.MoonWorldMythCard
@@ -49,10 +52,12 @@ fun MoonWorldPlaceholderTab(
         MoonCalculator.info(nowMillis).nameIndex
     }
 
+    val isSecretsBlocking = LunariumSecretsOverlayState.isBlocking
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = (1f - LunariumSecretsOverlayState.progress).coerceIn(0f, 1f) }
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -84,6 +89,19 @@ fun MoonWorldPlaceholderTab(
                     onOpen = { onSecretsOverlayChange(true) },
                 )
             }
+        }
+        if (isSecretsBlocking) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        }
+                    },
+            )
         }
     }
 }

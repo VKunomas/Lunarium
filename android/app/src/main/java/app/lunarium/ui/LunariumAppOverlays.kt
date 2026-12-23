@@ -40,6 +40,7 @@ import app.lunarium.ui.discovery.DiscoveryHost
 import app.lunarium.ui.discovery.DiscoveryTarget
 import app.lunarium.ui.components.lunariumTopLeftCollapseMask
 import app.lunarium.ui.components.rememberAnimatedSettingsTheme
+import app.lunarium.ui.components.resolveCalendarTimeZone
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
@@ -193,6 +194,7 @@ internal fun LunariumAppOverlays(
         anchorEpochMillis = overlayEpochMillis ?: lastOverlayMillis,
         strings = strings,
         onDismiss = onDismissCalendarOverlay,
+        timeZone = resolveCalendarTimeZone(selectedCity?.timeZoneId),
     )
 
     LunariumSecretsUpwardOverlay(

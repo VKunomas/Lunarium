@@ -30,24 +30,27 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.lunarium.ui.components.LunariumGoldCloseButton
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private const val ENTER_MS = 900
-private const val CALM_PAUSE_MS = 500L
-private const val RIM_FLASH_MS = 360L
-private const val DISSOLVE_EXIT_MS = 800
-private const val MELT_TICK_MS = 16L
-private const val SWIPE_DISMISS_DP = 56f
+internal const val ENTER_MS = 800
+internal const val CALM_PAUSE_MS = 500L
+internal const val RIM_FLASH_MS = 360L
+internal const val DISSOLVE_EXIT_MS = 950
+internal const val MELT_TICK_MS = 16L
+internal const val SWIPE_DISMISS_DP = 56f
+internal const val POPUP_ENTER_DRIFT_DP = 14f
+internal const val POPUP_EXIT_RECEDE_DP = 8f
+internal const val POPUP_SOFT_SCALE = 0.985f
+internal val POPUP_ENTER_EASING = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
 
 @Composable
 internal fun DiscoveryCardOverlay(
@@ -63,7 +66,6 @@ internal fun DiscoveryCardOverlay(
     val totalReadMs = remember(bodyText) { readingTimeMs(bodyText) }
     val noAutoDismiss = reducedMotion || accessibilityActive
     val dismissThresholdPx = with(LocalDensity.current) { SWIPE_DISMISS_DP.dp.toPx() }
-    val enterEasing = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
     val visibility = remember(tip.id) { Animatable(0f) }
     val dragOffsetY = remember(tip.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -76,39 +78,21 @@ internal fun DiscoveryCardOverlay(
     val latestOnAutoDismiss by rememberUpdatedState(onAutoDismiss)
 
     LaunchedEffect(tip.id, noAutoDismiss, totalReadMs) {
-        if (reducedMotion) visibility.snapTo(1f) else visibility.animateTo(1f, tween(ENTER_MS, easing = enterEasing))
-        if (noAutoDismiss) {
-            rimRemaining = 1f; rimAlpha = 0.72f
-            return@LaunchedEffect
-        }
-        delay(CALM_PAUSE_MS)
-        if (latestClosing) return@LaunchedEffect
-        rimRemaining = 1f
-        val flashSteps = (RIM_FLASH_MS / MELT_TICK_MS).toInt().coerceAtLeast(1)
-        for (i in 1..flashSteps) {
-            if (latestClosing) return@LaunchedEffect
-            val p = i.toFloat() / flashSteps
-            rimAlpha = if (p < 0.45f) 0.35f + (p / 0.45f) * 0.65f else 1f - ((p - 0.45f) / 0.55f) * 0.16f
-            delay(MELT_TICK_MS)
-        }
-        var elapsed = 0L
-        var lastNanos = System.nanoTime()
-        while (elapsed < totalReadMs && !latestClosing) {
-            delay(MELT_TICK_MS)
-            val now = System.nanoTime()
-            val dt = ((now - lastNanos) / 1_000_000L).coerceIn(0L, 64L)
-            lastNanos = now
-            if (!latestHolding) {
-                elapsed = (elapsed + dt).coerceAtMost(totalReadMs)
-                val rem = 1f - elapsed.toFloat() / totalReadMs
-                rimRemaining = rem
-                rimAlpha = 0.84f * rem.coerceIn(0f, 1f).let { if (it < 0.18f) it / 0.18f else 1f }
-            }
-        }
-        if (latestClosing) return@LaunchedEffect
-        rimRemaining = 0f; rimAlpha = 0f; closing = true
-        visibility.animateTo(0f, tween(DISSOLVE_EXIT_MS, easing = FastOutSlowInEasing))
-        latestOnAutoDismiss()
+        if (reducedMotion) visibility.snapTo(1f) else visibility.animateTo(1f, tween(ENTER_MS, easing = POPUP_ENTER_EASING))
+        runMeltingRimCountdown(
+            totalReadMs = totalReadMs,
+            reducedMotion = reducedMotion,
+            noAutoDismiss = noAutoDismiss,
+            waitEnterDelay = false,
+            isHolding = { latestHolding },
+            isClosing = { latestClosing },
+            onRimUpdate = { rem, alpha -> rimRemaining = rem; rimAlpha = alpha },
+            onFinished = {
+                closing = true
+                visibility.animateTo(0f, tween(DISSOLVE_EXIT_MS, easing = FastOutSlowInEasing))
+                latestOnAutoDismiss()
+            },
+        )
     }
 
     val v = visibility.value.coerceIn(0f, 1f)
@@ -136,8 +120,9 @@ internal fun DiscoveryCardOverlay(
                 .padding(start = 16.dp, end = 16.dp, bottom = 84.dp)
                 .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
                 .graphicsLayer {
-                    val scale = if (reducedMotion) 1f else 0.985f + 0.015f * v
-                    translationY = if (reducedMotion) 0f else (1f - v) * 26.dp.toPx()
+                    val scale = if (reducedMotion) 1f else POPUP_SOFT_SCALE + (1f - POPUP_SOFT_SCALE) * v
+                    val driftDp = if (closing) POPUP_EXIT_RECEDE_DP else POPUP_ENTER_DRIFT_DP
+                    translationY = if (reducedMotion) 0f else (1f - v) * driftDp.dp.toPx()
                     scaleX = scale; scaleY = scale
                 }
                 .pointerInput(tip.id) {
@@ -175,7 +160,7 @@ internal fun DiscoveryCardOverlay(
                     DiscoveryCloseButton(DiscoveryCardStrings.closeContentDescription(lang), onClick = dismissNow)
                 }
                 Text(bodyText, color = LunariumColors.AccentSilver, fontSize = 13.5.sp, lineHeight = 19.5.sp, modifier = Modifier.padding(end = 4.dp))
-                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End) {
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
                     MeltingRimCtaButton(
                         label = DiscoveryCardStrings.cta(lang),
                         rimRemaining = rimRemaining,
@@ -188,27 +173,54 @@ internal fun DiscoveryCardOverlay(
     }
 }
 
-@Composable
-private fun DiscoveryCloseButton(contentDescription: String, onClick: () -> Unit) {
-    val strokeColor = LunariumColors.Muted.copy(alpha = 0.88f)
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .semantics { this.contentDescription = contentDescription }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(11.dp)) {
-            val w = 1.4.dp.toPx()
-            drawLine(strokeColor, Offset.Zero, Offset(size.width, size.height), strokeWidth = w, cap = StrokeCap.Round)
-            drawLine(strokeColor, Offset(size.width, 0f), Offset(0f, size.height), strokeWidth = w, cap = StrokeCap.Round)
+internal suspend fun runMeltingRimCountdown(
+    totalReadMs: Long,
+    reducedMotion: Boolean,
+    noAutoDismiss: Boolean,
+    waitEnterDelay: Boolean,
+    isHolding: () -> Boolean,
+    isClosing: () -> Boolean,
+    onRimUpdate: (remaining: Float, alpha: Float) -> Unit,
+    onFinished: suspend () -> Unit,
+) {
+    if (waitEnterDelay && !reducedMotion) delay(ENTER_MS.toLong())
+    if (noAutoDismiss) { onRimUpdate(1f, 0.72f); return }
+    delay(CALM_PAUSE_MS)
+    if (isClosing()) return
+    var rem = 1f
+    val flashSteps = (RIM_FLASH_MS / MELT_TICK_MS).toInt().coerceAtLeast(1)
+    for (i in 1..flashSteps) {
+        if (isClosing()) return
+        val p = i.toFloat() / flashSteps
+        val a = if (p < 0.45f) 0.35f + (p / 0.45f) * 0.65f else 1f - ((p - 0.45f) / 0.55f) * 0.16f
+        onRimUpdate(rem, a)
+        delay(MELT_TICK_MS)
+    }
+    var elapsed = 0L
+    var lastNanos = System.nanoTime()
+    while (elapsed < totalReadMs && !isClosing()) {
+        delay(MELT_TICK_MS)
+        val now = System.nanoTime()
+        val dt = ((now - lastNanos) / 1_000_000L).coerceIn(0L, 64L)
+        lastNanos = now
+        if (!isHolding()) {
+            elapsed = (elapsed + dt).coerceAtMost(totalReadMs)
+            rem = 1f - elapsed.toFloat() / totalReadMs
+            onRimUpdate(rem, 0.84f * rem.coerceIn(0f, 1f).let { if (it < 0.18f) it / 0.18f else 1f })
         }
     }
+    if (isClosing()) return
+    onRimUpdate(0f, 0f)
+    onFinished()
 }
 
 @Composable
-private fun MeltingRimCtaButton(label: String, rimRemaining: Float, rimAlpha: Float, onClick: () -> Unit) {
+internal fun DiscoveryCloseButton(contentDescription: String, onClick: () -> Unit) {
+    LunariumGoldCloseButton(onClick = onClick, contentDescription = contentDescription)
+}
+
+@Composable
+internal fun MeltingRimCtaButton(label: String, rimRemaining: Float, rimAlpha: Float, onClick: () -> Unit) {
     val gold = LunariumColors.AccentGold
     val scrubGold = LunariumColors.ScrubGold
     val fullPath = remember { Path() }

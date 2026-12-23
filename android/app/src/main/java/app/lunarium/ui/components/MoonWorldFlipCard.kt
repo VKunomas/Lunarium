@@ -278,9 +278,10 @@ private fun QuizFace(
             Spacer(Modifier.height(12.dp))
             Text(if (isRu) item.explanationRu else item.explanationEn, color = SOFT_SILVER, fontSize = 13.sp, lineHeight = 19.sp)
             Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                ActionGoldPill(label = if (isRu) "Следующий вопрос" else "Next question", onClick = onNextQuestion)
-            }
+            LunariumCardActionButton(
+                label = if (isRu) "Следующий вопрос" else "Next question",
+                onClick = onNextQuestion,
+            )
         }
     }
 }
@@ -342,13 +343,6 @@ private fun QuizCelebrationOverlay(progress: Float, seed: Int, modifier: Modifie
         }
     }
 }
-
-@Composable
-private fun ActionGoldPill(label: String, onClick: () -> Unit) = Surface(
-    color = LunariumColors.AccentGold.copy(alpha = 0.14f), shape = RoundedCornerShape(999.dp),
-    border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
-    modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable(role = Role.Button, onClick = onClick),
-) { Text(label, color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) }
 
 private fun loadIdSet(prefs: SharedPreferences, key: String): Set<String> =
     prefs.getString(key, "").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()

@@ -126,20 +126,10 @@ fun MoonWorldMythCard(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                 )
             }
-            Surface(
+            LunariumCardActionButton(
+                label = MyMoonK10gCopy.mythBrowseAllTitle(lang),
                 onClick = openReader,
-                shape = CircleShape,
-                color = MythCardPillBg,
-                border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.45f)),
-            ) {
-                Text(
-                    text = MyMoonK10gCopy.mythBrowseAllTitle(lang),
-                    color = LunariumColors.Text,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                )
-            }
+            )
         }
     }
 

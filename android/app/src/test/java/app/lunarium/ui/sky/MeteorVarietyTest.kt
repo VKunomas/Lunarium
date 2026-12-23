@@ -85,4 +85,26 @@ class MeteorVarietyTest {
         assertEquals(0.12f, METEOR_PAIR_PROBABILITY, 1e-6f)
         assertEquals(0.12f, METEOR_FOREGROUND_MOON_PROBABILITY, 1e-6f)
     }
+
+    @Test
+    fun bolideShareAndTailStrokeRichnessAreLivelyAndDistinct() {
+        val rng = Random(424242)
+        val total = 5000
+        var glowCount = 0
+        for (i in 0 until total) {
+            val m = createMeteorItem(crossSec = 1.2f, rng = rng)
+            if (m.glow) {
+                glowCount++
+                assertTrue("Bolide widthDp=${m.widthDp} must be >= 2.4f", m.widthDp >= 2.4f)
+                assertTrue("Bolide tailFrac=${m.tailFrac} must be >= 0.13f", m.tailFrac >= 0.13f)
+            } else if (!m.foregroundOfMoon) {
+                assertTrue("Standard meteor widthDp=${m.widthDp} must be >= 1.05f", m.widthDp >= 1.05f)
+                assertTrue("Standard meteor tailFrac=${m.tailFrac} must be >= 0.10f", m.tailFrac >= 0.10f)
+            }
+        }
+        val bolideRatio = glowCount.toFloat() / total
+        assertTrue("Expected bolide share ~16-22%, got $bolideRatio", bolideRatio in 0.16f..0.22f)
+        val capped = (0 until 500).map { createMeteorItem(crossSec = 1.0f, rng = rng, brightCap = 0.82f) }
+        assertTrue("Companion meteors with brightCap must stay non-glow", capped.none { it.glow })
+    }
 }

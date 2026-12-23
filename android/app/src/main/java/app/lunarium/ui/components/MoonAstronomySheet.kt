@@ -268,8 +268,13 @@ fun MoonAstronomySheet(
         Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SheetSectionHeader(copy.sunMoonSection)
             if (selectedCity == null || schedule == null) {
-                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).border(1.dp, LunariumColors.Border, RoundedCornerShape(12.dp)).clickable(onClick = onPickCity).padding(11.dp)) {
-                    Text("${copy.pickCityForTimes} ›", color = LunariumColors.AccentGold, fontSize = 12.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0x0DFFFFFF)).border(1.dp, LunariumColors.Border, RoundedCornerShape(12.dp)).clickable(onClick = onPickCity).padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(copy.pickCityForTimes, color = LunariumColors.AccentGold, fontSize = 12.sp, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                    LunariumVectorArrow(direction = LunariumArrowDirection.Right, color = LunariumColors.AccentGold, sizeDp = 13.dp, strokeWidthDp = 1.5.dp)
                 }
             } else {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { MiniTimeCell(copy.sunriseLabel, formatLocalTime(schedule.sunriseMillis, cityTz), Modifier.weight(1f)); MiniTimeCell(copy.sunsetLabel, formatLocalTime(schedule.sunsetMillis, cityTz), Modifier.weight(1f)) }

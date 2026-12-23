@@ -4,40 +4,35 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.*
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import androidx.core.content.ContextCompat
 import app.lunarium.notifications.LunarReminderPrefs
+import app.lunarium.ui.discovery.*
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.theme.LunariumColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 internal const val NOTIFICATION_PROMPT_ACTIVE_USE_MS = 55_000L
 internal const val NOTIFICATION_PROMPT_POST_GLIDE_MIN_MS = 12_500L
@@ -217,26 +212,23 @@ internal fun PostBirthNotificationPermissionGate(
 
     var displayedCard by remember { mutableStateOf(InvitationCardKind.WIDGETS) }
     if (activeCard != null) displayedCard = activeCard!!
+    val a11yActive = remember(context, activeCard) {
+        runCatching { (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.let { it.isEnabled && it.isTouchExplorationEnabled } == true }.getOrDefault(false)
+    }
 
-    val calmEnterEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val enterDriftPx = with(LocalDensity.current) { POPUP_ENTER_DRIFT_DP.dp.roundToPx() }
+    val cardEnter = if (reducedMotion) EnterTransition.None else fadeIn(tween(ENTER_MS, easing = POPUP_ENTER_EASING)) + slideInVertically(tween(ENTER_MS, easing = POPUP_ENTER_EASING)) { enterDriftPx } + scaleIn(tween(ENTER_MS, easing = POPUP_ENTER_EASING), initialScale = POPUP_SOFT_SCALE)
+    val cardExit = if (reducedMotion) ExitTransition.None else fadeOut(tween(340, easing = FastOutSlowInEasing)) + slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { it / 4 } + scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.97f)
     AnimatedVisibility(
         visible = activeCard != null,
-        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(950, easing = calmEnterEasing)),
+        enter = if (reducedMotion) EnterTransition.None else fadeIn(tween(ENTER_MS, easing = POPUP_ENTER_EASING)),
         exit = if (reducedMotion) ExitTransition.None else fadeOut(tween(340, easing = FastOutSlowInEasing)),
     ) {
-        val cardEnter = if (reducedMotion) EnterTransition.None else {
-            fadeIn(tween(950, easing = calmEnterEasing)) +
-                slideInVertically(tween(1000, easing = calmEnterEasing)) { it / 10 } +
-                scaleIn(tween(1000, easing = calmEnterEasing), initialScale = 0.985f)
-        }
-        val cardExit = if (reducedMotion) ExitTransition.None else {
-            fadeOut(tween(340, easing = FastOutSlowInEasing)) +
-                slideOutVertically(tween(340, easing = FastOutSlowInEasing)) { it / 4 } +
-                scaleOut(tween(340, easing = FastOutSlowInEasing), targetScale = 0.97f)
-        }
         NotificationPermissionPromptCardOverlay(
             lang = lang,
             kind = displayedCard,
+            reducedMotion = reducedMotion,
+            accessibilityActive = a11yActive,
             cardModifier = Modifier.animateEnterExit(enter = cardEnter, exit = cardExit),
             onConfirm = {
                 val chosen = displayedCard
@@ -263,14 +255,14 @@ internal fun NotificationPermissionPromptCardOverlay(
     onDecline: () -> Unit,
     cardModifier: Modifier = Modifier,
     kind: InvitationCardKind = InvitationCardKind.NOTIFICATIONS,
+    reducedMotion: Boolean = false,
+    accessibilityActive: Boolean = false,
 ) {
     val isRu = lang == AppLanguage.RU
     val isWidgets = kind == InvitationCardKind.WIDGETS
     val title = when {
-        isWidgets && isRu -> "Луна на главном экране"
-        isWidgets -> "The Moon on your home screen"
-        isRu -> "Тихие лунные напоминания"
-        else -> "Quiet lunar reminders"
+        isWidgets && isRu -> "Луна на главном экране"; isWidgets -> "The Moon on your home screen"
+        isRu -> "Тихие лунные напоминания"; else -> "Quiet lunar reminders"
     }
     val body = when {
         isWidgets && isRu -> "Виджеты с текущей фазой и неделей вперёд — спокойно и без лишнего на вашем рабочем столе."
@@ -279,60 +271,85 @@ internal fun NotificationPermissionPromptCardOverlay(
         else -> "Full moons, rare sky events, and your personal lunar rhythm — gentle and never noisy."
     }
     val confirmLabel = if (isWidgets) (if (isRu) "Посмотреть" else "Explore") else (if (isRu) "Настроить" else "Set up")
-    val declineLabel = if (isRu) "Не сейчас" else "Not now"
+    val totalReadMs = remember(body) { readingTimeMs(body) }
+    val noAutoDismiss = reducedMotion || accessibilityActive
+    val dismissThresholdPx = with(LocalDensity.current) { SWIPE_DISMISS_DP.dp.toPx() }
+    val dissolve = remember(kind) { Animatable(1f) }
+    val dragOffsetY = remember(kind) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var isHolding by remember(kind) { mutableStateOf(false) }
+    var rimRemaining by remember(kind) { mutableFloatStateOf(if (noAutoDismiss) 1f else 0f) }
+    var rimAlpha by remember(kind) { mutableFloatStateOf(if (noAutoDismiss) 0.72f else 0f) }
+    var closing by remember(kind) { mutableStateOf(false) }
+    val latestHolding by rememberUpdatedState(isHolding)
+    val latestClosing by rememberUpdatedState(closing)
+    val latestOnDecline by rememberUpdatedState(onDecline)
+
+    LaunchedEffect(kind, noAutoDismiss, totalReadMs) {
+        runMeltingRimCountdown(
+            totalReadMs, reducedMotion, noAutoDismiss, waitEnterDelay = true,
+            isHolding = { latestHolding }, isClosing = { latestClosing },
+            onRimUpdate = { rem, alpha -> rimRemaining = rem; rimAlpha = alpha },
+            onFinished = {
+                closing = true
+                dissolve.animateTo(0f, tween(DISSOLVE_EXIT_MS, easing = FastOutSlowInEasing))
+                latestOnDecline()
+            },
+        )
+    }
+
     val cardShape = RoundedCornerShape(22.dp)
     val rimBrush = Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), Color(0x24E6E2DA)))
     val glassBrush = Brush.verticalGradient(listOf(Color(0x9C111318), Color(0xB80A0C10)))
     val veilBrush = Brush.verticalGradient(0f to Color.Transparent, 0.55f to Color(0x2405070D), 1f to Color(0x5C05070D))
+    val dragState = rememberDraggableState { delta ->
+        if (!closing) scope.launch { dragOffsetY.snapTo((dragOffsetY.value + delta).coerceAtLeast(0f)) }
+    }
+    val dismissNow = { if (!closing) { closing = true; onDecline() } }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize().graphicsLayer { alpha = dissolve.value.coerceIn(0f, 1f) }
             .background(veilBrush)
-            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onDecline),
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClick = dismissNow),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
-            modifier = cardModifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
+            modifier = cardModifier.fillMaxWidth().navigationBarsPadding()
                 .padding(start = 16.dp, end = 16.dp, bottom = 84.dp)
-                .clip(cardShape)
-                .background(glassBrush)
-                .border(0.9.dp, rimBrush, cardShape)
+                .offset { IntOffset(0, dragOffsetY.value.roundToInt()) }
+                .graphicsLayer {
+                    val d = dissolve.value.coerceIn(0f, 1f); val s = if (reducedMotion) 1f else POPUP_SOFT_SCALE + (1f - POPUP_SOFT_SCALE) * d
+                    translationY = if (reducedMotion) 0f else (1f - d) * POPUP_EXIT_RECEDE_DP.dp.toPx(); scaleX = s; scaleY = s
+                }
+                .pointerInput(kind) {
+                    awaitPointerEventScope {
+                        while (true) { isHolding = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.pressed } }
+                    }
+                }
+                .draggable(
+                    state = dragState, orientation = Orientation.Vertical,
+                    onDragStopped = { v -> if (dragOffsetY.value >= dismissThresholdPx || v > 900f) dismissNow() else dragOffsetY.animateTo(0f, tween(220, easing = FastOutSlowInEasing)) },
+                )
+                .clip(cardShape).background(glassBrush).border(0.9.dp, rimBrush, cardShape)
                 .clickable(remember { MutableInteractionSource() }, indication = null, onClick = {}),
         ) {
-            Box(
-                Modifier.fillMaxWidth().height(18.dp)
-                    .background(Brush.verticalGradient(listOf(Color(0x1AF0DCAA), Color.Transparent))),
-            )
+            Box(Modifier.fillMaxWidth().height(18.dp).background(Brush.verticalGradient(listOf(Color(0x1AF0DCAA), Color.Transparent))))
             Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                modifier = Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (isWidgets) MiniWidgetsEmblem() else CrescentBellEmblem()
-                    Text(title, color = LunariumColors.Text, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold)
+                    Text(title, color = LunariumColors.Text, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    DiscoveryCloseButton(if (isRu) "Закрыть" else "Close", onClick = dismissNow)
                 }
-                Text(body, color = LunariumColors.AccentSilver, fontSize = 13.5.sp, lineHeight = 19.sp)
-                Text(offlinePrivacyCaption(lang), color = LunariumColors.Muted.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 14.5.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TextButton(onClick = onDecline, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
-                        Text(declineLabel, color = LunariumColors.Muted, fontSize = 13.sp)
-                    }
-                    OutlinedButton(
-                        onClick = onConfirm,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(0.9.dp, LunariumColors.AccentGold.copy(alpha = 0.72f)),
-                        colors = ButtonDefaults.outlinedButtonColors(containerColor = LunariumColors.AccentGold.copy(alpha = 0.16f)),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp),
-                    ) {
-                        Text(confirmLabel, color = LunariumColors.AccentGold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
+                Text(body, color = LunariumColors.AccentSilver, fontSize = 13.5.sp, lineHeight = 19.sp, modifier = Modifier.padding(end = 4.dp))
+                Text(offlinePrivacyCaption(lang), color = LunariumColors.Muted.copy(alpha = 0.85f), fontSize = 11.sp, lineHeight = 14.5.sp, modifier = Modifier.padding(end = 4.dp))
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
+                    MeltingRimCtaButton(
+                        label = confirmLabel, rimRemaining = rimRemaining, rimAlpha = rimAlpha,
+                        onClick = { if (!closing) { closing = true; onConfirm() } },
+                    )
                 }
             }
         }
@@ -348,8 +365,7 @@ private fun MiniWidgetsEmblem() {
     ) {
         Canvas(modifier = Modifier.size(18.dp)) {
             val w = size.width; val h = size.height
-            val stroke = Stroke(width = w * 0.09f)
-            val r = CornerRadius(w * 0.12f, w * 0.12f)
+            val stroke = Stroke(width = w * 0.09f); val r = CornerRadius(w * 0.12f, w * 0.12f)
             drawRoundRect(gold, Offset(w * 0.08f, h * 0.10f), Size(w * 0.84f, h * 0.36f), r, style = stroke)
             drawRoundRect(gold.copy(alpha = 0.75f), Offset(w * 0.08f, h * 0.56f), Size(w * 0.38f, h * 0.34f), r, style = stroke)
             drawRoundRect(gold.copy(alpha = 0.75f), Offset(w * 0.54f, h * 0.56f), Size(w * 0.38f, h * 0.34f), r, style = stroke)
@@ -362,30 +378,20 @@ private fun MiniWidgetsEmblem() {
 private fun CrescentBellEmblem() {
     val gold = LunariumColors.AccentGold
     Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(Color(0x16D9C89A))
-            .border(0.75.dp, gold.copy(alpha = 0.36f), CircleShape),
+        modifier = Modifier.size(36.dp).clip(CircleShape).background(Color(0x16D9C89A)).border(0.75.dp, gold.copy(alpha = 0.36f), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.size(20.dp)) {
             val w = size.width; val h = size.height
             val stroke = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             val bell = Path().apply {
-                moveTo(w * 0.24f, h * 0.70f)
-                cubicTo(w * 0.30f, h * 0.64f, w * 0.29f, h * 0.38f, w * 0.44f, h * 0.26f)
-                moveTo(w * 0.24f, h * 0.70f)
-                lineTo(w * 0.76f, h * 0.70f)
-                cubicTo(w * 0.70f, h * 0.64f, w * 0.71f, h * 0.45f, w * 0.62f, h * 0.34f)
+                moveTo(w * 0.24f, h * 0.70f); cubicTo(w * 0.30f, h * 0.64f, w * 0.29f, h * 0.38f, w * 0.44f, h * 0.26f)
+                moveTo(w * 0.24f, h * 0.70f); lineTo(w * 0.76f, h * 0.70f); cubicTo(w * 0.70f, h * 0.64f, w * 0.71f, h * 0.45f, w * 0.62f, h * 0.34f)
             }
             drawPath(bell, color = gold, style = stroke)
-            drawCircle(color = gold, radius = w * 0.075f, center = Offset(w * 0.50f, h * 0.81f))
-            drawArc(
-                color = gold, startAngle = 35f, sweepAngle = 220f, useCenter = false,
-                topLeft = Offset(w * 0.51f, h * 0.14f), size = Size(w * 0.26f, h * 0.26f), style = stroke,
-            )
-            drawCircle(color = gold.copy(alpha = 0.85f), radius = w * 0.045f, center = Offset(w * 0.50f, h * 0.19f))
+            drawCircle(gold, radius = w * 0.075f, center = Offset(w * 0.50f, h * 0.81f))
+            drawArc(gold, 35f, 220f, false, Offset(w * 0.51f, h * 0.14f), Size(w * 0.26f, h * 0.26f), style = stroke)
+            drawCircle(gold.copy(alpha = 0.85f), radius = w * 0.045f, center = Offset(w * 0.50f, h * 0.19f))
         }
     }
 }

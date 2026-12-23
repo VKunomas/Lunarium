@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -26,10 +27,9 @@ import app.lunarium.domain.astronomy.*
 import app.lunarium.ui.i18n.*
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.ui.theme.myMoonBronzeModalGlow
+import app.lunarium.ui.theme.MyMoonDarkLeather
+import app.lunarium.ui.theme.drawMyMoonLeatherTexture
 import kotlin.math.roundToInt
-
-private val DETAIL_INTELLECTUAL_BLUE = Color(0xFF8AB8FF)
 
 private data class BioExtremaMarker(val peakOffsetDays: Int, val peakSignedPct: Int, val lowOffsetDays: Int, val lowSignedPct: Int)
 
@@ -57,18 +57,18 @@ fun MyMoonBiorhythmDetailSheet(
     val physMarker = remember(snap.physicalCurve) { findUpcomingExtrema(snap.physicalCurve) }
     val emoMarker = remember(snap.emotionalCurve) { findUpcomingExtrema(snap.emotionalCurve) }
     val intelMarker = remember(snap.intellectualCurve) { findUpcomingExtrema(snap.intellectualCurve) }
-    val comboSynthesis = remember(synthesis, lang, gender, pSigned, eSigned, iSigned) {
-        buildCombinationSynthesis(synthesis, pSigned, eSigned, iSigned, avgSigned, lang, gender)
+    val comboSynthesis = remember(synthesis.dominantBioChannel, synthesis.lowBioChannel, pSigned, eSigned, iSigned, avgSigned, lang, gender) {
+        buildBiorhythmSynthesisText(synthesis.dominantBioChannel, synthesis.lowBioChannel, pSigned, eSigned, iSigned, avgSigned, lang, gender)
     }
 
     val palette = LocalMyMoonTextPalette.current
     LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.78f) { requestDismiss ->
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Surface(
-                    color = palette.elevatedCardSurface, shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, palette.outerHeroBorder), modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent, shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().myMoonBronzeModalGlow()) {
+                    Column(modifier = Modifier.fillMaxSize().drawBehind { drawMyMoonLeatherTexture(MyMoonDarkLeather) }) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
@@ -82,7 +82,7 @@ fun MyMoonBiorhythmDetailSheet(
                                     }
                                 }
                             }
-                            LunariumModalActionPair(topic = ModalHelpTopic.BIORHYTHMS, lang = lang, onClose = requestDismiss)
+                            LunariumModalActionPair(topic = ModalHelpTopic.BIORHYTHMS, lang = lang, onClose = requestDismiss, circleFillColor = palette.insetSurface)
                         }
                         HorizontalDivider(color = palette.divider)
                         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -99,12 +99,13 @@ fun MyMoonBiorhythmDetailSheet(
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
                                 Text(if (isRu) "Синтез трёх ритмов сегодня" else "Today's Rhythm Combination", color = palette.secondary, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text(comboSynthesis, color = palette.primary.copy(alpha = 0.92f), fontSize = 13.5.sp, lineHeight = 19.sp)
+                                Text(comboSynthesis.lead, color = palette.primary, fontSize = 13.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+                                Text(comboSynthesis.detail, color = palette.primary.copy(alpha = 0.88f), fontSize = 13.sp, lineHeight = 18.5.sp)
                             }
 
-                            BioChannelDetailCard(if (isRu) "${copy.physicalLabel} · 23 дня" else "${copy.physicalLabel} · 23 days", pSigned, classic.physical.rising, classic.physical.isCritical, LunariumColors.AccentGold, channelMeaning(BiorhythmChannel.PHYSICAL, pSigned, isRu), physMarker, lang, isRu)
-                            BioChannelDetailCard(if (isRu) "${copy.emotionalLabel} · 28 дней" else "${copy.emotionalLabel} · 28 days", eSigned, classic.emotional.rising, classic.emotional.isCritical, LunariumColors.AccentSilver, channelMeaning(BiorhythmChannel.EMOTIONAL, eSigned, isRu), emoMarker, lang, isRu)
-                            BioChannelDetailCard(if (isRu) "${copy.intellectualLabel} · 33 дня" else "${copy.intellectualLabel} · 33 days", iSigned, classic.intellectual.rising, classic.intellectual.isCritical, DETAIL_INTELLECTUAL_BLUE, channelMeaning(BiorhythmChannel.INTELLECTUAL, iSigned, isRu), intelMarker, lang, isRu)
+                            BioChannelDetailCard(copy.physicalLabel, pSigned, classic.physical.rising, classic.physical.isCritical, LunariumColors.AccentGold, channelMeaning(BiorhythmChannel.PHYSICAL, pSigned, isRu), physMarker, lang, isRu)
+                            BioChannelDetailCard(copy.emotionalLabel, eSigned, classic.emotional.rising, classic.emotional.isCritical, LunariumColors.AccentSilver, channelMeaning(BiorhythmChannel.EMOTIONAL, eSigned, isRu), emoMarker, lang, isRu)
+                            BioChannelDetailCard(copy.intellectualLabel, iSigned, classic.intellectual.rising, classic.intellectual.isCritical, INTELLECTUAL_BLUE, channelMeaning(BiorhythmChannel.INTELLECTUAL, iSigned, isRu), intelMarker, lang, isRu)
                         }
                     }
             }
@@ -144,7 +145,8 @@ private fun BioChannelDetailCard(
     title: String, signedPct: Int, rising: Boolean, isCritical: Boolean, accentColor: Color, meaning: String, marker: BioExtremaMarker, lang: AppLanguage, isRu: Boolean,
 ) {
     val palette = LocalMyMoonTextPalette.current
-    val arrow = if (rising) "↗" else "↘"
+    val arrowDir = if (rising) LunariumArrowDirection.UpRight else LunariumArrowDirection.DownRight
+    val tierColor = LunariumColors.AccentGold
     val tierLabel = when {
         isCritical -> MyMoonK10gCopy.criticalDayBadge(lang)
         signedPct >= 35 -> if (isRu) "Подъём" else "High"
@@ -162,15 +164,18 @@ private fun BioChannelDetailCard(
                 Text(title, color = palette.primary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(tierLabel, color = if (isCritical) LunariumColors.AccentGold else accentColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
-                Text("${MyMoonK10gCopy.formatSignedPercent(signedPct)} $arrow", color = palette.primary, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+                Text(tierLabel, color = tierColor, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(MyMoonK10gCopy.formatSignedPercent(signedPct), color = palette.primary, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum"), maxLines = 1, softWrap = false)
+                    LunariumVectorArrow(direction = arrowDir, color = tierColor, sizeDp = 13.dp, strokeWidthDp = 1.6.dp)
+                }
             }
         }
         Text(meaning, color = palette.primary.copy(alpha = 0.88f), fontSize = 12.5.sp, lineHeight = 17.5.sp)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val peakStr = MyMoonK10gCopy.formatSignedPercent(marker.peakSignedPct)
             val lowStr = MyMoonK10gCopy.formatSignedPercent(marker.lowSignedPct)
-            MarkerChip(if (isRu) "Пик: ${formatOffset(marker.peakOffsetDays, true)} ($peakStr)" else "Peak: ${formatOffset(marker.peakOffsetDays, false)} ($peakStr)", accentColor, Modifier.weight(1f))
+            MarkerChip(if (isRu) "Пик: ${formatOffset(marker.peakOffsetDays, true)} ($peakStr)" else "Peak: ${formatOffset(marker.peakOffsetDays, false)} ($peakStr)", LunariumColors.AccentGold, Modifier.weight(1f))
             MarkerChip(if (isRu) "Спад: ${formatOffset(marker.lowOffsetDays, true)} ($lowStr)" else "Low: ${formatOffset(marker.lowOffsetDays, false)} ($lowStr)", palette.muted, Modifier.weight(1f))
         }
     }
@@ -241,45 +246,66 @@ private fun channelMeaning(channel: BiorhythmChannel, signedPct: Int, isRu: Bool
     return (if (isRu) ru else en)[channel]!![tier]
 }
 
-private fun buildCombinationSynthesis(
-    synthesis: PersonalDailySynthesis, pSigned: Int, eSigned: Int, iSigned: Int, avgSigned: Int, lang: AppLanguage, gender: ProfileGender,
-): String {
+internal data class BiorhythmSynthesisText(val lead: String, val detail: String)
+
+internal fun buildBiorhythmSynthesisText(
+    dominantChannel: BiorhythmChannel,
+    lowChannel: BiorhythmChannel,
+    pSigned: Int,
+    eSigned: Int,
+    iSigned: Int,
+    avgSigned: Int,
+    lang: AppLanguage,
+    gender: ProfileGender = ProfileGender.UNSPECIFIED,
+): BiorhythmSynthesisText {
     val fmt = MyMoonK10gCopy::formatSignedPercent
     if (lang != AppLanguage.RU) {
         return when {
-            avgSigned >= 35 -> "All three waves run positive (${fmt(avgSigned)}): stamina, mood, and clarity reinforce one another."
-            avgSigned <= -30 -> "Cycles sit in a restorative negative phase (${fmt(avgSigned)}): favor unhurried pacing and quiet pauses."
+            avgSigned >= 35 -> BiorhythmSynthesisText(
+                lead = "All three waves run positive (${fmt(avgSigned)})",
+                detail = "Stamina, mood, and clarity reinforce one another today.",
+            )
+            avgSigned <= -30 -> BiorhythmSynthesisText(
+                lead = "Restorative phase (${fmt(avgSigned)})",
+                detail = "Favor unhurried pacing and leave quiet pauses between tasks.",
+            )
             else -> {
-                val lead = when (synthesis.dominantBioChannel) {
-                    BiorhythmChannel.PHYSICAL -> "physical tone (${fmt(pSigned)})"
-                    BiorhythmChannel.EMOTIONAL -> "emotional attunement (${fmt(eSigned)})"
-                    BiorhythmChannel.INTELLECTUAL -> "mental clarity (${fmt(iSigned)})"
+                val lead = when (dominantChannel) {
+                    BiorhythmChannel.PHYSICAL -> "Today's anchor — physical tone (${fmt(pSigned)})"
+                    BiorhythmChannel.EMOTIONAL -> "Today's anchor — emotional attunement (${fmt(eSigned)})"
+                    BiorhythmChannel.INTELLECTUAL -> "Today's anchor — mental clarity (${fmt(iSigned)})"
                 }
-                val guard = when (synthesis.lowBioChannel) {
+                val guard = when (lowChannel) {
                     BiorhythmChannel.PHYSICAL -> "heavy physical strain"
                     BiorhythmChannel.EMOTIONAL -> "emotional friction"
                     BiorhythmChannel.INTELLECTUAL -> "mental multitasking"
                 }
-                "Lean on your $lead as today's anchor while leaving extra margin around $guard."
+                BiorhythmSynthesisText(lead = lead, detail = "Lean on this rhythm while leaving extra margin around $guard.")
             }
         }
     }
     val ready = if (gender == ProfileGender.UNSPECIFIED) "ритмы особенно слажены" else "вы особенно собраны"
     return when {
-        avgSigned >= 35 -> "Все три волны в плюсе (${fmt(avgSigned)}): $ready — энергия, чувства и ясность мысли усиливают друг друга."
-        avgSigned <= -30 -> "Ритмы в восстановительной фазе (${fmt(avgSigned)}): держите мягкий темп и оставьте больше воздуха между делами."
+        avgSigned >= 35 -> BiorhythmSynthesisText(
+            lead = "Все три волны в плюсе (${fmt(avgSigned)})",
+            detail = "Сегодня $ready — энергия, чувства и ясность мысли усиливают друг друга.",
+        )
+        avgSigned <= -30 -> BiorhythmSynthesisText(
+            lead = "Ритмы в восстановительной фазе (${fmt(avgSigned)})",
+            detail = "Держите мягкий темп и оставьте больше воздуха между делами.",
+        )
         else -> {
-            val lead = when (synthesis.dominantBioChannel) {
-                BiorhythmChannel.PHYSICAL -> "опирайтесь на физический тонус (${fmt(pSigned)})"
-                BiorhythmChannel.EMOTIONAL -> "опирайтесь на живую интуицию (${fmt(eSigned)})"
-                BiorhythmChannel.INTELLECTUAL -> "опирайтесь на ясный ум (${fmt(iSigned)})"
+            val lead = when (dominantChannel) {
+                BiorhythmChannel.PHYSICAL -> "Опора дня — физический тонус (${fmt(pSigned)})"
+                BiorhythmChannel.EMOTIONAL -> "Опора дня — эмоциональная чуткость (${fmt(eSigned)})"
+                BiorhythmChannel.INTELLECTUAL -> "Опора дня — ясный ум (${fmt(iSigned)})"
             }
-            val guard = when (synthesis.lowBioChannel) {
+            val guard = when (lowChannel) {
                 BiorhythmChannel.PHYSICAL -> "силового перегруза"
                 BiorhythmChannel.EMOTIONAL -> "лишней эмоциональной нагрузки"
                 BiorhythmChannel.INTELLECTUAL -> "перегруза мелкими решениями"
             }
-            "Сегодня $lead, бережно прикрывая зону $guard."
+            BiorhythmSynthesisText(lead = lead, detail = "Опирайтесь на этот ресурс и бережно прикрывайте зону $guard.")
         }
     }
 }

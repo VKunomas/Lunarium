@@ -42,8 +42,6 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private val COMPACT_INTELLECTUAL_BLUE = Color(0xFF8AB8FF)
-
 /**
  * Calm Luxury classic (-100%..+100%) 23/28/33-day biorhythm summary card with unified expand button.
  */
@@ -62,23 +60,19 @@ fun MyMoonBiorhythmsSectionCard(
     val isRu = lang == AppLanguage.RU
     val cyclesLabel = if (isRu) "23 · 28 · 33 дня" else "23 · 28 · 33 days"
     val detailsCd = if (isRu) "Подробнее о биоритмах" else "Biorhythm details"
-    val peakLead = k10bCopy.bioPeakLead[synthesis.dominantBioChannel.name].orEmpty()
-    val restHint = k10bCopy.bioRestHint[synthesis.lowBioChannel.name].orEmpty()
     val hasCritical = classic.todayCriticalChannels.isNotEmpty()
-    val insightLine = when {
-        hasCritical -> {
-            val names = classic.todayCriticalChannels.map { channelShortName(it, copy) }
-            MyMoonK10gCopy.criticalDayDetail(names, lang)
-        }
-        peakLead.isNotBlank() && restHint.isNotBlank() -> "$peakLead · $restHint"
-        peakLead.isNotBlank() -> peakLead
-        else -> restHint
-    }
+    val criticalNote = if (hasCritical) {
+        val names = classic.todayCriticalChannels.map { channelShortName(it, copy) }
+        MyMoonK10gCopy.criticalDayDetail(names, lang)
+    } else ""
 
     val pSigned = (bio.physical * 100f).roundToInt().coerceIn(-100, 100)
     val eSigned = (bio.emotional * 100f).roundToInt().coerceIn(-100, 100)
     val iSigned = (bio.intellectual * 100f).roundToInt().coerceIn(-100, 100)
     val avgSigned = ((pSigned + eSigned + iSigned) / 3f).roundToInt().coerceIn(-100, 100)
+    val synthesisText = remember(synthesis.dominantBioChannel, synthesis.lowBioChannel, pSigned, eSigned, iSigned, avgSigned, lang) {
+        buildBiorhythmSynthesisText(synthesis.dominantBioChannel, synthesis.lowBioChannel, pSigned, eSigned, iSigned, avgSigned, lang)
+    }
 
     val textPalette = DarkLeatherTextPalette
     MyMoonLeatherCard(
@@ -139,18 +133,25 @@ fun MyMoonBiorhythmsSectionCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CompactBiorhythmPill(copy.physicalLabel, pSigned, classic.physical.rising, classic.physical.isCritical, LunariumColors.AccentGold, Modifier.weight(1f))
-                CompactBiorhythmPill(copy.emotionalLabel, eSigned, classic.emotional.rising, classic.emotional.isCritical, LunariumColors.AccentSilver, Modifier.weight(1f))
-                CompactBiorhythmPill(copy.intellectualLabel, iSigned, classic.intellectual.rising, classic.intellectual.isCritical, COMPACT_INTELLECTUAL_BLUE, Modifier.weight(1f))
+                CompactBiorhythmPill(copy.emotionalLabel, eSigned, classic.emotional.rising, classic.emotional.isCritical, LunariumColors.AccentGold, Modifier.weight(1f))
+                CompactBiorhythmPill(copy.intellectualLabel, iSigned, classic.intellectual.rising, classic.intellectual.isCritical, LunariumColors.AccentGold, Modifier.weight(1f))
             }
-            if (insightLine.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = synthesisText.lead,
+                color = textPalette.secondary,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                maxLines = 2,
+            )
+            if (criticalNote.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
                 Text(
-                    text = insightLine,
-                    color = if (hasCritical) textPalette.badgeText.copy(alpha = 0.94f) else textPalette.secondary,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    text = criticalNote,
+                    color = textPalette.badgeText.copy(alpha = 0.94f),
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -172,44 +173,46 @@ private fun CompactBiorhythmPill(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    val arrow = if (rising) "↗" else "↘"
+    val arrowDir = if (rising) LunariumArrowDirection.UpRight else LunariumArrowDirection.DownRight
     val fillFrac = (abs(signedPercent).coerceIn(0, 100) / 100f).coerceAtLeast(0.06f)
     val textPalette = LocalMyMoonTextPalette.current
+    val valueColor = if (isCritical) textPalette.badgeText else textPalette.primary
+    val arrowColor = if (isCritical) textPalette.sectionHeaderGold else accentColor
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(textPalette.insetSurface)
             .border(0.65.dp, if (isCritical) textPalette.sectionHeaderGold.copy(alpha = 0.42f) else textPalette.innerBorder, RoundedCornerShape(10.dp))
-            .padding(horizontal = 6.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                modifier = Modifier.weight(1f).padding(end = 2.dp),
-            ) {
-                Box(Modifier.size(5.dp).clip(CircleShape).background(if (isCritical) textPalette.sectionHeaderGold else accentColor))
-                Text(
-                    text = label,
-                    color = if (isCritical) textPalette.primary.copy(alpha = 0.90f) else textPalette.muted,
-                    fontSize = 10.5.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Box(Modifier.size(5.dp).clip(CircleShape).background(arrowColor))
             Text(
-                text = "${MyMoonK10gCopy.formatSignedPercent(signedPercent)} $arrow",
-                color = if (isCritical) textPalette.badgeText else textPalette.primary,
-                style = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                text = label,
+                color = if (isCritical) textPalette.primary.copy(alpha = 0.90f) else textPalette.muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Text(
+                text = MyMoonK10gCopy.formatSignedPercent(signedPercent),
+                color = valueColor,
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
                 maxLines = 1,
                 softWrap = false,
             )
+            LunariumVectorArrow(direction = arrowDir, color = arrowColor, sizeDp = 11.dp, strokeWidthDp = 1.5.dp)
         }
         Box(
             modifier = Modifier

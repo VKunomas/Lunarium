@@ -10,9 +10,30 @@ internal const val POST_GLIDE_SPUTNIK_PAUSE_SEC = 5.75f
 
 internal const val COMET_FIRST_START_MIN_SEC = 13.0f
 internal const val COMET_FIRST_START_MAX_SEC = 15.0f
+internal const val COMET_CYCLE_SEC = 75.0f
+internal const val COMET_CALM_CYCLE_SEC = 185.0f
+internal const val COMET_LIVELY_CYCLE_COUNT = 2
+internal const val COMET_REPEAT_START_OFFSET_MIN_SEC = 12.0f
 internal const val COMET_DURATION_MIN_SEC = 20.0f
 internal const val COMET_DURATION_MAX_SEC = 24.0f
 internal const val COMET_SPUTNIK_SAFETY_GAP_SEC = 2.0f
+
+internal fun cometCycleWindowSec(cycleIdx: Int): Float =
+    if (cycleIdx < COMET_LIVELY_CYCLE_COUNT) COMET_CYCLE_SEC else COMET_CALM_CYCLE_SEC
+
+internal fun cometCycleStartSec(cycleIdx: Int): Float {
+    val idx = cycleIdx.coerceAtLeast(0)
+    val lively = idx.coerceAtMost(COMET_LIVELY_CYCLE_COUNT)
+    val calm = (idx - COMET_LIVELY_CYCLE_COUNT).coerceAtLeast(0)
+    return STARTUP_SPUTNIK_MORATORIUM_SEC + lively * COMET_CYCLE_SEC + calm * COMET_CALM_CYCLE_SEC
+}
+
+internal fun cometCycleIndexAt(sessionSec: Float): Int {
+    val rel = (sessionSec - STARTUP_SPUTNIK_MORATORIUM_SEC).coerceAtLeast(0f)
+    val livelySpan = COMET_LIVELY_CYCLE_COUNT * COMET_CYCLE_SEC
+    return if (rel < livelySpan) (rel / COMET_CYCLE_SEC).toInt()
+    else COMET_LIVELY_CYCLE_COUNT + ((rel - livelySpan) / COMET_CALM_CYCLE_SEC).toInt()
+}
 
 internal data class ScheduledPassWindow(
     val startSec: Float,

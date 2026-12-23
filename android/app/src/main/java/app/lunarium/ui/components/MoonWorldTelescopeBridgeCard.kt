@@ -3,19 +3,15 @@ package app.lunarium.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,8 +23,6 @@ import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.i18n.exploreCopyFor
 import app.lunarium.ui.theme.LunariumColors
-
-private val BridgePillBg = Color(0x1FFFFFFF)
 
 @Composable
 fun MoonWorldTelescopeBridgeCard(
@@ -80,32 +74,19 @@ fun MoonWorldTelescopeBridgeCard(
                     lineHeight = 18.sp,
                 )
             }
-            Surface(
+            LunariumCardActionButton(
+                label = MyMoonK10gCopy.telescopeBridgeCta(lang),
                 onClick = {
                     LunariumHaptics.tickSoftTap(view)
                     onOpenTelescopeFeature(feature.id)
                 },
-                shape = CircleShape,
-                color = BridgePillBg,
-                border = BorderStroke(1.dp, LunariumColors.AccentGold.copy(alpha = 0.55f)),
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+                leadingIcon = {
                     TelescopeIcon(
                         color = LunariumColors.AccentGold,
                         modifier = Modifier.size(17.dp),
                     )
-                    Text(
-                        text = MyMoonK10gCopy.telescopeBridgeCta(lang),
-                        color = LunariumColors.Text,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+                },
+            )
         }
     }
 }

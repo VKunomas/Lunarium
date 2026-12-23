@@ -1,12 +1,10 @@
 package app.lunarium.ui.components
 
-import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,39 +16,37 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.lunarium.domain.astronomy.MoonCalculator
 import app.lunarium.ui.haptics.LunariumHaptics
 import app.lunarium.ui.i18n.AppLanguage
 import app.lunarium.ui.i18n.LunariumStrings
 import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.sky.isSystemReducedMotion
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.widget.WidgetMoonRenderer
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
-private val PANEL_GLASS_TOP = Color(0xD20B1222)
-private val PANEL_GLASS_BOTTOM = Color(0xD6070C18)
+private val PANEL_GLASS_TOP = Color(0x52121728)
+private val PANEL_GLASS_BOTTOM = Color(0x5C121728)
 private val PANEL_GLASS_BRUSH = Brush.verticalGradient(listOf(PANEL_GLASS_TOP, PANEL_GLASS_BOTTOM))
 private val SCRIM_COLOR = Color(0xFF04060D)
-private val WARM_MUTED = Color(0xFFCBBFA9).copy(alpha = 0.78f)
 private val SHEEN_GOLD = Color(0xFFF3DFA4)
-private val MOON_HALO_WARM = Color(0x36F0DEC0)
-private val MOON_HALO_MID = Color(0x14DFC8A0)
 private val TRIGGER_BORDER = Brush.horizontalGradient(
     listOf(LunariumColors.AccentGold.copy(alpha = 0.34f), LunariumColors.Border, LunariumColors.AccentGold.copy(alpha = 0.22f)),
 )
+
+/** Shared animation progress (0f = closed, 1f = open) so underlying Moon World cards fade seamlessly. */
+object LunariumSecretsOverlayState {
+    var progress by mutableFloatStateOf(0f)
+        internal set
+    var isBlocking by mutableStateOf(false)
+        internal set
+}
 
 @Composable
 fun LunariumSecretsTriggerCard(
@@ -183,30 +179,50 @@ fun LunariumSecretsUpwardOverlay(
         if (visible) loadSecretsDiscoveryState(context) else SecretsDiscoveryState()
     }
 
+    val bgSync = remember { Animatable(if (visible) 1f else 0f) }
+    LaunchedEffect(visible, reducedMotion) {
+        if (visible) {
+            LunariumSecretsOverlayState.isBlocking = true
+            bgSync.animateTo(1f, modalEnterTween(reducedMotion)) {
+                LunariumSecretsOverlayState.progress = value
+            }
+            LunariumSecretsOverlayState.progress = 1f
+        } else {
+            if (bgSync.value > 0f || LunariumSecretsOverlayState.progress > 0f) {
+                bgSync.animateTo(0f, modalExitTween(reducedMotion)) {
+                    LunariumSecretsOverlayState.progress = value
+                }
+            }
+            LunariumSecretsOverlayState.progress = 0f
+            LunariumSecretsOverlayState.isBlocking = false
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            LunariumSecretsOverlayState.progress = 0f
+            LunariumSecretsOverlayState.isBlocking = false
+        }
+    }
+
     BackHandler(enabled = visible) { LunariumHaptics.tickSoftTap(view); onDismiss() }
 
     LunariumModalCollapseHost(
         visible = visible,
         modifier = modifier,
         scrimColor = SCRIM_COLOR,
-        scrimAlpha = 0.28f,
+        scrimAlpha = 0f,
         contentAlignment = Alignment.BottomCenter,
         reducedMotion = reducedMotion,
         showLuminousSilhouette = true,
         onBackdropClick = { LunariumHaptics.tickSoftTap(view); onDismiss() },
         backdropContent = {
             SecretsSkyRevealFx(visible = visible, reducedMotion = reducedMotion, modifier = Modifier.matchParentSize())
-            SecretsUpperMoonOrb(
-                visible = visible,
-                reducedMotion = reducedMotion,
-                modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 42.dp),
-            )
         },
     ) {
         Surface(
             color = Color.Transparent,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.44f), Color(0x2EE6CFA0)))),
+            border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LunariumColors.AccentGold.copy(alpha = 0.42f), LunariumColors.Border))),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -219,12 +235,12 @@ fun LunariumSecretsUpwardOverlay(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(if (isRu) "Секреты Лунариума" else "Secrets of Lunarium", color = LunariumColors.AccentGold, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.height(2.dp))
-                        Text(if (isRu) "Пасхалки, жесты и виджеты" else "Easter eggs, gestures & widgets", color = WARM_MUTED, fontSize = 12.sp)
+                        Text(if (isRu) "Пасхалки, жесты и виджеты" else "Easter eggs, gestures & widgets", color = LunariumColors.Muted, fontSize = 12.sp)
                     }
                     LunariumModalActionPair(topic = ModalHelpTopic.SECRETS_PANEL, lang = strings.lang, onClose = onDismiss, modifier = Modifier.padding(start = 12.dp))
                 }
                 Spacer(Modifier.height(12.dp))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x2EE6CFA0)))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(LunariumColors.Border))
                 Spacer(Modifier.height(12.dp))
                 Column(modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                     LunariumSecretsInnerContent(
@@ -236,60 +252,5 @@ fun LunariumSecretsUpwardOverlay(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SecretsUpperMoonOrb(visible: Boolean, reducedMotion: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val moonInfo = remember(visible) { MoonCalculator.info(System.currentTimeMillis()) }
-    val moonBitmap by produceState<Bitmap?>(initialValue = null, visible, moonInfo.phase, moonInfo.illum) {
-        if (visible) {
-            value = withContext(Dispatchers.Default) {
-                WidgetMoonRenderer.renderHeroBitmap(context, moonInfo.phase, moonInfo.illum)
-            }
-        }
-    }
-    val orbAlpha by animateFloatAsState(
-        targetValue = if (visible && moonBitmap != null) 1f else 0f,
-        animationSpec = if (reducedMotion) snap() else tween(520, easing = FastOutSlowInEasing),
-        label = "secrets_moon_alpha",
-    )
-    val floatOffsetDp = if (reducedMotion) {
-        0f
-    } else {
-        val transition = rememberInfiniteTransition(label = "secrets_moon_float")
-        val y by transition.animateFloat(
-            initialValue = -3.5f,
-            targetValue = 3.5f,
-            animationSpec = infiniteRepeatable(tween(4800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-            label = "secrets_moon_y",
-        )
-        y
-    }
-    val bmp = moonBitmap ?: return
-    if (orbAlpha <= 0.01f) return
-    Box(
-        modifier = modifier.size(132.dp).graphicsLayer {
-            alpha = orbAlpha
-            translationY = floatOffsetDp * density
-        },
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    0f to MOON_HALO_WARM,
-                    0.46f to MOON_HALO_MID,
-                    1f to Color.Transparent,
-                ),
-            )
-        }
-        Image(
-            bitmap = bmp.asImageBitmap(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(64.dp).clip(CircleShape),
-        )
     }
 }

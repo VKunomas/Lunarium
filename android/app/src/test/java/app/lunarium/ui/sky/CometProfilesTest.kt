@@ -21,8 +21,14 @@ class CometProfilesTest {
             assertTrue("${p.profileId} ionOuterAlpha out of safe range", p.ionOuterAlpha in 0f..0.14f)
             assertTrue("${p.profileId} ionCoreAlpha out of safe range", p.ionCoreAlpha in 0f..0.16f)
             assertTrue("${p.profileId} secondaryProngAlpha out of safe range", p.secondaryProngAlpha in 0f..0.12f)
-            assertEquals("${p.profileId} antiTailAlpha must be disabled", 0f, p.antiTailAlpha, 1e-6f)
-            assertEquals("${p.profileId} antiTailLenMul must be disabled", 0f, p.antiTailLenMul, 1e-6f)
+            assertTrue("${p.profileId} antiTailAlpha out of safe range", p.antiTailAlpha in 0f..0.12f)
+            assertTrue("${p.profileId} antiTailLenMul out of safe range", p.antiTailLenMul in 0f..0.40f)
+            if (p.shape == CometShape.SUNWARD_ANTITAIL) {
+                assertTrue("SUNWARD_ANTITAIL must enable antiTail", p.antiTailAlpha > 0f && p.antiTailLenMul > 0f)
+            } else {
+                assertEquals("${p.profileId} antiTailAlpha must be disabled", 0f, p.antiTailAlpha, 1e-6f)
+                assertEquals("${p.profileId} antiTailLenMul must be disabled", 0f, p.antiTailLenMul, 1e-6f)
+            }
             assertTrue("${p.profileId} wingAlpha out of safe range", p.wingAlpha in 0f..0.10f)
             assertTrue("${p.profileId} comaPeakAlpha out of safe range", p.comaPeakAlpha in 0.40f..0.54f)
             assertTrue(
@@ -70,13 +76,10 @@ class CometProfilesTest {
         val triple = cometProfileFor(CometShape.TRIPLE_FAN_CROWN)
         val classic = cometProfileFor(CometShape.CLASSIC_TWIN_TAIL)
 
-        // Pure ion needle: zero dust fan, razor-narrow bright ion stream.
-        assertEquals(0f, ionNeedle.dustOuterAlpha, 1e-6f)
-        assertEquals(0f, ionNeedle.dustInnerAlpha, 1e-6f)
-        assertEquals(0f, ionNeedle.dustHaloAlpha, 1e-6f)
-        assertFalse(ionNeedle.hasInnerDustCore)
+        // Upgraded ion spear: twin-spike silhouette with soft dust mist backing (no bare needle).
+        assertTrue(ionNeedle.dustOuterAlpha > 0.05f && ionNeedle.hasInnerDustCore)
         assertTrue(ionNeedle.ionCoreAlpha > classic.ionCoreAlpha)
-        assertTrue(ionNeedle.ionWidenDp < classic.ionWidenDp * 0.5f)
+        assertTrue(ionNeedle.secondaryProngAlpha > 0.07f && ionNeedle.secondaryProngLenMul >= 0.7f)
 
         // Pure dust plume: zero ion beam, wide curved dust plume, lush coma.
         assertEquals(0f, dustPlume.ionOuterAlpha, 1e-6f)
@@ -84,9 +87,8 @@ class CometProfilesTest {
         assertTrue(dustPlume.fanBaseMinDp > classic.fanBaseMinDp)
         assertTrue(dustPlume.dustCtrlYFactor > classic.dustCtrlYFactor)
 
-        // Sharp V-fork: widest diverging secondary prong, zero lower dust cloud.
-        assertEquals(0f, vFork.dustOuterAlpha, 1e-6f)
-        assertEquals(0f, vFork.dustHaloAlpha, 1e-6f)
+        // Sharp V-fork: widest diverging secondary prong with soft dust mist backing.
+        assertTrue(vFork.dustOuterAlpha > 0.04f && vFork.hasInnerDustCore)
         assertTrue(vFork.ionSplayRad in 0.10f..0.12f)
         assertTrue(vFork.secondaryProngAlpha > classic.secondaryProngAlpha * 2.5f)
         assertTrue(vFork.secondaryProngLenMul >= 0.9f)
@@ -97,10 +99,10 @@ class CometProfilesTest {
         assertTrue(teardrop.comaOuterScale >= 1.4f)
         assertTrue(teardrop.ionLenMul < 0.55f && teardrop.dustLenMul < 0.55f)
 
-        // Teal gossamer hair: longest ultra-slender pale teal plasma filament with zero dust.
-        assertEquals(0f, gossamer.dustOuterAlpha, 1e-6f)
+        // Upgraded teal gossamer trident: longest teal plasma stream with side wings and soft dust veil.
+        assertTrue(gossamer.dustOuterAlpha > 0.04f && gossamer.hasInnerDustCore)
         assertTrue(gossamer.ionLenMul > ionNeedle.ionLenMul)
-        assertTrue(gossamer.ionWidenDp < ionNeedle.ionWidenDp)
+        assertTrue(gossamer.wingAlpha > 0.05f && gossamer.wingAngleRad >= 0.10f && gossamer.wingLenMul > 0.6f)
         assertTrue(gossamer.ionTealBias > 0.5f)
 
         // Crescent amber sweep: pure curved amber dust fan, zero rigid ion beam.
@@ -109,32 +111,36 @@ class CometProfilesTest {
         assertTrue(amber.dustCtrlYFactor > dustPlume.dustCtrlYFactor)
         assertTrue(amber.dustWarmBias > 0.7f)
 
-        // Sunward anti-tail: forward spike disabled so tail always trails behind & away from Sun.
-        assertEquals(0f, antiTail.dustOuterAlpha, 1e-6f)
-        assertEquals(0f, antiTail.antiTailAlpha, 1e-6f)
-        assertEquals(0f, antiTail.antiTailLenMul, 1e-6f)
+        // Sunward anti-tail: active forward anti-tail spike + 2nd trailing ray + luminous dust veil.
+        assertTrue(antiTail.dustOuterAlpha > 0.06f && antiTail.hasInnerDustCore)
+        assertTrue(antiTail.antiTailAlpha > 0.05f && antiTail.antiTailLenMul in 0.2f..0.4f)
+        assertTrue(antiTail.secondaryProngAlpha > 0.06f && antiTail.secondaryProngLenMul >= 0.7f)
 
-        // Twin parallel ribbons: visible gap between two side-by-side streams, zero dust cloud.
-        assertEquals(0f, parallel.dustOuterAlpha, 1e-6f)
+        // Twin parallel ribbons: visible gap between two side-by-side streams with soft dust mist.
+        assertTrue(parallel.dustOuterAlpha > 0.04f && parallel.hasInnerDustCore)
         assertTrue(parallel.parallelGapDp >= 5f && parallel.secondaryProngAlpha > 0.07f)
 
-        // Triple fan crown: symmetric side wings flanking central ray, zero dust cloud.
-        assertEquals(0f, triple.dustOuterAlpha, 1e-6f)
+        // Triple fan crown: symmetric side wings flanking central ray with soft dust mist.
+        assertTrue(triple.dustOuterAlpha > 0.04f && triple.hasInnerDustCore)
         assertTrue(triple.wingAlpha > 0.05f && triple.wingAngleRad > 0.12f && triple.wingLenMul > 0.6f)
 
         // Classic twin tail: balanced dust angle + inner dust core + both ion and dust visible.
         assertTrue(classic.hasInnerDustCore && classic.dustOuterAlpha > 0.09f && classic.ionCoreAlpha > 0.10f)
 
-        // Family distribution: at most 3/10 classic twin-tail, noticeably varied coma sizes.
-        val classicTwinCount = COMET_PROFILE_CATALOG.count { it.dustOuterAlpha > 0f && it.ionCoreAlpha > 0f }
-        val pureIonCount = COMET_PROFILE_CATALOG.count { it.dustOuterAlpha == 0f && it.dustInnerAlpha == 0f && it.dustHaloAlpha == 0f && it.ionCoreAlpha > 0f }
+        // Zero bare single-line needles anywhere in catalog; lush dust + multi-ray richness.
+        val bareNeedleCount = COMET_PROFILE_CATALOG.count {
+            it.dustOuterAlpha == 0f && it.secondaryProngAlpha == 0f && it.wingAlpha == 0f && it.antiTailAlpha == 0f
+        }
+        val multiRayCount = COMET_PROFILE_CATALOG.count {
+            it.secondaryProngAlpha > 0f || it.wingAlpha > 0f || it.antiTailAlpha > 0f || it.parallelGapDp > 0f
+        }
         val pureDustCount = COMET_PROFILE_CATALOG.count { it.ionOuterAlpha == 0f && it.ionCoreAlpha == 0f && it.dustOuterAlpha > 0f }
-        assertTrue("Expected <= 3 classic twin-tail profiles, got $classicTwinCount", classicTwinCount <= 3)
-        assertTrue("Expected >= 5 dust-free ion/geometric/antitail profiles, got $pureIonCount", pureIonCount >= 5)
+        assertEquals("Expected zero bare thin single-line needle profiles", 0, bareNeedleCount)
+        assertTrue("Expected >= 7 multi-ray/twin/anti-tail profiles, got $multiRayCount", multiRayCount >= 7)
         assertTrue("Expected >= 3 pure dust/teardrop profiles, got $pureDustCount", pureDustCount >= 3)
         val comaMin = COMET_PROFILE_CATALOG.minOf { it.comaOuterScale }
         val comaMax = COMET_PROFILE_CATALOG.maxOf { it.comaOuterScale }
-        assertTrue("Expected noticeable coma size variety, got $comaMin..$comaMax", comaMax - comaMin >= 0.60f)
+        assertTrue("Expected noticeable coma size variety, got $comaMin..$comaMax", comaMax - comaMin >= 0.50f)
     }
 
     @Test
@@ -237,7 +243,7 @@ class CometProfilesTest {
         val cTeardrop = cometTrailCurve(mkPass(CometShape.MISTY_TEARDROP), density = 3f)
         val cGossamer = cometTrailCurve(mkPass(CometShape.TEAL_GOSSAMER_HAIR), density = 3f)
 
-        assertTrue("Amber sweep must curve much more than needle", abs(cAmber.dustCtrlY) > abs(cNeedle.dustCtrlY) * 10f)
+        assertTrue("Amber sweep must curve much more than needle", abs(cAmber.dustCtrlY) > abs(cNeedle.dustCtrlY) * 4f)
         assertTrue("Gossamer hair must be much longer than teardrop", cGossamer.ionLen > cTeardrop.ionLen * 2.5f)
     }
 
@@ -358,6 +364,34 @@ class CometProfilesTest {
                 assertTrue("ion tail must trail behind head (-X)", curve.ionEndX < 0f && curve.ionCtrlX < 0f)
                 assertTrue("dust tail must trail behind head (-X)", curve.dustEndX < 0f && curve.dustCtrlX < 0f)
             }
+        }
+    }
+
+    @Test
+    fun twoPhaseCometCadenceStartsLivelyThenSettlesIntoCalmRhythm() {
+        assertEquals(75f, cometCycleWindowSec(0), 1e-5f)
+        assertEquals(75f, cometCycleWindowSec(1), 1e-5f)
+        assertEquals(185f, cometCycleWindowSec(2), 1e-5f)
+        assertEquals(185f, cometCycleWindowSec(5), 1e-5f)
+        assertEquals(STARTUP_SPUTNIK_MORATORIUM_SEC, cometCycleStartSec(0), 1e-5f)
+        assertEquals(STARTUP_SPUTNIK_MORATORIUM_SEC + 75f, cometCycleStartSec(1), 1e-5f)
+        assertEquals(STARTUP_SPUTNIK_MORATORIUM_SEC + 150f, cometCycleStartSec(2), 1e-5f)
+        assertEquals(STARTUP_SPUTNIK_MORATORIUM_SEC + 335f, cometCycleStartSec(3), 1e-5f)
+        assertEquals(0, cometCycleIndexAt(1.9f)); assertEquals(0, cometCycleIndexAt(76.9f))
+        assertEquals(1, cometCycleIndexAt(77f)); assertEquals(1, cometCycleIndexAt(151.9f))
+        assertEquals(2, cometCycleIndexAt(152f)); assertEquals(2, cometCycleIndexAt(336.9f))
+        assertEquals(3, cometCycleIndexAt(337f))
+        for (salt in intArrayOf(1, 7, 42)) {
+            val starts = mutableMapOf<Int, Float>()
+            for (tick in 0..3600) {
+                val sec = tick * 0.25f
+                val c = cometPassAt(sec, sessionSalt = salt) ?: continue
+                if (c.passId !in starts) starts[c.passId] = sec
+            }
+            assertTrue("pass 1 missing for salt=$salt", starts[1] != null && starts[1]!! in 13f..15.2f)
+            assertTrue("pass 2 out of lively window for salt=$salt: ${starts[2]}", starts[2] != null && starts[2]!! in 87f..152f)
+            val calmGap = starts[4]!! - starts[3]!!
+            assertTrue("calm gap=$calmGap out of ~185s window for salt=$salt", calmGap in 140f..235f)
         }
     }
 }

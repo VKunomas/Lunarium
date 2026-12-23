@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -32,7 +33,8 @@ import app.lunarium.ui.i18n.ModalHelpTopic
 import app.lunarium.ui.i18n.MyMoonK10gCopy
 import app.lunarium.ui.theme.LocalMyMoonTextPalette
 import app.lunarium.ui.theme.LunariumColors
-import app.lunarium.ui.theme.myMoonBronzeModalGlow
+import app.lunarium.ui.theme.MyMoonDarkLeather
+import app.lunarium.ui.theme.drawMyMoonLeatherTexture
 import java.util.Calendar
 import java.util.TimeZone
 import java.util.UUID
@@ -119,10 +121,10 @@ fun LunarCalibrationSheet(
     LunariumDimmerDialog(onDismiss = onDismiss, scrimAlpha = 0.76f) { requestDismiss ->
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Surface(
-                    color = palette.elevatedCardSurface, shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, palette.outerHeroBorder), modifier = Modifier.fillMaxSize(),
+                    color = Color.Transparent, shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(1.dp, palette.outerCardBorder), modifier = Modifier.fillMaxSize(),
                 ) {
-                    Column(modifier = Modifier.fillMaxSize().myMoonBronzeModalGlow()) {
+                    Column(modifier = Modifier.fillMaxSize().drawBehind { drawMyMoonLeatherTexture(MyMoonDarkLeather) }) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 14.dp, top = 16.dp, bottom = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +133,7 @@ fun LunarCalibrationSheet(
                                 Text(MyMoonK10gCopy.calibrationSheetTitle(lang), color = palette.primary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${MyMoonK10gCopy.quickPulseTitle(lang)} · ${MyMoonK10gCopy.quickPulseHint(lang)}", color = palette.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            LunariumModalActionPair(topic = ModalHelpTopic.CALIBRATION, lang = lang, onClose = requestDismiss)
+                            LunariumModalActionPair(topic = ModalHelpTopic.CALIBRATION, lang = lang, onClose = requestDismiss, circleFillColor = palette.insetSurface)
                         }
                         HorizontalDivider(color = palette.divider)
 

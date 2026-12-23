@@ -49,14 +49,14 @@ private val SAPPHIRE_GRADIENT_STOPS = arrayOf(
 
 private val VELVET_DUST_VEILS = listOf(
     NebulaVeil(0.28f, 0.24f, 0.62f, 0.30f, -24f, 14f, 0.85f, Color(0xFFB8B6BE), 0.036f),
-    NebulaVeil(0.76f, 0.44f, 0.56f, 0.28f, 19f, 18f, 1.00f, Color(0xFFCFCAC0), 0.032f),
-    NebulaVeil(0.48f, 0.78f, 0.64f, 0.24f, -11f, 22f, 1.15f, Color(0xFFD6C8B0), 0.028f),
+    NebulaVeil(0.76f, 0.44f, 0.56f, 0.28f, 19f, 18f, 1.00f, Color(0xFFBAC4D6), 0.032f),
+    NebulaVeil(0.48f, 0.78f, 0.64f, 0.24f, -11f, 22f, 1.15f, Color(0xFFAEBBD4), 0.026f),
 )
 
 private val SAPPHIRE_NEBULA_VEILS = listOf(
     NebulaVeil(0.28f, 0.24f, 0.62f, 0.30f, -24f, 14f, 0.85f, Color(0xFF1A4F70), 0.135f),
-    NebulaVeil(0.76f, 0.44f, 0.56f, 0.28f, 19f, 18f, 1.00f, Color(0xFF332262), 0.125f),
-    NebulaVeil(0.48f, 0.78f, 0.64f, 0.24f, -11f, 22f, 1.15f, Color(0xFF6E4E2B), 0.085f),
+    NebulaVeil(0.76f, 0.44f, 0.56f, 0.28f, 19f, 18f, 1.00f, Color(0xFF14355C), 0.115f),
+    NebulaVeil(0.48f, 0.78f, 0.64f, 0.24f, -11f, 22f, 1.15f, Color(0xFF102A4A), 0.090f),
 )
 
 private val BEACON_STARS = listOf(

@@ -29,19 +29,62 @@ class DiscoveryPolicyTest {
     }
 
     @Test
-    fun decideDiscoveryTip_enforcesDailyAndSessionCaps() {
-        assertNull(baseDecision(lastShownYmd = "2026-05-10", todayYmd = "2026-05-10"))
-        assertNull(baseDecision(shownInSession = true))
-        assertNull(baseDecision(notificationPromptShownInSession = true))
-        assertNotNull(baseDecision(lastShownYmd = "2026-05-09", todayYmd = "2026-05-10"))
+    fun requiredVisitGap_scalesWithRemainingAndAppliesPoliteBrake() {
+        assertEquals(2, requiredVisitGap(remainingUnmasteredCount = 10, dismissStreak = 0))
+        assertEquals(5, requiredVisitGap(remainingUnmasteredCount = 5, dismissStreak = 0))
+        assertEquals(13, requiredVisitGap(remainingUnmasteredCount = 2, dismissStreak = 0))
+        assertEquals(14, requiredVisitGap(remainingUnmasteredCount = 1, dismissStreak = 0))
+        assertEquals(Int.MAX_VALUE, requiredVisitGap(remainingUnmasteredCount = 0, dismissStreak = 0))
+
+        // Polite X dismiss brake adds +1/+2/+3 capped at +3
+        assertEquals(3, requiredVisitGap(remainingUnmasteredCount = 10, dismissStreak = 1))
+        assertEquals(4, requiredVisitGap(remainingUnmasteredCount = 10, dismissStreak = 2))
+        assertEquals(5, requiredVisitGap(remainingUnmasteredCount = 10, dismissStreak = 3))
+        assertEquals(5, requiredVisitGap(remainingUnmasteredCount = 10, dismissStreak = 7))
+        assertEquals(17, requiredVisitGap(remainingUnmasteredCount = 1, dismissStreak = 3))
     }
 
     @Test
-    fun decideDiscoveryTip_throttlesAfterDismissStreak() {
-        assertNull(baseDecision(lastShownYmd = "2026-05-08", todayYmd = "2026-05-10", dismissStreak = 2))
-        assertNotNull(baseDecision(lastShownYmd = "2026-05-07", todayYmd = "2026-05-10", dismissStreak = 2))
-        assertNull(baseDecision(lastShownYmd = "2026-05-07", todayYmd = "2026-05-10", dismissStreak = 3))
-        assertNotNull(baseDecision(lastShownYmd = "2026-05-06", todayYmd = "2026-05-10", dismissStreak = 3))
+    fun decideDiscoveryTip_enforcesSessionCapsAndMeaningfulVisitGate() {
+        assertNull(baseDecision(shownInSession = true))
+        assertNull(baseDecision(notificationPromptShownInSession = true))
+        // Never shown before: requires first meaningful visit
+        assertNull(baseDecision(meaningfulVisitCount = 0, lastShownVisitCount = -1))
+        assertNotNull(baseDecision(meaningfulVisitCount = 1, lastShownVisitCount = -1))
+
+        // 11 remaining, streak 0 -> gap is 2 meaningful visits (regardless of same calendar day!)
+        assertNull(baseDecision(lastShownYmd = "2026-05-10", todayYmd = "2026-05-10", meaningfulVisitCount = 1, lastShownVisitCount = 1))
+        assertNull(baseDecision(lastShownYmd = "2026-05-10", todayYmd = "2026-05-10", meaningfulVisitCount = 2, lastShownVisitCount = 1))
+        assertNotNull(baseDecision(lastShownYmd = "2026-05-10", todayYmd = "2026-05-10", meaningfulVisitCount = 3, lastShownVisitCount = 1))
+
+        // Polite dismiss brake (+1/+2/+3) and reset on accept (streak -> 0)
+        assertNull(baseDecision(dismissStreak = 2, meaningfulVisitCount = 4, lastShownVisitCount = 1))
+        assertNotNull(baseDecision(dismissStreak = 2, meaningfulVisitCount = 5, lastShownVisitCount = 1))
+        assertNotNull(baseDecision(dismissStreak = 0, meaningfulVisitCount = 3, lastShownVisitCount = 1))
+    }
+
+    @Test
+    fun decideDiscoveryTip_calmsVisitGapAndDwellAsAppIsMastered() {
+        val midMastered = DISCOVERY_TIPS
+            .map { it.id }
+            .filter { it != DiscoveryTipId.BIRTH_DATE_BENEFIT }
+            .drop(5)
+            .toSet() // 5 remaining normal tips -> gap 5, dwell 28s
+        assertNull(baseDecision(masteredIds = midMastered, meaningfulVisitCount = 5, lastShownVisitCount = 1))
+        assertNotNull(baseDecision(masteredIds = midMastered, meaningfulVisitCount = 6, lastShownVisitCount = 1, activeDwellMs = DISCOVERY_EXPLORING_DWELL_MS))
+
+        val mostlyMastered = DISCOVERY_TIPS
+            .map { it.id }
+            .filter { it != DiscoveryTipId.BIRTH_DATE_BENEFIT }
+            .drop(2)
+            .toSet() // 2 remaining normal tips -> gap 13, dwell 38s
+        assertNull(baseDecision(masteredIds = mostlyMastered, meaningfulVisitCount = 13, lastShownVisitCount = 1))
+        assertNull(baseDecision(masteredIds = mostlyMastered, meaningfulVisitCount = 14, lastShownVisitCount = 1, activeDwellMs = DISCOVERY_EXPLORING_DWELL_MS))
+        assertNotNull(baseDecision(masteredIds = mostlyMastered, meaningfulVisitCount = 14, lastShownVisitCount = 1, activeDwellMs = DISCOVERY_NORMAL_DWELL_MS))
+
+        // High unmastered count (11 remaining) uses shorter 28s dwell
+        assertNotNull(baseDecision(activeDwellMs = DISCOVERY_EXPLORING_DWELL_MS))
+        assertNull(baseDecision(activeDwellMs = DISCOVERY_EXPLORING_DWELL_MS - 1L))
     }
 
     @Test
@@ -87,6 +130,18 @@ class DiscoveryPolicyTest {
     }
 
     @Test
+    fun discoveryCatalog_includesSecretsGuideAndCoreTips() {
+        val catalogIds = DISCOVERY_TIPS.map { it.id }.toSet()
+        assertEquals(DiscoveryTipId.values().toSet(), catalogIds)
+        assertTrue(DiscoveryTipId.SECRETS_GUIDE in catalogIds)
+        assertTrue(DISCOVERY_TIPS.any { it.id == DiscoveryTipId.SECRETS_GUIDE && it.target == DiscoveryTarget.SECRETS })
+        assertTrue(DiscoveryTipId.WIDGETS in catalogIds)
+        assertTrue(DiscoveryTipId.MOON_SCRUB in catalogIds)
+        assertTrue(DiscoveryTipId.SPUTNIK_SIGHTING in catalogIds)
+        assertTrue(DiscoveryTipId.OBSERVATORY_HALLS in catalogIds)
+    }
+
+    @Test
     fun stepDiscoveryTimer_setsAndDrainsModalCooldown() {
         var timer = stepDiscoveryTimer(DiscoveryTimerState(), 10_000L, false, false, false, false, true, true)
         assertEquals(10_000L, timer.activeDwellMs)
@@ -119,10 +174,12 @@ class DiscoveryPolicyTest {
         birthTipShown: Boolean = false,
         modalCooldownMs: Long = 0L,
         entryGraceMs: Long = DISCOVERY_ENTRY_GRACE_MS,
+        meaningfulVisitCount: Int = 1,
+        lastShownVisitCount: Int = -1,
     ): DiscoveryTip? = decideDiscoveryTip(
         todayYmd, lastShownYmd, dismissStreak, shownIds, masteredIds, shownInSession,
         notificationPromptShownInSession, showWelcome, isWelcomeGlideActive, isScrubbing,
         suppressForModal, isAppResumed, isOnMainTabs, activeDwellMs, birthYmd, birthSkipAtMs,
-        birthTipShown, modalCooldownMs, entryGraceMs,
+        birthTipShown, modalCooldownMs, entryGraceMs, meaningfulVisitCount, lastShownVisitCount,
     )
 }

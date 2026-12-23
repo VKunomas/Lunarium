@@ -123,15 +123,12 @@ fun MyMoonVerdictCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Top) {
-                Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                    Text(
-                        title, color = textPalette.sectionHeaderGold, fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(factorsHint, color = textPalette.muted, fontSize = 11.5.sp, lineHeight = 15.5.sp)
-                }
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(
+                    title, color = textPalette.sectionHeaderGold, fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         color = textPalette.badgeBg,
@@ -168,6 +165,8 @@ fun MyMoonVerdictCard(
                     ) { ThreeNodeShareGlyph(Modifier.size(16.5.dp)) }
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            Text(factorsHint, color = textPalette.muted, fontSize = 11.5.sp, lineHeight = 15.5.sp, modifier = Modifier.fillMaxWidth())
 
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

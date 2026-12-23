@@ -214,11 +214,12 @@ fun renderNasaEarthBitmap(
     earthPhase: Double,
     spinLonDeg: Double,
     outPixels: IntArray? = null,
+    fixedSunLeft: Boolean = true,
 ): ImageBitmap {
     val tex = NasaEarthCache.textures(context); val lut = NasaEarthCache.sphereLut(sizePx)
     val buf = if (outPixels != null && outPixels.size >= sizePx * sizePx) outPixels else IntArray(sizePx * sizePx)
     val phaseRad = earthPhase * 2.0 * PI
-    val rawLx = sin(phaseRad); val rawLy = -0.16; val rawLz = -cos(phaseRad)
+    val rawLx = sin(phaseRad); val rawLy = -0.16; val rawLz = -cos(phaseRad) + if (fixedSunLeft) 0.24 else 0.0
     val lLen = sqrt(rawLx * rawLx + rawLy * rawLy + rawLz * rawLz)
     val lx = rawLx / lLen; val ly = rawLy / lLen; val lz = rawLz / lLen
     val hx = lx; val hy = ly; val hz = lz + 1.0
@@ -240,22 +241,22 @@ fun renderNasaEarthBitmap(
 
         val ndotl = nx * lx + ny * ly + nz * lz; val nd = ndotl.coerceAtLeast(0.0)
         val lit = smoothstep(-0.08, 0.14, ndotl)
-        val surfaceLight = (0.06 + 0.94 * nd.pow(0.75)) * (0.86 + 0.14 * nz)
-        val cloudLight = (0.12 + 0.88 * nd.pow(0.62)) * (0.90 + 0.10 * nz)
+        val surfaceLight = (0.14 + 0.86 * nd.pow(0.75)) * (0.89 + 0.11 * nz)
+        val cloudLight = (0.20 + 0.80 * nd.pow(0.62)) * (0.92 + 0.08 * nz)
         val isOcean = db > dr + 14.0 && db > dg + 4.0
 
         val ldr: Double; val ldg: Double; val ldb: Double
         if (isOcean) {
             val oceanLift = ((db - 40.0) / 80.0).coerceIn(0.0, 1.0)
-            ldr = (14.0 + dr * 0.36 + oceanLift * 12.0).coerceIn(13.0, 38.0)
-            ldg = (46.0 + dg * 0.48 + oceanLift * 18.0).coerceIn(44.0, 84.0)
-            ldb = (102.0 + db * 0.42 + oceanLift * 16.0).coerceIn(98.0, 144.0)
+            ldr = (17.0 + dr * 0.42 + oceanLift * 14.0).coerceIn(16.0, 46.0)
+            ldg = (54.0 + dg * 0.56 + oceanLift * 21.0).coerceIn(52.0, 98.0)
+            ldb = (118.0 + db * 0.49 + oceanLift * 19.0).coerceIn(114.0, 168.0)
         } else {
             val lum = 0.299 * dr + 0.587 * dg + 0.114 * db
-            val sr = lum + (dr - lum) * 0.84; val sg = lum + (dg - lum) * 0.84; val sb = lum + (db - lum) * 0.84
-            ldr = (sr * 0.94 + 4.0).coerceIn(0.0, 240.0)
-            ldg = (sg * 0.94 + 4.0).coerceIn(0.0, 238.0)
-            ldb = (sb * 0.95 + 5.0).coerceIn(0.0, 240.0)
+            val sr = lum + (dr - lum) * 0.86; val sg = lum + (dg - lum) * 0.86; val sb = lum + (db - lum) * 0.86
+            ldr = (sr * 1.09 + 6.0).coerceIn(0.0, 245.0)
+            ldg = (sg * 1.09 + 6.0).coerceIn(0.0, 243.0)
+            ldb = (sb * 1.10 + 7.0).coerceIn(0.0, 245.0)
         }
 
         val cloudCov = sampleCloudBilinear(tex.clouds, tex.cloudW, tex.cloudH, u, v)
@@ -266,17 +267,20 @@ fun renderNasaEarthBitmap(
         var dayB = (ldb * surfShade + spec * 0.96) * (1.0 - cloudCov) + 253.0 * cloudLight * cloudCov
 
         val dayMask = smoothstep(-0.14, 0.22, ndotl)
-        val limb = (1.0 - nz).coerceIn(0.0, 1.0).pow(2.6) * (0.14 + 0.86 * smoothstep(-0.18, 0.40, ndotl))
-        val haze = (0.025 * dayMask + 0.24 * limb).coerceIn(0.0, 0.30)
-        dayR = dayR * (1.0 - haze) + 142.0 * haze
-        dayG = dayG * (1.0 - haze) + 190.0 * haze
-        dayB = dayB * (1.0 - haze) + 246.0 * haze
+        val haze = (0.04 * dayMask).coerceIn(0.0, 0.06)
+        dayR = dayR * (1.0 - haze) + 136.0 * haze
+        dayG = dayG * (1.0 - haze) + 196.0 * haze
+        dayB = dayB * (1.0 - haze) + 252.0 * haze
 
         val city = (max(nr, ng) / 255.0).pow(0.88) * 1.25 * (1.0 - cloudCov * 0.65)
         val nightGlow = 1.0 - lit
-        val r = (dayR * lit + (4.0 + city * 245.0) * nightGlow).roundToInt().coerceIn(0, 255)
-        val g = (dayG * lit + (8.0 + city * 190.0) * nightGlow).roundToInt().coerceIn(0, 255)
-        val b = (dayB * lit + (16.0 + city * 80.0) * nightGlow).roundToInt().coerceIn(0, 255)
+        val baseR = (dayR * lit + (15.0 + dayR * 0.05 + city * 245.0) * nightGlow).coerceIn(0.0, 255.0)
+        val baseG = (dayG * lit + (24.0 + dayG * 0.06 + city * 190.0) * nightGlow).coerceIn(0.0, 255.0)
+        val baseB = (dayB * lit + (42.0 + dayB * 0.08 + city * 80.0) * nightGlow).coerceIn(0.0, 255.0)
+        val limb = (1.0 - nz).coerceIn(0.0, 1.0).pow(2.30) * (0.27 + 0.73 * smoothstep(-0.20, 0.35, ndotl))
+        val r = (255.0 - (255.0 - baseR) * (1.0 - limb * 0.20)).roundToInt().coerceIn(0, 255)
+        val g = (255.0 - (255.0 - baseG) * (1.0 - limb * 0.36)).roundToInt().coerceIn(0, 255)
+        val b = (255.0 - (255.0 - baseB) * (1.0 - limb * 0.59)).roundToInt().coerceIn(0, 255)
         val a = (lut.edgeAlpha[i] * 255f).roundToInt().coerceIn(0, 255)
         buf[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
     }
@@ -308,19 +312,27 @@ fun NasaEarthOrb(
     val workPixels = remember { IntArray(renderPx * renderPx) }
     val singleBmp by produceState<ImageBitmap?>(initialValue = null, context, fixedSunLeft, phaseKey, spinKey) {
         if (!fixedSunLeft) {
-            value = withContext(Dispatchers.Default) { renderNasaEarthBitmap(context, renderPx, earthPhase, normSpin, workPixels) }
+            value = withContext(Dispatchers.Default) { renderNasaEarthBitmap(context, renderPx, earthPhase, normSpin, workPixels, fixedSunLeft = false) }
         }
     }
 
     Box(modifier = modifier.size(orbSize)) {
         Canvas(Modifier.fillMaxSize()) {
-            val haloR = size.minDimension * 0.58f
+            val haloR = size.minDimension * 0.68f
             drawCircle(
-                brush = Brush.radialGradient(0.48f to Color(0x2890C4F8), 0.76f to Color(0x0E6AA8E8), 1.00f to Color.Transparent, center = center, radius = haloR),
+                brush = Brush.radialGradient(
+                    0.64f to Color(0x568AD4FF),
+                    0.72f to Color(0x3C7CC6FA),
+                    0.81f to Color(0x2064B0F2),
+                    0.91f to Color(0x0B4E96E2),
+                    1.00f to Color.Transparent,
+                    center = center,
+                    radius = haloR,
+                ),
                 radius = haloR, center = center,
             )
             if ((fixedSunLeft && spinRing == null) || (!fixedSunLeft && singleBmp == null)) {
-                drawCircle(Color(0xFF0E203E), radius = size.minDimension * 0.455f, center = center)
+                drawCircle(Color(0xFF0F182A), radius = size.minDimension * 0.455f, center = center)
             }
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {

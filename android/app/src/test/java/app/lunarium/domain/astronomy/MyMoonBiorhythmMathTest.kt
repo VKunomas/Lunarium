@@ -1,5 +1,7 @@
 package app.lunarium.domain.astronomy
 
+import app.lunarium.ui.components.buildBiorhythmSynthesisText
+import app.lunarium.ui.i18n.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -158,5 +160,36 @@ class MyMoonBiorhythmMathTest {
             listOf(BiorhythmChannel.PHYSICAL, BiorhythmChannel.EMOTIONAL, BiorhythmChannel.INTELLECTUAL),
             tripleDay?.channels,
         )
+    }
+
+    @Test
+    fun biorhythmSynthesisTextMatchesAllRegimesInRuAndEn() {
+        val channels = listOf(BiorhythmChannel.PHYSICAL, BiorhythmChannel.EMOTIONAL, BiorhythmChannel.INTELLECTUAL)
+        for (lang in listOf(AppLanguage.RU, AppLanguage.EN)) {
+            val high = buildBiorhythmSynthesisText(BiorhythmChannel.PHYSICAL, BiorhythmChannel.INTELLECTUAL, 70, 55, 49, 58, lang)
+            val low = buildBiorhythmSynthesisText(BiorhythmChannel.EMOTIONAL, BiorhythmChannel.PHYSICAL, -50, -32, -50, -44, lang)
+            val highGender = buildBiorhythmSynthesisText(BiorhythmChannel.PHYSICAL, BiorhythmChannel.INTELLECTUAL, 70, 55, 49, 58, lang, ProfileGender.FEMALE)
+            assertEquals(high.lead, highGender.lead)
+            assertTrue("${lang.name} high lead too long: '${high.lead}'", high.lead.isNotBlank() && high.lead.length <= 55)
+            assertTrue("${lang.name} high detail blank", high.detail.isNotBlank())
+            assertTrue("${lang.name} high lead missing %", high.lead.contains("+58%"))
+            assertTrue("${lang.name} low lead too long: '${low.lead}'", low.lead.isNotBlank() && low.lead.length <= 55)
+            assertTrue("${lang.name} low detail blank", low.detail.isNotBlank())
+            assertTrue("${lang.name} low lead missing %", low.lead.contains("-44%"))
+            for (dom in channels) {
+                val guard = channels.first { it != dom }
+                val mixed = buildBiorhythmSynthesisText(dom, guard, 62, 62, 62, 10, lang)
+                assertTrue("${lang.name} mixed($dom) lead too long: '${mixed.lead}'", mixed.lead.isNotBlank() && mixed.lead.length <= 55)
+                assertTrue("${lang.name} mixed($dom) detail blank", mixed.detail.isNotBlank())
+                assertTrue("${lang.name} mixed($dom) lead missing %", mixed.lead.contains("+62%"))
+            }
+        }
+        val ruHigh = buildBiorhythmSynthesisText(BiorhythmChannel.PHYSICAL, BiorhythmChannel.INTELLECTUAL, 70, 55, 49, 58, AppLanguage.RU)
+        val ruLow = buildBiorhythmSynthesisText(BiorhythmChannel.EMOTIONAL, BiorhythmChannel.PHYSICAL, -50, -32, -50, -44, AppLanguage.RU)
+        val ruEmo = buildBiorhythmSynthesisText(BiorhythmChannel.EMOTIONAL, BiorhythmChannel.INTELLECTUAL, 10, 62, -20, 17, AppLanguage.RU)
+        val enHigh = buildBiorhythmSynthesisText(BiorhythmChannel.PHYSICAL, BiorhythmChannel.INTELLECTUAL, 70, 55, 49, 58, AppLanguage.EN)
+        val enLow = buildBiorhythmSynthesisText(BiorhythmChannel.EMOTIONAL, BiorhythmChannel.PHYSICAL, -50, -32, -50, -44, AppLanguage.EN)
+        assertTrue(ruHigh.lead.contains("плюсе") && ruLow.lead.contains("восстановительной") && ruEmo.lead.contains("эмоциональная чуткость"))
+        assertTrue(enHigh.lead.contains("positive") && enLow.lead.contains("Restorative"))
     }
 }

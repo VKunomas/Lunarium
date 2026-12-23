@@ -288,7 +288,7 @@ fun MoonTodayScreen(
     val visibleGlideStage = if (welcomeCoversStage) BirthGlideStage.NONE else glideStage
     val titleProgress = if (glideProgress <= 0.22f) 0f else 0.28f + ((glideProgress - 0.22f) / 0.16f).coerceIn(0f, 1f) * 0.18f
     val moonPersonalResonance = if (glideStage == BirthGlideStage.GLIDING || glideStage == BirthGlideStage.HOLD) 0f else personalResonance
-    val effectiveArrivalBloom = maxOf(arrivalBloom, launchBreath * 0.55f)
+    val effectiveArrivalBloom = maxOf(arrivalBloom, launchBreath * 0.72f)
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize().graphicsLayer { alpha = if (welcomeCoversStage) 0f else 1f }.blockTouchesWhen(welcomeCoversStage),
