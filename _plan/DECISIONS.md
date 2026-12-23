@@ -11,6 +11,8 @@
 - [2026-12-15 — D-08: Direct-Distribution Seamless In-App APK Self-Update (`REQUEST_INSTALL_PACKAGES`)](#2026-12-15--d-08-direct-distribution-seamless-in-app-apk-self-update-request_install_packages)
 - [2026-12-15 — D-09: Immersive & Hypnotic Night-Sky Motion Canon](#2026-12-15--d-09-immersive--hypnotic-night-sky-motion-canon)
 - [2026-12-17 — D-10: Test-First Side-by-Side APK Policy & Executor-Only Builds](#2026-12-17--d-10-test-first-side-by-side-apk-policy--executor-only-builds)
+- [2026-12-23 — D-11: Strict 100% Offline Zero-Network Canon (Supersedes D-04, D-08)](#2026-12-23--d-11-strict-100-offline-zero-network-canon-supersedes-d-04-d-08)
+- [2026-12-23 — D-12: 1.1.x Versioning, Two-Layer Product Split, Rolling 2x Tarot Art & Non-Punishing Companion](#2026-12-23--d-12-11x-versioning-two-layer-product-split-rolling-2x-tarot-art--non-punishing-companion)
 
 ---
 
@@ -65,3 +67,13 @@
 - **Decision:** Do **not** build release APKs (`Lunarium.apk`) until changes are visually reviewed and approved by the owner in the side-by-side test build (`Lunarium-Test.apk`, «Лунариум Тест»). Delegate all APK builds and heavy verification suites strictly to an `executor` worker rather than running them directly from Architect.
 - **Why:** Building both release and test APKs during iteration wastes build time and duplicates work before UI/visual changes are confirmed on-device, while delegating builds to `executor` preserves Architect context and respects the 5-role budget.
 - **Rejected Alternatives:** Building both `assembleRelease` and `assembleLocalTest` on every visual iteration (slow double work); running APK builds directly as Architect.
+
+### 2026-12-23 — D-11: Strict 100% Offline Zero-Network Canon (Supersedes D-04, D-08)
+- **Decision:** Permanently remove `INTERNET` and `REQUEST_INSTALL_PACKAGES` (completed in `1.0.8`, `7cfdd81`) and enforce zero-network permissions via `scripts/verify_apk.py`. All personalization, semantic analysis, backup/export (Android SAF), and Tarot run strictly on-device. Supersedes `D-04` and `D-08`.
+- **Why:** Guarantees verifiable OS-level privacy and aligns the product with its offline sanctuary promise without update-check attack surface or confusing permission disclosures.
+- **Rejected Alternatives:** Keeping opt-in `INTERNET` / self-updater from `D-04` and `D-08` (contradicts strict 100% offline trust).
+
+### 2026-12-23 — D-12: 1.1.x Versioning, Two-Layer Product Split, Rolling 2x Tarot Art & Non-Punishing Companion
+- **Decision:** Drop premature `2.0` labeling for active releases (`1.0.9 -> 1.1.0 -> 1.1.1 -> 1.1.2 -> 1.2.x`; reserve `2.0` for colossal leaps such as a 78-card deck or opt-in cloud LLM). Keep Layer 1 (personal daily synthesis) separate from Layer 2 (autonomous Tarot Hall). Run `K-10j` `2×` Tarot art as a rolling non-blocking swap (2–3 cards at a time). Adopt a non-punishing 2-axis Companion (`Цветок/Кристалл`) placed left of Planetarium (`K-08a`), and replace blind 20-day calendar decay with fact-based shift detection plus lightweight offline semantic note analysis (`K-10m`). Defer 78 cards and Celtic Cross to `v2.0+`.
+- **Why:** Accurate versioning prevents overclaiming; rolling art swaps avoid blocking high-value engineering releases; non-punishing growth and fact-based learning keep the companion calm, honest, and respectful.
+- **Rejected Alternatives:** Blocking `1.1.x` releases on all 23 `2×` cards; punishing companion wilting/death; blind 20-day forgetting decay; shipping a 78-card deck inside `1.1.x`.
