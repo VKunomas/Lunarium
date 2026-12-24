@@ -1,7 +1,7 @@
 # K-10m — Семантическое ядро, голос «Тёплый друг» и QA русского (`1.1.0`, Волна 2)
 
 ## Live Handoff Block
-- **Status:** `▷` in progress (Волна 2.1 завершена: весь P0 план ядра + все 4 литературных аудита Carbon Medium + лимит APK `16 MiB` + `536/536` тестов + свежий `Lunarium-Test.apk` `1.0.9-test.aa` готовы к проверке на телефоне)
+- **Status:** `✓` done (Волны 2 и 2.1 завершены и зафиксированы в `4ca6967`; карточка закрыта и перенесена в архив, база готова для `K-08a` и `K-10n`)
 - **Stop Point:** Сборка `1.0.9-test.aa` (`7.95 MiB` / `16 MiB`, `APK_OK`) и полный прогон проверок зелёные (`536/536` unit-тестов, `RU_STYLE_LINT_OK` `1743` строк, `PUSH_MATRIX_LINT_OK` `10080` рендеров, `ANTI_ADVICE` «Не » `27.3%`, `READABILITY_D13_OK` `0` нарушений, `K10K_LEARN_OK` `lift_pp=44.11`, `K03_STATIC_OK` `368` файлов, max `400` строк). Выполнены все пункты P0 из `core-upgrade-plan-carbon.md` (единый `CopyContextLoader`, `CopyVoicePolicy` на всех 4 поверхностях включая вердикт, `SalienceCompactLines`, строгий мистический пул виджетов RU+EN, `PushTemplateGuard`, `goAsync()` + хуки обновления виджетов) и все правки из 4 файлов `audit-*.md`.
 - **APK Size Policy Update (owner):** Защитный предел в `scripts/verify_apk.py` поднят до `16 MiB` (`16_777_216` байт).
 - **Next Concrete Step:** Проверить `android/app/build/outputs/apk/localTest/Lunarium-Test.apk` (`1.0.9-test.aa`) на телефоне (голос, смягчение при усталости, строгий мистический виджет, пуши и свежие русские тексты); после одобрения владельца — `! коммит` K-10m (строго без файлов `K-10j`), при необходимости сборка релиза `1.1.0` и переход к `K-08a`.
