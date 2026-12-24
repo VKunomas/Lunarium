@@ -23,6 +23,9 @@ import app.lunarium.domain.astronomy.TarotLunarWave
 import app.lunarium.domain.astronomy.TarotReadingStyle
 import app.lunarium.domain.astronomy.TarotRefractionResult
 import app.lunarium.domain.astronomy.TarotSpreadKind
+import app.lunarium.domain.companion.CompanionConversationBranchesRu
+import app.lunarium.domain.companion.CompanionConversationOpeningsRu
+import app.lunarium.domain.companion.CompanionCopyPoolsRu
 import app.lunarium.domain.copy.CopySpeechForm
 import app.lunarium.domain.copy.CopySurface
 import app.lunarium.domain.copy.CycleTrigger
@@ -53,7 +56,7 @@ class RussianCopyLintTest {
     private val dupWordRegex = Regex("""(?iu)(?<![\p{L}])(\p{L}{3,})\s+\1(?![\p{L}])""")
     private val unexpandedSlotRegex = Regex("""\{[a-zA-Z_][a-zA-Z0-9_]*\}""")
     private val badCombos = listOf("заметнее крупнее", "увеличенное стекло")
-    private val officeJargonRegex = Regex("""(?iu)(чат\p{L}*|созвон\p{L}*|почт\p{L}*|вкладк\p{L}*|письм\p{L}*|дедлайн\p{L}*|мессенджер\p{L}*)""")
+    private val officeJargonRegex = Regex("""(?iu)((?<![\p{L}])чат\p{L}*|созвон\p{L}*|почт\p{L}*|вкладк\p{L}*|письм\p{L}*|дедлайн\p{L}*|мессенджер\p{L}*)""")
     private val intuitionRegex = Regex("""(?iu)(чутьё|чутье|чутья|чутьём|интуици\p{L}*)""")
     private val leadingNeRegex = Regex("""(?iu)^\s*не\s+""")
 
@@ -231,6 +234,44 @@ class RussianCopyLintTest {
         core.birthdayLines.forEachIndexed { i, t -> add(Entry("Core.bday/$i", t)) }
         core.facts.forEachIndexed { i, t -> add(Entry("Core.fact/$i", t)) }
         core.worldCards.forEachIndexed { i, (h, b) -> add(Entry("Core.wc/$i", "$h — $b")) }
+
+        // 11. Companion (K-08a) full-day scenes, milestones, wake, combinatorics, match & UI labels
+        val cmp = CompanionCopyPoolsRu.BUNDLE
+        cmp.scenes.forEach { add(Entry("Companion.scene/${it.id}", it.text, isMysticWave = it.isMysticOnly)) }
+        add(Entry("Companion.awaken/flower", cmp.awakenFlower))
+        add(Entry("Companion.awaken/crystal", cmp.awakenCrystal))
+        cmp.milestonesFlower.forEach { (s, t) -> add(Entry("Companion.msFlower/$s", t)) }
+        cmp.milestonesCrystal.forEach { (s, t) -> add(Entry("Companion.msCrystal/$s", t)) }
+        cmp.wakeFromSleep.forEachIndexed { i, t -> add(Entry("Companion.wake/$i", t)) }
+        cmp.patternTemplates.forEach { (k, t) -> add(Entry("Companion.pattern/$k", t)) }
+        add(Entry("Companion.mirror", cmp.mirrorTemplate, isTemplate = true))
+        cmp.matchResponses.forEach { (k, t) -> add(Entry("Companion.matchResp/$k", t)) }
+        cmp.moodChipLabels.forEach { (k, t) -> add(Entry("Companion.moodChip/$k", t)) }
+        cmp.matchVerdictLabels.forEach { (k, t) -> add(Entry("Companion.verdict/$k", t)) }
+        cmp.matchAxisLabels.forEach { (k, t) -> add(Entry("Companion.axis/$k", t)) }
+        cmp.archetypeLabels.forEach { (k, t) -> add(Entry("Companion.archetype/$k", t)) }
+
+        // 12. Companion Wave 7A conversation openings & branches (RU)
+        val op = CompanionConversationOpeningsRu.POOL
+        op.timeLabels.forEach { (w, list) -> list.forEachIndexed { i, t -> add(Entry("Conv.time/$w/$i", t)) } }
+        op.phaseLabels.forEachIndexed { i, t -> add(Entry("Conv.phase/$i", t)) }
+        op.timeDistancePrefixes.forEachIndexed { i, t -> add(Entry("Conv.dist/$i", t)) }
+        op.freshHooks.forEach { add(Entry("Conv.hook/${it.id}", it.text, isMysticWave = it.isMysticOnly)) }
+        op.recallTemplates.forEach { add(Entry("Conv.recall/${it.id}", it.template, isTemplate = true)) }
+        add(Entry("Conv.noteRecall/flower", op.noteRecallFlower, isTemplate = true))
+        add(Entry("Conv.noteRecall/crystal", op.noteRecallCrystal, isTemplate = true))
+        (op.turn1OptionsCalm + op.turn1OptionsTense).forEach { add(Entry("Conv.t1Opt/${it.id}", it.label)) }
+        add(Entry("Conv.matchCheck", op.matchCheckPrompt))
+        val br = CompanionConversationBranchesRu.POOL
+        br.turn2Reactions.forEach { add(Entry("Conv.t2/${it.id}", it.text)) }
+        add(Entry("Conv.contrast/flower", br.contrastFlower))
+        add(Entry("Conv.contrast/crystal", br.contrastCrystal))
+        add(Entry("Conv.silClose/flower", br.silenceCloseFlower))
+        add(Entry("Conv.silClose/crystal", br.silenceCloseCrystal))
+        add(Entry("Conv.unk/flower", br.unknownFallbackFlower))
+        add(Entry("Conv.unk/crystal", br.unknownFallbackCrystal))
+        (br.turn2Options + br.unknownClarifyOptions).forEach { add(Entry("Conv.t2Opt/${it.id}", it.label)) }
+        br.turn3Closures.forEach { add(Entry("Conv.t3/${it.id}", it.text)) }
     }
 
     private fun checkEntry(e: Entry, violations: MutableList<String>) {

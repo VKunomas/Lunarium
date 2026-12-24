@@ -16,6 +16,9 @@ import app.lunarium.domain.astronomy.LunarCalibrationSnapshot
 import app.lunarium.domain.astronomy.LunarReminderCategory
 import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.ProfileGender
+import app.lunarium.domain.companion.CompanionConversationBranchesRu
+import app.lunarium.domain.companion.CompanionConversationOpeningsRu
+import app.lunarium.domain.companion.CompanionCopyPoolsRu
 import app.lunarium.domain.copy.CopyDayWindow
 import app.lunarium.domain.copy.CopySurface
 import app.lunarium.domain.copy.CycleTrigger
@@ -142,6 +145,42 @@ class RussianCopyStyleAndMatrixLintTest {
             .forEachIndexed { i, t -> add(Item("Core.RU/$i", t)) }
         RU_STRINGS.birthdayLines.forEachIndexed { i, t -> add(Item("Core.RU.b/$i", t)) }
         RU_STRINGS.worldCards.forEachIndexed { i, (h, b) -> add(Item("Core.RU.w/$i", "$h\n$b")) }
+        // Companion (K-08a) RU pools & UI labels
+        val cmp = CompanionCopyPoolsRu.BUNDLE
+        cmp.scenes.forEach { add(Item("Companion.scene/${it.id}", it.text)) }
+        add(Item("Companion.awaken/flower", cmp.awakenFlower))
+        add(Item("Companion.awaken/crystal", cmp.awakenCrystal))
+        cmp.milestonesFlower.forEach { (s, t) -> add(Item("Companion.msFlower/$s", t)) }
+        cmp.milestonesCrystal.forEach { (s, t) -> add(Item("Companion.msCrystal/$s", t)) }
+        cmp.wakeFromSleep.forEachIndexed { i, t -> add(Item("Companion.wake/$i", t)) }
+        cmp.patternTemplates.forEach { (k, t) -> add(Item("Companion.pattern/$k", t)) }
+        add(Item("Companion.mirror", cmp.mirrorTemplate, isTemplate = true))
+        cmp.matchResponses.forEach { (k, t) -> add(Item("Companion.matchResp/$k", t)) }
+        cmp.moodChipLabels.forEach { (k, t) -> add(Item("Companion.moodChip/$k", t)) }
+        cmp.matchVerdictLabels.forEach { (k, t) -> add(Item("Companion.verdict/$k", t)) }
+        cmp.matchAxisLabels.forEach { (k, t) -> add(Item("Companion.axis/$k", t)) }
+        cmp.archetypeLabels.forEach { (k, t) -> add(Item("Companion.archetype/$k", t)) }
+        // Companion Wave 7A conversation openings & branches (RU)
+        val op = CompanionConversationOpeningsRu.POOL
+        op.timeLabels.forEach { (w, list) -> list.forEachIndexed { i, t -> add(Item("Conv.time/$w/$i", t)) } }
+        op.phaseLabels.forEachIndexed { i, t -> add(Item("Conv.phase/$i", t)) }
+        op.timeDistancePrefixes.forEachIndexed { i, t -> add(Item("Conv.dist/$i", t)) }
+        op.freshHooks.forEach { add(Item("Conv.hook/${it.id}", it.text)) }
+        op.recallTemplates.forEach { add(Item("Conv.recall/${it.id}", it.template, isTemplate = true)) }
+        add(Item("Conv.noteRecall/flower", op.noteRecallFlower, isTemplate = true))
+        add(Item("Conv.noteRecall/crystal", op.noteRecallCrystal, isTemplate = true))
+        (op.turn1OptionsCalm + op.turn1OptionsTense).forEach { add(Item("Conv.t1Opt/${it.id}", it.label)) }
+        add(Item("Conv.matchCheck", op.matchCheckPrompt))
+        val br = CompanionConversationBranchesRu.POOL
+        br.turn2Reactions.forEach { add(Item("Conv.t2/${it.id}", it.text)) }
+        add(Item("Conv.contrast/flower", br.contrastFlower))
+        add(Item("Conv.contrast/crystal", br.contrastCrystal))
+        add(Item("Conv.silClose/flower", br.silenceCloseFlower))
+        add(Item("Conv.silClose/crystal", br.silenceCloseCrystal))
+        add(Item("Conv.unk/flower", br.unknownFallbackFlower))
+        add(Item("Conv.unk/crystal", br.unknownFallbackCrystal))
+        (br.turn2Options + br.unknownClarifyOptions).forEach { add(Item("Conv.t2Opt/${it.id}", it.label)) }
+        br.turn3Closures.forEach { add(Item("Conv.t3/${it.id}", it.text)) }
     }
 
     @Test

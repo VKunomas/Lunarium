@@ -7,6 +7,12 @@ import app.lunarium.domain.astronomy.GuidanceVoice
 import app.lunarium.domain.astronomy.IntradayLunarWindow
 import app.lunarium.domain.astronomy.PerceptionMode
 import app.lunarium.domain.astronomy.TarotSpreadKind
+import app.lunarium.domain.companion.CompanionConversationBranchesEn
+import app.lunarium.domain.companion.CompanionConversationBranchesRu
+import app.lunarium.domain.companion.CompanionConversationOpeningsEn
+import app.lunarium.domain.companion.CompanionConversationOpeningsRu
+import app.lunarium.domain.companion.CompanionCopyPoolsEn
+import app.lunarium.domain.companion.CompanionCopyPoolsRu
 import app.lunarium.widget.WidgetPersonalCopyPools
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -243,5 +249,114 @@ class ReadabilityBudgetD13Test {
             violations.size,
         )
         println("READABILITY_D13_OK all_widgets=3 all_screens=7 langs=2 violations=0")
+    }
+
+    @Test
+    fun companionCopyAndChipsStayWithinD13BudgetsAndZeroGuilt_ruAndEn() {
+        val violations = mutableListOf<String>()
+        val guiltRegex = Regex("""(?iu)(дней\s+без|пропустил\p{L}*|days?\s+missed|days?\s+away)""")
+        val bundles = listOf("RU" to CompanionCopyPoolsRu.BUNDLE, "EN" to CompanionCopyPoolsEn.BUNDLE)
+        for ((lang, bundle) in bundles) {
+            bundle.moodChipLabels.forEach { (k, v) ->
+                checkMax("$lang.companion.moodChip/$k", v, 16, violations)
+                checkNoBakedEllipsis("$lang.companion.moodChip/$k", v, violations)
+            }
+            bundle.matchVerdictLabels.forEach { (k, v) ->
+                checkMax("$lang.companion.verdict/$k", v, 14, violations)
+                checkNoBakedEllipsis("$lang.companion.verdict/$k", v, violations)
+            }
+            bundle.matchAxisLabels.forEach { (k, v) ->
+                checkMax("$lang.companion.axis/$k", v, 12, violations)
+                checkNoBakedEllipsis("$lang.companion.axis/$k", v, violations)
+            }
+            bundle.archetypeLabels.forEach { (k, v) ->
+                checkMax("$lang.companion.archetype/$k", v, 20, violations)
+                checkNoBakedEllipsis("$lang.companion.archetype/$k", v, violations)
+            }
+            val dialogueLines = buildList {
+                bundle.scenes.forEach { add("scene/${it.id}" to it.text) }
+                add("awaken/flower" to bundle.awakenFlower)
+                add("awaken/crystal" to bundle.awakenCrystal)
+                bundle.milestonesFlower.forEach { (s, t) -> add("msFlower/$s" to t) }
+                bundle.milestonesCrystal.forEach { (s, t) -> add("msCrystal/$s" to t) }
+                bundle.wakeFromSleep.forEachIndexed { i, t -> add("wake/$i" to t) }
+                bundle.patternTemplates.forEach { (k, t) -> add("pattern/$k" to t) }
+                add("mirror" to bundle.mirrorTemplate)
+                bundle.matchResponses.forEach { (k, t) -> add("matchResp/$k" to t) }
+            }
+            dialogueLines.forEach { (tag, text) ->
+                checkMax("$lang.companion.$tag", text, 140, violations)
+                checkNoBakedEllipsis("$lang.companion.$tag", text, violations)
+                if (guiltRegex.containsMatchIn(text)) {
+                    violations += "GUILT_PATTERN [$lang.companion.$tag]: \"$text\""
+                }
+            }
+            bundle.wakeFromSleep.forEachIndexed { i, text ->
+                if (Regex("""\d""").containsMatchIn(text)) {
+                    violations += "WAKE_DAY_COUNT [$lang.companion.wake/$i]: \"$text\""
+                }
+            }
+        }
+        assertEquals(
+            "Companion D-13/guilt violations (${violations.size}):\n" + violations.take(40).joinToString("\n"),
+            0,
+            violations.size,
+        )
+        println("COMPANION_D13_OK langs=2 violations=0")
+    }
+
+    @Test
+    fun companionConversationPoolsStayWithinD13BudgetsAndZeroGuilt_ruAndEn() {
+        val violations = mutableListOf<String>()
+        val guiltRegex = Regex("""(?iu)(дней\s+без|пропустил\p{L}*|days?\s+missed|days?\s+away)""")
+        val clichéRegex = Regex("""(?iu)(сумерк\p{L}*|послевкуси\p{L}*|эмоциональн\p{L}*\s+фон\p{L}*|перезагрузк\p{L}*|ресурс\p{L}*|фокус\p{L}*|чек-?ин|считыва\p{L}*|таро|аркан\p{L}*|гороскоп\p{L}*|зодиак\p{L}*|tarot|arcana)""")
+        val pools = listOf(
+            Triple("RU", CompanionConversationOpeningsRu.POOL, CompanionConversationBranchesRu.POOL),
+            Triple("EN", CompanionConversationOpeningsEn.POOL, CompanionConversationBranchesEn.POOL),
+        )
+        for ((lang, op, br) in pools) {
+            op.timeLabels.forEach { (w, list) ->
+                list.forEachIndexed { i, v ->
+                    checkMax("$lang.conv.time/$w/$i", v, 24, violations)
+                    checkNoBakedEllipsis("$lang.conv.time/$w/$i", v, violations)
+                }
+            }
+            op.phaseLabels.forEachIndexed { i, v ->
+                checkMax("$lang.conv.phase/$i", v, 24, violations)
+                checkNoBakedEllipsis("$lang.conv.phase/$i", v, violations)
+            }
+            val options = op.turn1OptionsCalm + op.turn1OptionsTense + br.turn2Options + br.unknownClarifyOptions
+            options.forEach { opt ->
+                checkMax("$lang.conv.opt/${opt.id}", opt.label, 44, violations)
+                checkNoBakedEllipsis("$lang.conv.opt/${opt.id}", opt.label, violations)
+            }
+            val prompts = buildList {
+                op.freshHooks.forEach { add("hook/${it.id}" to it.text) }
+                op.recallTemplates.forEach { add("recall/${it.id}" to it.template) }
+                add("noteRecall/fl" to op.noteRecallFlower)
+                add("noteRecall/cr" to op.noteRecallCrystal)
+                add("matchCheck" to op.matchCheckPrompt)
+                br.turn2Reactions.forEach { add("t2/${it.id}" to it.text) }
+                add("contrast/fl" to br.contrastFlower)
+                add("contrast/cr" to br.contrastCrystal)
+                add("silClose/fl" to br.silenceCloseFlower)
+                add("silClose/cr" to br.silenceCloseCrystal)
+                add("unk/fl" to br.unknownFallbackFlower)
+                add("unk/cr" to br.unknownFallbackCrystal)
+                br.turn3Closures.forEach { add("t3/${it.id}" to it.text) }
+            }
+            prompts.forEach { (tag, text) ->
+                checkMax("$lang.conv.$tag", text, 140, violations)
+                checkNoBakedEllipsis("$lang.conv.$tag", text, violations)
+                if (guiltRegex.containsMatchIn(text)) violations += "GUILT [$lang.conv.$tag]: $text"
+                if (clichéRegex.containsMatchIn(text)) violations += "CLICHE [$lang.conv.$tag]: $text"
+            }
+        }
+        assertEquals(
+            "Companion conversation D-13 violations (${violations.size}):\n" + violations.take(40).joinToString("\n"),
+            0,
+            violations.size,
+        )
+        println("COMPANION_CONV_D13_OK langs=2 violations=0")
     }
 }
