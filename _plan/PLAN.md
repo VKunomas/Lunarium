@@ -46,7 +46,7 @@
 - `✓` **K-10h.1** — [100% офлайн, 3D-компас, модалки (`1.0.8`)](tasks/K-10h1-tab-harmony-unified-modals-and-welcome.md)
 - `✓` **K-10i** — [Релиз `1.0.8` (`vc 9`, `315/315`, `7.57 MiB`): сиинг, хром Спутника-1](tasks/K-10i-compass-sputnik-widget-glass-telescope.md) `[ideas: 1]`
 - `▷` **K-10j** — [Таро `2×`, лупа: 1–2.7 `✓` (`1cd8d41`); Э3 эталон `v39b` (храмовый порог + единый свод красок: Жрица + Башня) на приёмке](tasks/K-10j-tarot-2x-mechanics-copy-and-loupe.md) `[ideas: 3]`
-- `▷` **K-10k** — [Вариативность текстов/открытия: В1–4 `✓` (`6f7968b`, `1.0.9-test.k`, `491/491`), тест на телефоне](tasks/K-10k-widget-and-tips-copy-variability-audit.md)
+- `✓` **K-10k** — [Вариативность текстов/открытия: В1–4 `✓` (`6f7968b`, `1.0.9-test.k`, `491/491`)](tasks/archive/K-10k-widget-and-tips-copy-variability-audit.md)
 - `✓` **K-10l** — [(`1.1.0` В1) Таро практиков: физ. колода, 180°, 14-дн. ретроспектива, `D-14` (`1.0.9-test.y`, `519/519`, `7.92 MiB`, `APK_OK`)](tasks/K-10l-tarot-practitioner-tools.md)
 - `✓` **K-10m** — [(`1.1.0` В2) Смысловое ядро + QA RU: сдвиг, заметки, `LensManifest`, `CopyVoicePolicy`, `RussianCopyLintTest`, `D-13` (`4ca6967`, `1.0.9-test.aa`, `536/536`, `7.95 MiB`, `APK_OK`)](tasks/archive/K-10m-semantic-copy-core-and-russian-qa.md)
 - `■` **K-10n** — [(`1.1.1`) Бэкап `.lunarium` SAF (`minSdk 24`, 0 разр.) + `.md`](tasks/K-10n-local-encrypted-backup.md) `[ideas: 1]`
