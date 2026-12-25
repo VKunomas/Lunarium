@@ -56,8 +56,8 @@ class CompanionHapticsContractTest {
             assertTrue("$style neutral must be shorter than hit", neutral.activeDurationMs < hit.activeDurationMs)
             assertTrue("$style neutral must be quieter than hit", neutral.maxAmplitude < hit.maxAmplitude)
             assertEquals("$style neutral should be a single quiet tick (no punitive buzz)", 2, neutral.durationsMs.size)
-            assertTrue("$style neutral duration <= 10ms", neutral.activeDurationMs <= 10L)
-            assertTrue("$style neutral amplitude <= 40", neutral.maxAmplitude <= 40)
+            assertTrue("$style neutral duration <= 20ms", neutral.activeDurationMs <= 20L)
+            assertTrue("$style neutral amplitude <= 115", neutral.maxAmplitude <= 115)
         }
     }
 
@@ -87,7 +87,8 @@ class CompanionHapticsContractTest {
 
         val softScale = CompanionHaptics.scaleFactor(TactileMoment.MATCH_HIT, BreathingVibrationLevel.SOFT, 0.5f)
         val strongScale = CompanionHaptics.scaleFactor(TactileMoment.MATCH_HIT, BreathingVibrationLevel.STRONG, 0.5f)
-        assertTrue(softScale > 0f && softScale < strongScale)
+        assertEquals(0.80f, softScale, 0.001f)
+        assertEquals(1.0f, strongScale, 0.001f)
 
         val offAmps = CompanionHaptics.scaledAmplitudes(spec, 0f)
         assertTrue(offAmps.all { it == 0 })
@@ -95,7 +96,8 @@ class CompanionHapticsContractTest {
         val softAmps = CompanionHaptics.scaledAmplitudes(spec, softScale)
         val strongAmps = CompanionHaptics.scaledAmplitudes(spec, strongScale)
         assertTrue(softAmps.max() < strongAmps.max())
-        assertTrue(strongAmps.all { it in 0..255 })
+        assertTrue(softAmps.filterIndexed { i, _ -> i % 2 == 1 }.all { it in 78..215 })
+        assertTrue(strongAmps.filterIndexed { i, _ -> i % 2 == 1 }.all { it in 78..215 })
 
         val inhaleStart = CompanionHaptics.scaleFactor(TactileMoment.BREATH_INHALE_STEP, BreathingVibrationLevel.SOFT, 0f)
         val inhaleEnd = CompanionHaptics.scaleFactor(TactileMoment.BREATH_INHALE_STEP, BreathingVibrationLevel.SOFT, 1f)
@@ -129,10 +131,31 @@ class CompanionHapticsContractTest {
             assertTrue("$style ENERGY_ACCEPTED should exceed pulse duration", accepted.activeDurationMs > pulse.activeDurationMs)
             assertTrue("$style ENERGY_ACCEPTED should exceed pulse amplitude", accepted.maxAmplitude > pulse.maxAmplitude)
         }
+        // Stronger warmth feel while staying inside calm bounds (<=160, <=220ms).
+        val flPulse = CompanionHaptics.patternFor(TactileStyle.FLOWER_ORGANIC, TactileMoment.ENERGY_PULSE)
+        val crPulse = CompanionHaptics.patternFor(TactileStyle.CRYSTAL_GLASS, TactileMoment.ENERGY_PULSE)
+        val flAcc = CompanionHaptics.patternFor(TactileStyle.FLOWER_ORGANIC, TactileMoment.ENERGY_ACCEPTED)
+        val crAcc = CompanionHaptics.patternFor(TactileStyle.CRYSTAL_GLASS, TactileMoment.ENERGY_ACCEPTED)
+        assertTrue("Flower ENERGY_PULSE should feel unmistakably warm", flPulse.maxAmplitude >= 100 && flPulse.activeDurationMs >= 40L)
+        assertTrue("Crystal ENERGY_PULSE should feel crisp and present", crPulse.maxAmplitude >= 90 && crPulse.activeDurationMs >= 12L)
+        assertTrue("Flower ENERGY_ACCEPTED should feel unmistakably warm", flAcc.maxAmplitude >= 150 && flAcc.activeDurationMs >= 90L)
+        assertTrue("Crystal ENERGY_ACCEPTED should feel crisp and resonant", crAcc.maxAmplitude >= 150 && crAcc.activeDurationMs >= 38L)
     }
 
     @Test
-    fun dialogueNodIsSoftSinglePulseQuieterThanMatchHit() {
+    fun glideTickIsDistinctDoublePulseBetweenFlowerAndCrystal() {
+        val flower = CompanionHaptics.patternFor(TactileStyle.FLOWER_ORGANIC, TactileMoment.GLIDE_TICK)
+        val crystal = CompanionHaptics.patternFor(TactileStyle.CRYSTAL_GLASS, TactileMoment.GLIDE_TICK)
+        assertNotEquals("Flower and Crystal GLIDE_TICK should differ", flower, crystal)
+        assertEquals(4, flower.durationsMs.size)
+        assertEquals(4, crystal.durationsMs.size)
+        assertTrue("Flower GLIDE_TICK should be warmer/longer than Crystal", flower.activeDurationMs > crystal.activeDurationMs)
+        assertTrue("Flower GLIDE_TICK matches velvety double-drop", flower.durationsMs[1] == 18L && flower.amplitudes[1] == 118 && flower.durationsMs[3] == 12L && flower.amplitudes[3] == 86)
+        assertTrue("Crystal GLIDE_TICK matches crisp glass facet", crystal.durationsMs[1] == 10L && crystal.amplitudes[1] == 120 && crystal.durationsMs[3] == 9L && crystal.amplitudes[3] == 98)
+    }
+
+    @Test
+    fun dialogueNodIsWarmDoublePulseQuieterThanMatchHit() {
         val flower = CompanionHaptics.patternFor(TactileStyle.FLOWER_ORGANIC, TactileMoment.DIALOGUE_NOD)
         val crystal = CompanionHaptics.patternFor(TactileStyle.CRYSTAL_GLASS, TactileMoment.DIALOGUE_NOD)
         assertNotEquals("Flower and Crystal DIALOGUE_NOD should differ", flower, crystal)
@@ -141,7 +164,7 @@ class CompanionHapticsContractTest {
             val nod = CompanionHaptics.patternFor(style, TactileMoment.DIALOGUE_NOD)
             val hit = CompanionHaptics.patternFor(style, TactileMoment.MATCH_HIT)
             assertFalse("$style DIALOGUE_NOD must not be silent", nod.isSilent)
-            assertEquals("$style DIALOGUE_NOD must be a single pulse", 2, nod.durationsMs.size)
+            assertEquals("$style DIALOGUE_NOD must be a double pulse", 4, nod.durationsMs.size)
             assertTrue("$style DIALOGUE_NOD must be quieter than MATCH_HIT", nod.maxAmplitude < hit.maxAmplitude)
             assertTrue("$style DIALOGUE_NOD must be shorter than MATCH_HIT", nod.activeDurationMs < hit.activeDurationMs)
             assertTrue("$style DIALOGUE_NOD must stay within calm bounds", nod.maxAmplitude in 1..160 && nod.activeDurationMs in 4L..100L)

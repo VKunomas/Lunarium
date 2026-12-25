@@ -261,6 +261,10 @@ class RussianCopyLintTest {
         add(Entry("Conv.noteRecall/flower", op.noteRecallFlower, isTemplate = true))
         add(Entry("Conv.noteRecall/crystal", op.noteRecallCrystal, isTemplate = true))
         (op.turn1OptionsCalm + op.turn1OptionsTense).forEach { add(Entry("Conv.t1Opt/${it.id}", it.label)) }
+        CompanionConversationOpeningsRu.SCENARIOS.forEach { sc ->
+            add(Entry("Conv.scenario/${sc.id}", sc.question))
+            sc.options.forEach { add(Entry("Conv.scOpt/${it.id}", it.label)) }
+        }
         add(Entry("Conv.matchCheck", op.matchCheckPrompt))
         val br = CompanionConversationBranchesRu.POOL
         br.turn2Reactions.forEach { add(Entry("Conv.t2/${it.id}", it.text)) }

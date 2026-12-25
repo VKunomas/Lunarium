@@ -44,21 +44,15 @@ object CompanionConversationEngine {
             ctx.polarity == EnergyPolarity.RESTORE ||
             ctx.physicalPct <= -20 ||
             ctx.emotionalPct <= -20
-        val options = if (forecastTense) openings.turn1OptionsTense else openings.turn1OptionsCalm
+        val scenario = CompanionOpeningScenarios.pick(window, forecastTense, moon.nameIndex == 4, ctx.localEpochDay + visitSeed, isRu)
+        val options = scenario.options
         val sessionId = "conv_${ctx.localEpochDay}_${window.key}_${state.archetype.key}_${visitSeed}"
         val recentSet = state.recentDialogueIds.toSet()
 
         // Priority 0/1: Awakening, stage milestone, or wake from lunar sleep reuse baseSelection text.
         if (baseSelection.tier <= 1 || wakingFromSleep || newStageMilestone != null) {
-            val step = CompanionTurnStep(
-                turnIndex = 0, promptId = baseSelection.id, text = baseSelection.text,
-                options = options, allowFreeInput = true,
-            )
-            return CompanionConversationSession(
-                sessionId = sessionId, archetype = state.archetype, window = window,
-                timeLabel = timeLabel, phaseLabel = phaseLabel, recalledEpisode = null,
-                currentTurn = step, usedPromptIds = listOf(baseSelection.id), forecastTense = forecastTense,
-            )
+            val step = CompanionTurnStep(0, baseSelection.id, baseSelection.text, options, allowFreeInput = true)
+            return CompanionConversationSession(sessionId, state.archetype, window, timeLabel, phaseLabel, null, step, usedPromptIds = listOf(baseSelection.id), forecastTense = forecastTense)
         }
 
         // Priority 2: Multi-day episodic recall (open bridges preferred, quote-weaving when userNote present).
@@ -70,25 +64,16 @@ object CompanionConversationEngine {
         if (recallEp != null) {
             val recStep = buildRecallStep(recallEp, ctx.localEpochDay, state.archetype, openings, options, recentSet)
             if (recStep != null) {
-                return CompanionConversationSession(
-                    sessionId = sessionId, archetype = state.archetype, window = window,
-                    timeLabel = timeLabel, phaseLabel = phaseLabel, recalledEpisode = recallEp,
-                    currentTurn = recStep, usedPromptIds = listOf(recStep.promptId), forecastTense = forecastTense,
-                )
+                val merged = CompanionOpeningScenarios.combineLeadWithQuestion(recStep.text, scenario.question)
+                return CompanionConversationSession(sessionId, state.archetype, window, timeLabel, phaseLabel, recallEp, recStep.copy(text = merged), usedPromptIds = listOf(recStep.promptId), forecastTense = forecastTense)
             }
         }
 
-        // Priority 3: Fresh non-repeating Turn-1 hook (with fallback across pools for 14-day same-window safety).
+        // Priority 3: Fresh non-repeating Turn-1 hook paired with linked scenario question & options.
         val chosen = pickFreshHook(openings, isRu, window, state.archetype, allowMystic, recentSet, ctx)
-        val step = CompanionTurnStep(
-            turnIndex = 0, promptId = chosen.first, text = chosen.second,
-            options = options, allowFreeInput = true,
-        )
-        return CompanionConversationSession(
-            sessionId = sessionId, archetype = state.archetype, window = window,
-            timeLabel = timeLabel, phaseLabel = phaseLabel, recalledEpisode = null,
-            currentTurn = step, usedPromptIds = listOf(chosen.first), forecastTense = forecastTense,
-        )
+        val mergedText = CompanionOpeningScenarios.combineLeadWithQuestion(chosen.second, scenario.question)
+        val step = CompanionTurnStep(0, chosen.first, mergedText, options, allowFreeInput = true)
+        return CompanionConversationSession(sessionId, state.archetype, window, timeLabel, phaseLabel, null, step, usedPromptIds = listOf(chosen.first), forecastTense = forecastTense)
     }
 
     @Suppress("LongParameterList")

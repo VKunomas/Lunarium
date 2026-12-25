@@ -196,17 +196,20 @@ class CompanionConversationEngineTest {
         val s1 = start(st, 20_540, CompanionDayWindow.EVENING, polarity = EnergyPolarity.RESTORE, phys = -30)
         assertTrue(s1.forecastTense)
 
-        // 2-turn respectful silence closure.
-        val silOpt = s1.currentTurn.options.first { it.closesImmediately }
-        val silEnd = CompanionConversationEngine.advanceWithOption(s1, silOpt, st, ctx(20_540), moon, isRu = true)
+        val silBase = (20_540..20_546).map { start(st, it, CompanionDayWindow.EVENING, polarity = EnergyPolarity.RESTORE, phys = -30) }
+            .first { it.currentTurn.options.any { opt -> opt.closesImmediately } }
+        val silOpt = silBase.currentTurn.options.first { it.closesImmediately }
+        val silEnd = CompanionConversationEngine.advanceWithOption(silBase, silOpt, st, ctx(20_540), moon, isRu = true)
         assertTrue(silEnd.currentTurn.isTerminal)
         assertEquals(1, silEnd.currentTurn.turnIndex)
         assertEquals(CompanionActionHint.SILENCE, silEnd.currentTurn.recommendedAction)
         assertTrue(silEnd.currentTurn.showMatchBar)
 
         // Contrast Turn-2 when user feels bright against tense forecast, then Turn-3 terminal closure.
-        val liftOpt = s1.currentTurn.options.first { it.contrastWithForecast }
-        val s2 = CompanionConversationEngine.advanceWithOption(s1, liftOpt, st, ctx(20_540, polarity = EnergyPolarity.RESTORE), moon, isRu = true)
+        val liftBase = (20_540..20_546).map { start(st, it, CompanionDayWindow.EVENING, polarity = EnergyPolarity.RESTORE, phys = -30) }
+            .first { it.currentTurn.options.any { opt -> opt.contrastWithForecast } }
+        val liftOpt = liftBase.currentTurn.options.first { it.contrastWithForecast }
+        val s2 = CompanionConversationEngine.advanceWithOption(liftBase, liftOpt, st, ctx(20_540, polarity = EnergyPolarity.RESTORE), moon, isRu = true)
         assertEquals(CompanionConversationBranchesRu.POOL.contrastFlower, s2.currentTurn.text)
         assertFalse(s2.currentTurn.isTerminal)
         val s3 = CompanionConversationEngine.advanceWithOption(s2, s2.currentTurn.options.first(), st, ctx(20_540, mode = PerceptionMode.RHYTHM), moon, isRu = true)
@@ -256,5 +259,61 @@ class CompanionConversationEngineTest {
         val decoded = CompanionBackupCodec.decodeJson(encoded)!!
         assertEquals(list, decoded.recentEpisodes)
         assertEquals(scores, decoded.topicAffinityScores)
+    }
+
+    @Test
+    fun sixLinkedScenariosRotateAndMatchQuestionsWithoutQuietRoomClaims() {
+        val bannedQuietClaims = listOf(
+            "в этой комнате сейчас тихо и неторопливо",
+            "this room feels unhurried and calm right now",
+            "ночью вокруг тише",
+            "everything is quieter at night",
+            "ночь тихая",
+            "night is quiet",
+        )
+        for (isRu in listOf(true, false)) {
+            val scenarios = app.lunarium.domain.companion.CompanionOpeningScenarios.all(isRu)
+            assertEquals(6, scenarios.size)
+            assertEquals(6, scenarios.map { it.id }.toSet().size)
+            assertEquals(6, scenarios.map { it.question }.toSet().size)
+            assertEquals(6, scenarios.map { it.options.map { o -> o.label } }.toSet().size)
+            scenarios.forEach { sc ->
+                assertEquals(4, sc.options.size)
+                assertEquals(4, sc.options.map { it.label }.toSet().size)
+                sc.options.forEach { opt -> assertTrue("Chip > 28 chars: ${opt.label}", opt.label.length <= 28) }
+            }
+            val seenIds = mutableSetOf<String>()
+            val seenOptionLists = mutableSetOf<List<String>>()
+            for (win in CompanionDayWindow.entries) {
+                for (tense in listOf(false, true)) {
+                    for (fullMoon in listOf(false, true)) {
+                        for (day in 20_700..20_704) {
+                            val sc = app.lunarium.domain.companion.CompanionOpeningScenarios.pick(win, tense, fullMoon, day, isRu)
+                            seenIds += sc.id
+                            seenOptionLists += sc.options.map { it.label }
+                            val st = awakened(CompanionArchetype.FLOWER)
+                            val sess = start(
+                                st, day, win, isRu = isRu,
+                                polarity = if (tense) EnergyPolarity.RESTORE else EnergyPolarity.STEADY,
+                                phys = if (tense) -30 else 10,
+                            )
+                            val textLower = sess.currentTurn.text.lowercase()
+                            bannedQuietClaims.forEach { bad -> assertFalse("Found '$bad' in '${sess.currentTurn.text}'", textLower.contains(bad)) }
+                            assertTrue(sess.currentTurn.text.endsWith("?"))
+                            assertEquals(4, sess.currentTurn.options.size)
+                        }
+                    }
+                }
+            }
+            assertEquals("Expected all 6 scenarios reachable for isRu=$isRu", 6, seenIds.size)
+            assertEquals("Expected 6 distinct chip sets for isRu=$isRu", 6, seenOptionLists.size)
+        }
+        val allRuBeats = app.lunarium.domain.companion.CompanionBeatPoolsRu.BEATS.map { it.text.lowercase() } +
+            CompanionConversationOpeningsRu.POOL.freshHooks.map { it.text.lowercase() }
+        val allEnBeats = app.lunarium.domain.companion.CompanionBeatPoolsEn.BEATS.map { it.text.lowercase() } +
+            CompanionConversationOpeningsEn.POOL.freshHooks.map { it.text.lowercase() }
+        (allRuBeats + allEnBeats).forEach { line ->
+            bannedQuietClaims.forEach { bad -> assertFalse("Banned quiet-room copy leaked: $line", line.contains(bad)) }
+        }
     }
 }

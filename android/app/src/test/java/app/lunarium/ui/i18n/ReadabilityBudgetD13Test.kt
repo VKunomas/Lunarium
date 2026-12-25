@@ -309,7 +309,7 @@ class ReadabilityBudgetD13Test {
     fun companionConversationPoolsStayWithinD13BudgetsAndZeroGuilt_ruAndEn() {
         val violations = mutableListOf<String>()
         val guiltRegex = Regex("""(?iu)(дней\s+без|пропустил\p{L}*|days?\s+missed|days?\s+away)""")
-        val clichéRegex = Regex("""(?iu)(сумерк\p{L}*|послевкуси\p{L}*|эмоциональн\p{L}*\s+фон\p{L}*|перезагрузк\p{L}*|ресурс\p{L}*|фокус\p{L}*|чек-?ин|считыва\p{L}*|таро|аркан\p{L}*|гороскоп\p{L}*|зодиак\p{L}*|tarot|arcana)""")
+        val clichéRegex = Regex("""(?iu)(сумерк\p{L}*|послевкуси\p{L}*|эмоциональн\p{L}*\s+фон\p{L}*|перезагрузк\p{L}*|ресурс\p{L}*|фокус\p{L}*|чек-?ин|считыва\p{L}*|таро|аркан\p{L}*|гороскоп\p{L}*|зодиак\p{L}*|на\s+душе|в\s+голове\s+шумно|уже\s+шумно|внутри\s+шумно|вопреки\s+всему\s+легко|внутри\s+долго\s+дрожит\s+эхо|тяжёлое\s+за\s+порогом|просто\s+держу\s+для\s+вас\s+тишину|tarot|arcana)""")
         val pools = listOf(
             Triple("RU", CompanionConversationOpeningsRu.POOL, CompanionConversationBranchesRu.POOL),
             Triple("EN", CompanionConversationOpeningsEn.POOL, CompanionConversationBranchesEn.POOL),
@@ -329,6 +329,14 @@ class ReadabilityBudgetD13Test {
             options.forEach { opt ->
                 checkMax("$lang.conv.opt/${opt.id}", opt.label, 44, violations)
                 checkNoBakedEllipsis("$lang.conv.opt/${opt.id}", opt.label, violations)
+            }
+            val scEntries = (if (lang == "RU") CompanionConversationOpeningsRu.SCENARIOS else CompanionConversationOpeningsEn.SCENARIOS)
+                .flatMap { sc -> listOf(Triple("scenario/${sc.id}", sc.question, 140)) + sc.options.map { Triple("scOpt/${it.id}", it.label, 28) } }
+            val digitPct = Regex("""[\d%]""")
+            scEntries.forEach { (key, text, maxLen) ->
+                checkMax("$lang.conv.$key", text, maxLen, violations); checkNoBakedEllipsis("$lang.conv.$key", text, violations)
+                if (guiltRegex.containsMatchIn(text)) violations += "GUILT [$lang.conv.$key]: $text"
+                if (clichéRegex.containsMatchIn(text)) violations += "CLICHE [$lang.conv.$key]: $text"; if (digitPct.containsMatchIn(text)) violations += "DIGIT_PCT [$lang.conv.$key]: $text"
             }
             val prompts = buildList {
                 op.freshHooks.forEach { add("hook/${it.id}" to it.text) }

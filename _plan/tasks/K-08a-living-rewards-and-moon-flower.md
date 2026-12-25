@@ -1,77 +1,109 @@
-# K-08a — Living Rewards, Companion ("Лунный цветок" / "Лунный кристалл") & Living Cosmos
+# K-08a — Взрослый спутник «Цветок / Кристалл», калибровка совпадений и тактильность
 
 ## Live Handoff Block
-- **Status:** `■` queued (target `1.1.2`, right after `K-10l`, `K-10m`, and `K-10n` land; `K-08b` themes/styles follow later)
-- **Stop Point:** Revised non-punishing 2-axis Companion model, dual Flower/Crystal archetype, header placement (left of Planetarium button), private room sheet with single check-in bus, and `1.1.1` baseline approved by owner (`2026-12-23`).
-- **Previous Baseline:** `1.1.1` — `K-10l` (Tarot practitioner tools), `K-10m` (semantic copy core, salience layer, extractive word mirror, `CopySurface.COMPANION`, warm "Friend" voice), and `K-10n` (encrypted `.lunarium` backup safety net). Existing foundation already includes Sputnik-1 golden rim / radio glints, aurora-opal comet trails, "True or Myth?" quiz, `LunariumSecretsCard`, and `SecretsDiscoveryState`.
-- **Target Release:** `1.1.2` — **test-first APK policy (`D-10`):** build and verify `Lunarium-Test.apk` (`:app:assembleLocalTest`) before any `:app:assembleRelease`. APK ceiling: **`~12 MiB`** (accommodating rolling `K-10j` 2× Tarot art).
-- **Next Concrete Step:** After `1.1.1` ships, read ONLY this card (`K-08a`), freeze shared Companion/rewards contracts (reusing `CopyCoreStore`, `LunarCalibrationStore`, `LunarJournalStore`, and `K-10m`'s `CopySurface.COMPANION` + extractive mirror — zero duplicate check-in tables), run `3` disjoint `executor` tracks in `workspace: "share"`, verify `:app:testDebugUnitTest` + `:app:assembleLocalTest` + `scripts/verify_apk.py`, and hand `Lunarium-Test.apk` to the owner.
-- **Target Scope:** Pure-Kotlin 2-axis Companion & rewards engine + persistence (hooked into `K-10n` `.lunarium` backup) + JVM tests; header icon left of Planetarium & private Companion room sheet; Living Cosmos rewards (Rover/Beacon, 3D Earth Polar Aurora, Stardust Trail, Midnight Moon Whisper).
-- **Hard Rules:** Zero punitive death/loss of growth; zero red notification badges; hidden completely in `SCIENCE` mode with zero data loss; all `.kt` files `<= 400` lines (target `<= 300`); native RU/EN copy with polite gender-neutral «вы» and past plural («Вчера вы отмечали…»); strict **`D-13` readability & zero mid-word ellipsis (`…`)** at `360 dp` + `1.15–1.2×` `fontScale` (RU/EN).
+- **Status:** `▷` **Wave 8 Complete & Accepted + Anti-Solar Comets Fix (`1.0.9-test.ao`)** — built & verified in `Lunarium-Test.apk` (`1.0.9-test.ao`, `670/670`, `10.38 MiB`, `10882190` bytes, `APK_OK`, sha256 verified); **Wave 9 «Моя Луна»** deferred into the broader refactoring plan (`D-10`, never `:app:assembleRelease` before owner approval).
+- **Stop Point:** Final pass (`1.0.9-test.ao`) passed live `moonPhase` from `LunariumApp.kt` (396L) into `StarSkyCanvas.kt` (397L) -> `CometPassRenderer.kt` (379L) so comet ion/dust tails always stream strictly away from the Sun (waxing -> tails left / antitail right; waning -> tails right / antitail left, even while scrubbing dates) and removed the redundant pulsing amber dot from the «Наблюдение» pill in `CompanionMicroLifeCanvas.kt` (232L).
+- **Previous Baseline:** `1.1.0` (`K-10l` + `K-10m`); `K-08a` Waves 1–6 (`test.ae`), Wave 7 (`test.af`), Wave 8A–C (`test.ag`–`test.ah`), Wave 8 polish (`test.ai`–`test.an`, `670/670`).
+- **Target Release:** `1.1.2` — **test-first APK (`D-10`):** `Lunarium-Test.apk` (`1.0.9-test.ao`, `app.lunarium.test`, offline verified, zero new permissions). Never run `:app:assembleRelease` before owner approval.
+- **Next Concrete Step:** Owner check of `1.0.9-test.ao` -> incorporate **Wave 9 «Моя Луна»** inside the upcoming broader refactoring plan.
+
+## 5. Волна 7 — От «диагностической карточки» к настоящей 2–3-ходовой беседе (приоритет №1)
+
+### 5.1 Суть переделки (зачем возвращаться завтра)
+**Северная звезда от владельца:** *«Он должен быть как настоящий друг — всё знает, всё помнит, очень личный. Настоящий друг, кроме самого слова "друг" в интерфейсе.»*
+
+Вместо «1 статичной фразы + формы «Как вы сейчас?» + сухой галочки» строим **короткую живую 2–3-ходовую беседу на 30–40 секунд** (100% офлайн, детерминированный граф сценариев поверх `CompanionDialogueEngine` + `CompanionState` + короткий журнал эпизодической памяти на 5–7 последних тем `recentTopics`, а не только вчерашнюю!):
+1. **Ход 1 — Живой заход с реальным поводом и памятью прошлых встреч (вчера, позавчера, 3–7 дней назад!):**
+   - Если в памяти есть недавняя незакрытая тема (`recentTopics`: вчера, позавчера или несколько дней назад — «незакрытые дела», «тяжёлый разговор», «перегрузка», «необычный подъём», «тихий вечер»), Собеседник **помнит её как близкий человек и продолжает разговор** (*«Позавчера вас не отпускал один разговор — а сегодня эмоциональный цикл уже пошёл вверх. Отпустило ли к этому вечеру?»*).
+   - Иначе — заходит от реального живого сочетания сегодня (спад/пик/перелом биоритмов + фаза Луны + время суток) и **задаёт живой человеческий вопрос**, на который хочется ответить.
+   - Убрать всю нейросетевую/эзотерическую кашу («сумерки», «послевкусие дня», «отметка поможет сделать слова более точными»).
+2. **Ответы пользователя — живые человеческие реплики (2–3 варианта, НЕ сухие ярлыки анкеты!):**
+   - Например: «Сил нет, а голова всё крутится» / «Наоборот, удивительно спокойно» / «Хочется просто выдохнуть».
+   - Выбор автоматически записывает настроение в общую шину `LunarCalibrationStore` + `CompanionStore` (пользователь не «заполняет анкету», он просто разговаривает!).
+3. **Ход 2 — Настоящая реакция с личностью (Цветок vs Кристалл) + уточняющий поворот:**
+   - Собеседник **реагирует именно на ваш ответ** (тёпло и образно как Цветок, или точно и собранно как Кристалл) и задаёт короткий второй вопрос-разбор (*«Что сейчас шумит громче — незакрытые дела или чьи-то слова за день?»*), либо сразу предлагает естественную развилку.
+4. **Ход 3 — Человеческая развязка + мостик на завтра + уместный шаг:**
+   - Короткая точная мысль по сути + мягкое предложение ровно того, что к месту сейчас (1 минута дыхания / карта Таро / взгляд на биоритмы) + **мостик на завтра** (*«Завтра вечером проверим, отпустило ли»*), который сохраняется в `lastTopicKey` и реально выстрелит при следующей встрече!
+   - Сверка попадания («Попало ли в ваш день?») вплетена естественно — без отдельной непонятной кнопки «Оценить точность» до разговора.
+
+### 5.2 Пять точечных штрихов с живого теста Pixel 9 Pro XL
+1. **Искорки энергии при удержании пальца (без «хоровода»):** оставить идею светящихся частиц энергии в `CompanionCanvasVisuals.kt`, но заменить механический круговой «хоровод» на **живые хаотично вспыхивающие и гаснущие искорки** внутри тёплого наполняющегося поля + в момент полного заполнения (`holdProgress >= 0.96f`) давать **отчётливый короткий двойной тактильный тычок («тык-тык»)** — сигнал «готово, можно отпускать».
+2. **Вариативная живая подпись времени:** вместо однообразного «Вечер · …» — живые синонимы по окну суток («Сегодня вечером», «Сейчас», «В этот час», «Под вечер», «Этим утром», «В текущий момент»).
+3. **Один экран без выпадающего чипа «В тишину»:** компактно уложить нижние действия (`Биоритмы · Таро · Дыхание · В тишину`) в одну аккуратную строку (без выпадения одинокого чипа на 2-ю строку и без полускролла на Pixel 9 Pro XL).
+4. **Навигация в «Истории»:** убрать дублирующую стрелку «Назад» (`‹`) в `ResonanceAtlasView.kt` — оставить **один крестик (`✕`)**, который однозначно возвращает обратно в комнату Собеседника (не выкидывает в космос).
+5. **Заголовок «История» (или уточнить в свежем чате):** пока заменить медицинский «Дневник состояний» на **«История»** (кнопка и экран совпадают, без канцелярщины).
+- **Hard Rules:** 0% наказаний и сбросов (один постоянный спутник, без «пересадки в горшки» и без озвучивания числа пропущенных дней); 0 красных бейджей; полное скрытие в режиме `SCIENCE` без потери данных; все `.kt` `<= 400` строк (цель `<= 300`); вежливое гендерно-нейтральное «вы» (RU) + EN-паритет; строгий **`D-13`** (0 обрезки `…` на `360 dp` + `1.15–1.2×` `fontScale`); `D-14` in-window карточка поверх живого неба.
 
 ---
 
-## 1. "Call of the Seed" & Non-Punishing 2-Axis Companion
+## 1. Взрослая модель спутника (без сброса и «фермы горшков»)
 
-### 1.1 Earning the Seed ("Зов Семени") & Archetype Choice
-The Companion awakens via **3 Lunar Sparks** (any order, 100% offline, realistic in 1–2 evenings):
-1. **Sky Spark:** tap a passing Comet or Sputnik-1 (`>= 1` catch).
-2. **Knowledge Spark:** answer `>= 3` questions correctly in the Moon World "True or Myth?" quiz.
-3. **Gaze Spark:** inspect the Moon in Telescope (`>= 1` visit) **or** set personal Birthday Moon date.
-- **Serendipity Bonus:** visiting on Full Moon (`illumination >= 0.97`) or local midnight (`23:55..00:30`) awards a bonus spark if one is still missing.
-- **Archetype Choice (Dual Temperament):** when planting Spark 3/3 (warm double haptic + golden droplet), the user chooses between:
-  - **Moon Flower (`Цветок`)** — organic breathing petals, warm botanical dew aesthetic;
-  - **Moon Crystal (`Кристалл`)** — faceted lunar mineral geometry, subtle prismatic shimmer & harmonic light.
-  (Same fair mechanics, distinct visual language and gentle copy nuances; pure Compose Canvas, zero heavy bitmaps.)
+### 1.1 Отложенное пробуждение (2–3-й день) и осознанный выбор
+- Спутник не навязывается на первом экране: `K-08a` мягко наблюдает за первыми 1–2 днями пользователя (или 3 «Лунные искры» / минимум 2 активных дня или 3 значимых касания в обсерватории, с возможностью раннего открытия через Секреты).
+- На экране пробуждения **живой Цветок и живой Кристалл рядом**: каждого можно сразу потрогать в ладони (разная тактильная фактура + живая фраза о сегодняшнем вечере). По первым действиям пользователя мягко подсвечивается рекомендация без давления; архетип можно сменить позже в комнате без потери памяти и опыта.
 
-### 1.2 Non-Punishing 2-Axis Model (Replaces Old 10-Day Wilting/Death)
-No guilt, no death, no wiping progress on busy weeks (deterministic pure-Kotlin engine, JVM-tested):
-- **Axis 1 — Evolution / Growth Stage (`1..5`, IRREVERSIBLE):**
-  1. *Seed / Raw Shard* -> 2. *Sprout / First Facet* -> 3. *Bud / Twin Cluster* (hints emerging cultivar/mineral tint) -> 4. *Blooming Form* (breathes/glows with real lunar illumination) -> 5. *Radiant Completion* (full ornament, golden pollen / refracting motes).
-  - Earned growth stages are **never lost** regardless of missed days.
-  - Reaching Stage 5 moves the specimen permanently into the **Herbarium / Mineral Display Case** with its **Milestone Memories** and unlocks awakening a fresh Seed/Crystal.
-- **Axis 2 — Resonance / Activity (Warm Sleep & Wake):**
-  - **Days 0–4 since last care — Radiant:** full glow, upright petals / crisp facet shimmer, normal phase breathing.
-  - **Days 5–7+ silence — Lunar Sleep:** Companion softly folds its petals or dims into calm silver-gold mist (quiet rest, zero dying plea, zero loss of Stage).
-  - **First meaningful contact:** wakes warmly in one moment with a gentle ripple, subtle haptic, and a calm welcome line (e.g. via `K-10m` salience return-after-pause rule).
-
-### 1.3 Milestone Memories & 4 Personality-Driven Cultivars / Minerals
-Each stage transition (`1..5`) records a permanent **Milestone Memory** on its petal/facet: calendar date, lunar phase & lunar day, and the user's mood/calibration tag of that day (if present). Tapping a past petal/facet shows the memory note.
-
-Dominant activity style shapes the emerging variety (explicitly explained in the in-app Guide with a live poetic hint):
-1. **Sky Hunter** (Comets, Sputnik-1, Telescope) -> **Comet Lotus** / *Aurora Geode* (aurora-opal & cyan-gold shimmer).
-2. **Knowledge Seeker** (Quiz, myths & notes) -> **Antique Gold Camellia** / *Brass Amber Prism* (etched antique gold lines).
-3. **Night Keeper** (midnight / Full Moon visits, 3D Lunarium) -> **Full-Moon Orchid** / *Opaline Selenite* (pearlescent silver & stardust).
-4. **Quiet Contemplator** (steady visits, phase scrubbing, calm check-ins) -> **Silver Moonflower** / *Frost Moonstone* (pure moonlight & fireflies).
+### 1.2 Ненаказывающая 2-осевая модель + зрелая фаза резонанса
+- **Ось 1 — Становление связи (`1..5`, НЕОБРАТИМАЯ):**
+  1. *Семя / Неогранённый осколок* -> 2. *Росток / Первая грань* -> 3. *Бутон / Парный кристалл* -> 4. *Раскрытие / Чистая огранка* -> 5. *Зрелый резонанс* (полная форма).
+  - Накопленные стадии **никогда не теряются**.
+  - **Зрелая фаза (после Стадии 5 — без принудительного сброса):** спутник остаётся постоянным и живым. Динамика переходит в:
+    1. **Лунно-сезонную цикличность облика** (новолуние — бархатный покой, полнолуние — редкое свечение, затмения/критические дни биоритмов — особые оптические состояния).
+    2. **Глубину узнавания:** реплики начинают опираться на подтверждённые личные закономерности за недели и циклы.
+    3. **Атлас резонансов:** памятные вехи (дата, лунный день/фаза, биоритмы, самочувствие и сильные совпадения) сохраняются в личной летописи, которую можно перелистывать в комнате спутника.
+- **Ось 2 — Резонанс активности (Лунная дрёма и мгновенное пробуждение):**
+  - **0–4 дня:** Сияние (обычное живое дыхание / преломление).
+  - **5–7+ дней тишины (внутренний невидимый порог, 0 счётчиков в UI):** *Лунная дрёма* — Цветок складывает лепестки в серебристый ночной бутон (никтинастия, 0 увядания), Кристалл уходит в молочно-перламутровую дымку (0 трещин).
+  - **Первое касание:** мгновенное тёплое пробуждение с тактильным рисунком и фразой без подсчёта числа пропущенных дней.
 
 ---
 
-## 2. Placement & Private Companion Room UX (Owner Decision)
-- **Top Sky Header Icon:** compact Companion glyph placed **to the left of the Planetarium button** (with subtle adaptive scaling of the `"Lunarium"` title on narrow `360 dp` screens if needed to preserve visual breathing room).
-- **Attention Cue:** gentle golden shimmer halo only when ready for care, evolution, or awakening — **zero red badges**, zero nagging counters.
-- **Strict `SCIENCE` Mode Respect:** completely hidden in `SCIENCE` mode with **zero data loss** and zero layout jump (subtle pure-space rewards like Sputnik, comets, rover, and aurora remain visible).
-- **Private Companion Room (Sheet/Card on Tap):**
-  1. **Procedural Canvas Flower / Crystal** reacting to growth stage, lunar illumination, and Sleep/Radiant state (gentle tap/stroke gives Lunar Dew / Light Polish).
-  2. **1-Line "Short Echo" of Yesterday:** powered by `K-10m` as `CopySurface.COMPANION` (using salience + optional extractive quoted word from the user's own notes). Always **polite gender-neutral «вы»** and past plural (e.g. *«Вчера вы отмечали…»*).
-  3. **2-Step Chip Micro-Dialogue (`3–4` meaningful chips):** fast, cozy check-in feeding **directly** into existing `LunarCalibrationStore`, `LunarJournalStore`, and `CopyCoreStore` (**single check-in bus — zero duplicate SQLite or check-in tables**).
-  4. **Contextual Deep-Links:** gentle action links straight to Biorhythms, Tarot Hall, or Lunar Breathing with clean back-return to the Companion room.
-  5. **Herbarium / Mineral Display Shelf:** browse completed Stage 5 specimens and their Milestone Memories.
-- **Readability & No-Ellipsis (`D-13`):** verify zero mid-word `…` clipping at `360 dp` with `1.15–1.2×` system `fontScale` (RU & EN) across the top Sky header (Companion icon left of Planetarium + slight scaling of the `"Lunarium"` title on `360 dp`), Companion room sheet headers/buttons, 2-step check-in chips, Milestone Memory cards, and Observatory / Herbarium Display labels (use short idiomatic phrasing and clean 2-line wrap where space permits).
+## 2. Добровольная сверка совпадений, личная комбинаторика и движок реплик
+
+### 2.1 Сверка «Попало / Отчасти / Мимо» + личная комбинаторика состояний
+- **Сверка в 1 касание:** тихая добровольная строка под главной репликой спутника — «Попало» · «Отчасти» · «Мимо». При «Отчасти»/«Мимо» на выбор 2–3 коротких уточняющих чипа осей («Энергия», «Эмоции», «Мысли», «Тон»).
+- **Комбинаторика состояний (100% локально, совместимо с `K-10n`):** каждое добровольное сохранение самочувствия (утро / день / вечер) и сверка совпадения записываются в связке `(lunarPhaseBucket, physState, emoState, intelState, timeOfDay) -> observedValence + matchCount`. Через несколько наблюдений движок выявляет устойчивые личные паттерны пользователя (интегрировано с `ShiftAwareLearning` и `LunarCalibrationStore` — единая шина без дублирования таблиц).
+- **Готовность к `K-10n`:** `CompanionStore` экспонирует автономный версионированный JSON-кодек (`schemaVersion = 1`) + адаптер для подключения в необязательный слот `companion` бэкапа `.lunarium`.
+
+### 2.2 5-уровневая очередь реплик (бюджет текста + 4 временных окна)
+1. **P0 — Веха / пробуждение** (`PlayOnce` на каждую веху).
+2. **P1 — Пробуждение после Лунной дрёмы** (1 раз за цикл сна, без подсчёта дней).
+3. **P2 — Совпадение с личным архивом + живыми сигналами** (правило с наибольшим числом совпавших фактов: лунная фаза + состояние 3 биоритмов + критический день/перелом + личный паттерн из комбинаторики + полнолуние/полуночный шёпот + аркан дня в `MYSTIC`).
+4. **P3 — Короткое эхо вчерашнего дня из `K-10m`** (1 раз в сутки, `CopySurface.COMPANION`, extractive word mirror в вежливом «вы»).
+5. **P4 — Тихое феноменологическое наблюдение** (матрица 40+ сцен на **Утро / День / Вечер / Полночь**, раздельно для Цветка и Кристалла, с учётом режимов `RHYTHM` («Пульс») и `MYSTIC`, буфер неповторения 18 ID).
+- **Бюджет текста:** ровно 1 главная реплика за временное окно; повторные касания дают чистую тактильность и свет без спама новыми фразами. Молчание — полноценный выбор.
 
 ---
 
-## 3. Living Cosmos Rewards (Subtle World Upgrades)
-1. **Wave 3A Baseline (wire into Shelf & Secrets Guide):** Sputnik-1 golden rim (`>= 1`) & golden radio glints (`>= 3`); aurora-opal / golden-cyan comet trails (`>= 1`).
-2. **Tiny Lunar Rover & Blinking Beacon (Telescope):** unlocked at Quiz milestone (`>= 5` correct answers); appears on the Telescope crater map with a softly blinking golden radio beacon.
-3. **Delicate Polar Aurora on 3D Earth (3D Lunarium):** unlocked after observing `>= 4` distinct lunar phases (or first Stage 5 completion); translucent aurora arcs over Earth's poles.
-4. **Soft Stardust Finger Trail (Main Sky):** unlocked at Stage 2 / `>= 3` care days (or `>= 2` sky catches); slow finger glide leaves dissolving stardust motes without conflicting with Moon scrub or tab swipes.
-5. **Midnight Moon Whisper:** local midnight visit (`23:55..00:30`) unlocks a quiet once-per-night whisper card and feeds Night Keeper affinity.
+## 3. Библия голосов и тактильная хореография (Android-адаптивная)
+
+- **Цветок (ночная ботаника / мягкая органика):** лепестки, бутон, роса, дыхание, тепло; чутче к физическому и эмоциональному биоритму; округлые низкочастотные импульсы с плавным нарастанием/затуханием.
+- **Кристалл (оптика минералов / чистое стекло):** грани, отсвет, преломление, ось, ясность; чутче к интеллектуальному циклу, расхождению волн и переломам; сухие, чистые микрощелчки малой амплитуды.
+- **Отдельный модуль `CompanionHaptics.kt` (`<= 300` строк):** двухуровневая адаптация (составные примитивы на API 30+ с линейными приводами + бережное упрощение на API 24–29 / простых моторах + уважение `LunariumHaptics.canVibrate` и уровня вибрации).
+- **Карта моментов:**
+  - обычное фоновое открытие -> тишина;
+  - точное попадание (P2) -> 1 деликатный отклик (тёплый / кристальный);
+  - пробуждение после дрёмы -> плавный двойной выдох (Цветок) / восходящая триада микрощелчков (Кристалл);
+  - удержание пальца (гипнотическое дыхание 4–6/мин) -> плавная дыхательная волна (Цветок) / стеклянные точки смены фаз (Кристалл);
+  - скольжение / наклон -> редкие капли / перекаты по граням;
+  - сверка «Попало» -> мягкое двойное подтверждение; «Отчасти»/«Мимо» -> нейтральный тихий тик (0 «вибро-наказания»);
+  - переход стадии / полнолуние / полуночный шёпот -> фирменный 1,5-секундный ритуальный рисунок.
 
 ---
 
-## 4. Parallel Execution Tracks (`workspace: "share"`) & Gates
-Freeze shared domain contracts, `CopySurface.COMPANION` integration, and backup section key (`companion` in `K-10n`'s `.lunarium`) upfront, then run `3` disjoint `executor` tracks:
-- **Track A (Domain & Tests):** pure Android-free `domain/rewards/` (`CompanionEngine`, `LivingRewardsCatalog`), persistence (wired into `K-10n` backup), and deterministic JVM tests for 3 sparks, Flower/Crystal archetypes, irreversible Stage `1..5`, 5–7+ day Sleep/Wake without loss, Milestone Memories, all 4 cultivars/minerals, and unlock rules.
-- **Track B (Header Icon & Private Room UI):** Sky header icon left of Planetarium (including narrow `360 dp` title-scaling check), `SCIENCE`-mode hide rule, procedural Flower & Crystal Canvas, Private Companion Room sheet (1-line Echo + 2-step chip bus + deep-links with back-return + Herbarium/Display shelf), updated `LunariumSecretsCard` silhouettes & jump links, and **`D-13` `360 dp` + `1.15–1.2×` no-ellipsis check** across header, sheet, 2-step chips, milestone cards, and Observatory/Herbarium labels (RU/EN).
-- **Track C (Living Cosmos):** Telescope Lunar Rover/Beacon, 3D Earth Polar Aurora (`DistantEarthRenderer` / `LunariumOrreryCanvas`), Main Sky Stardust Trail & Midnight Moon Whisper.
-- **Gates:** zero duplicate check-in tables; all `.kt` files `<= 400` lines (target `<= 300`); `D-13` zero mid-word ellipsis at `360 dp` + `1.15–1.2×` `fontScale` (RU/EN) on header, Companion sheet, chips, milestone cards, and Observatory/Herbarium labels; offline `:app:testDebugUnitTest` + `RussianCopyLintTest` + `:app:assembleLocalTest` (`Lunarium-Test.apk`) + `scripts/verify_apk.py` (`~12 MiB` ceiling); owner verification before any release (`D-10`).
+## 4. Интерфейс комнаты, шапка и параллельные треки (`workspace: "share"`)
+
+- **Шапка:** компактный знак спутника слева от кнопки Планетария (с мягким золотым отсветом только при пробуждении/вехе, 0 красных бейджей; полностью скрыт в `SCIENCE` без потери данных; `D-13` проверка заголовка на `360 dp`).
+- **Приватная комната (в окне по `D-14` поверх живого неба):**
+  1. Интерактивный Canvas Цветка / Кристалла (дыхание, роса/преломление, наклон, жест удержания, Лунная дрёма).
+  2. 1 главная реплика + добровольная строка сверки («Попало» / «Отчасти» / «Мимо»).
+  3. 2-шаговые чипы самочувствия (сетка 2×2, `<= 16` символов, запись в единую шину `LunarCalibrationStore` + `CopyCoreStore` + `CompanionStore`) и контекстные переходы (Биоритмы, Таро в `MYSTIC`, Дыхание, «В тишину»).
+  4. **Атлас резонансов** + спокойное переключение Цветок <-> Кристалл без потери памяти.
+
+### 3 непересекающихся трека (`workspace: "share"`)
+- **Трек A (Домен, комбинаторика, матрица сцен и JVM-тесты):** `domain/companion/*`, `data/CompanionStore.kt` (с JSON-кодеком под `K-10n`), пулы RU/EN (40+ сцен на 4 окна суток, Цветок + Кристалл, Пульс + Мистика), JVM-тесты + линт русского стиля и `D-13`.
+- **Трек B (Тактильность и процедурная графика + Атлас):** `ui/haptics/CompanionHaptics.kt`, `ui/companion/CompanionCanvas.kt`, `CompanionRoomContent.kt`, `CompanionAwakeningView.kt`, `ResonanceAtlasView.kt`, датчик наклона с бережным fallback.
+- **Трек C (Интеграция в оболочку и Секреты):** знак спутника в `LunariumChrome.kt` (`SCIENCE`-скрытие + `360 dp`), открытие комнаты в `LunariumApp.kt` / `LunariumAppOverlays.kt` (по `D-14` + глубокие переходы с возвратом), привязка сигналов в `SecretsDiscoveryState` / `LunariumSecretsCard`.
+
+### Приёмка
+- `:app:testDebugUnitTest` (включая `RussianCopyLintTest`, `RussianCopyStyleAndMatrixLintTest`, `ReadabilityBudgetD13Test` + новые тесты спутника и комбинаторики).
+- Все новые и правленные `.kt` `<= 400` строк (цель `<= 300`), `0` новых разрешений (`D-11`), `verify_apk.py` (`<= 16 MiB`), сборка `Lunarium-Test.apk` (`D-10`) на приёмку владельцу.
